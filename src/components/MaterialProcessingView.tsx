@@ -4,6 +4,8 @@ import {
   Project,
   User,
   MaterialProcessing,
+  MaterialItem,
+  BomTemplate,
   ProcessingStageKey,
   ProcessingStage,
   ProcessingStatus,
@@ -18,6 +20,7 @@ import { CopyBomModal } from './CopyBomModal';
 import { MaterialProcessingKiosk } from './MaterialProcessingKiosk';
 import { MaterialVarianceDashboard } from './MaterialVarianceDashboard';
 import { can } from '../utils/permissions';
+import { computeBomProjectSyncDiff } from '../utils/materialPipelineUtils';
 import {
   Plus,
   Search,
@@ -31,25 +34,30 @@ import {
   X,
   Sliders,
   CheckCircle,
-  LayoutGrid,
-  Table,
   Link2,
   Folder,
   FileText,
-  Package,
   Clipboard,
   Scan,
   BarChart3,
-  Sparkles
+  RefreshCw,
+  Warehouse
 } from 'lucide-react';
 
 interface MaterialProcessingViewProps {
   projects: Project[];
+  bomTemplates?: BomTemplate[];
+  materials?: MaterialItem[];
   currentUser: User;
   onAdd: (projectId: string, item: Omit<MaterialProcessing, 'id' | 'createdAt' | 'updatedAt'>) => void;
   onUpdateStage: (projectId: string, mpId: string, stage: ProcessingStageKey, data: Partial<ProcessingStage>) => void;
   onDelete: (projectId: string, id: string) => void;
   onDeleteAll?: (targetProjectId?: string, itemIdsToDelete?: string[]) => void;
+  onSyncBomToProject?: (
+    projectId: string,
+    bomTemplateId: string,
+    stockingMode?: 'warehouse' | 'wip_only'
+  ) => Promise<{ added: number; updated: number }>;
   setDeleteConfirm?: (state: any) => void;
   masterDataEntries: MasterDataEntry[];
   onEnsureMasterData: (category: 'material' | 'partNo' | 'client' | 'subAssembly', value: string, gaNumber?: string) => Promise<void>;
@@ -121,11 +129,14 @@ const normalizeMonth = (m: string | undefined): string => {
 
 export default function MaterialProcessingView({
   projects = [],
+  bomTemplates = [],
+  materials = [],
   currentUser,
   onAdd,
   onUpdateStage,
   onDelete,
   onDeleteAll,
+  onSyncBomToProject,
   setDeleteConfirm,
   masterDataEntries = [],
   onEnsureMasterData,
@@ -281,12 +292,16 @@ export default function MaterialProcessingView({
   const [formQty, setFormQty] = useState(1);
   const [formUnit, setFormUnit] = useState('pcs');
   const [formGaNumber, setFormGaNumber] = useState('');
+  const [formRawMaterialId, setFormRawMaterialId] = useState('');
+  const [formStockingMode, setFormStockingMode] = useState<'warehouse' | 'wip_only'>('warehouse');
   const [formActiveStages, setFormActiveStages] = useState<ProcessingStageKey[]>([
     'nesting',
     'cnc',
     'bending',
     'machining'
   ]);
+  const [statusFilter, setStatusFilter] = useState<'all' | 'pending' | 'in_progress' | 'completed' | 'stocked'>('all');
+  const [isSyncingFromBom, setIsSyncingFromBom] = useState(false);
 
   // Stage Update Form state
   const [stagePct, setStagePct] = useState(0);
@@ -300,6 +315,7 @@ export default function MaterialProcessingView({
   const isReadOnly = useMemo(() => {
     return !can(currentUser, 'manageMatProcessing');
   }, [currentUser]);
+  const canBulkDelete = !isReadOnly && currentUser?.role === 'admin';
 
   // Sub-Assembly filter & grouping states
   const [selectedSubAssyFilter, setSelectedSubAssyFilter] = useState<string>('');
@@ -329,6 +345,10 @@ export default function MaterialProcessingView({
     return list;
   }, [materialProcessings, selectedProjectId]);
 
+  const rawMaterialChoices = useMemo(() => {
+    return (materials || []).filter(m => m.category === 'Other' && m.stockType !== 'processed_part');
+  }, [materials]);
+
   // Filtered materials
   const filteredProcessings = useMemo(() => {
     return materialProcessings.filter(mp => {
@@ -355,10 +375,22 @@ export default function MaterialProcessingView({
         const proj = projects.find(p => p.id === mp.projectId);
         matchMonth = proj ? normalizeMonth(proj.targetMonth) === selectedMonthFilter : false;
       }
+
+      const isDone = mp.isCompleted || (mp.overallPct || 0) === 100;
+      const matchStatus =
+        statusFilter === 'all'
+          ? true
+          : statusFilter === 'pending'
+          ? !isDone && (mp.overallPct || 0) === 0
+          : statusFilter === 'in_progress'
+          ? !isDone && (mp.overallPct || 0) > 0
+          : statusFilter === 'completed'
+          ? isDone
+          : Boolean(mp.isStocked);
       
-      return matchSearch && matchProject && matchSubAssy && matchMonth;
+      return matchSearch && matchProject && matchSubAssy && matchMonth && matchStatus;
     });
-  }, [materialProcessings, searchQuery, selectedProjectId, selectedSubAssyFilter, selectedMonthFilter, projects]);
+  }, [materialProcessings, searchQuery, selectedProjectId, selectedSubAssyFilter, selectedMonthFilter, statusFilter, projects]);
 
   // Group processings by Sub-Assembly
   const groupedProcessings = useMemo(() => {
@@ -392,7 +424,7 @@ export default function MaterialProcessingView({
     if (isReadOnly) return;
 
     const currentProjectObj = selectedProjectId ? projects.find(p => p.id === selectedProjectId) : null;
-    const projectName = currentProjectObj ? currentProjectObj.name : 'Semua Project';
+    const projectName = currentProjectObj ? currentProjectObj.name : 'All Projects';
 
     let itemsToDelete = filteredProcessings;
     let isSelectionMode = false;
@@ -403,21 +435,21 @@ export default function MaterialProcessingView({
     }
 
     if (itemsToDelete.length === 0) {
-      alert('Tidak ada item material processing yang dapat dihapus.');
+      alert('No material processing items available to delete.');
       return;
     }
 
     const confirmTitle = isSelectionMode
-      ? `Hapus ${itemsToDelete.length} Item Material Processing`
-      : `Hapus Semua Material Processing (${itemsToDelete.length} Item)`;
+      ? `Delete ${itemsToDelete.length} Material Processing Item(s)`
+      : `Delete All Material Processing (${itemsToDelete.length} Items)`;
 
     const confirmMessage = isSelectionMode
-      ? `Apakah Anda yakin ingin menghapus ${itemsToDelete.length} item material processing yang dipilih?`
+      ? `Are you sure you want to delete the ${itemsToDelete.length} selected material processing item(s)?`
       : selectedProjectId
-        ? `Apakah Anda yakin ingin menghapus SEMUA (${itemsToDelete.length}) item material processing di project "${projectName}"?`
+        ? `Are you sure you want to delete ALL (${itemsToDelete.length}) material processing item(s) in project "${projectName}"?`
         : searchQuery || selectedMonthFilter
-          ? `Apakah Anda yakin ingin menghapus SEMUA (${itemsToDelete.length}) item material processing yang terfilter?`
-          : `Apakah Anda yakin ingin menghapus SEMUA (${itemsToDelete.length}) item material processing dari SELURUH project?`;
+          ? `Are you sure you want to delete ALL (${itemsToDelete.length}) filtered material processing item(s)?`
+          : `Are you sure you want to delete ALL (${itemsToDelete.length}) material processing item(s) across ALL projects?`;
 
     const doDelete = () => {
       const ids = itemsToDelete.map(item => item.id);
@@ -466,6 +498,26 @@ export default function MaterialProcessingView({
     ? (currentProject.materialProcessing?.length || 0) === 0 && (currentProject.assemblies?.length || 0) === 0
     : false;
 
+  const matchedBomForCurrentProject = useMemo(() => {
+    if (!currentProject || bomTemplates.length === 0) return null;
+    if (currentProject.bomTemplateId) {
+      const byId = bomTemplates.find(b => b.id === currentProject.bomTemplateId);
+      if (byId) return byId;
+    }
+    const cleanGa = (currentProject.gaNumber || '').trim().toUpperCase();
+    if (!cleanGa) return null;
+    return bomTemplates.find(b => (b.gaNumber || '').trim().toUpperCase() === cleanGa) || null;
+  }, [currentProject, bomTemplates]);
+
+  const currentProjectBomDiff = useMemo(() => {
+    if (!currentProject || !matchedBomForCurrentProject) return null;
+    return computeBomProjectSyncDiff(
+      matchedBomForCurrentProject,
+      currentProject,
+      currentProject.bomMultiplier || 1
+    );
+  }, [currentProject, matchedBomForCurrentProject]);
+
   // Month & project filtered materials for KPIs
   const monthAndProjFilteredProcessings = useMemo(() => {
     return materialProcessings.filter(mp => {
@@ -487,12 +539,13 @@ export default function MaterialProcessingView({
       mp => !mp.isCompleted && (mp.overallPct || 0) > 0 && (mp.overallPct || 0) < 100
     ).length;
     const completed = items.filter(mp => mp.isCompleted || (mp.overallPct || 0) === 100).length;
+    const stocked = items.filter(mp => Boolean(mp.isStocked)).length;
     const avgProgress =
       total > 0
         ? Math.round(items.reduce((sum, mp) => sum + (mp.overallPct || 0), 0) / total)
         : 0;
 
-    return { total, inProgress, completed, avgProgress };
+    return { total, inProgress, completed, stocked, avgProgress };
   }, [monthAndProjFilteredProcessings]);
 
   // Check if a row has overdue stages (in progress & no update in 7 days)
@@ -698,9 +751,10 @@ export default function MaterialProcessingView({
 
   // Open add material processing modal
   const handleOpenAddModal = () => {
-    setFormProjectId('');
-    setFormAssemblyId('');
-    setFormGaNumber('');
+    const prefillProj = selectedProjectId ? projects.find(p => p.id === selectedProjectId) : undefined;
+    setFormProjectId(prefillProj?.id || '');
+    setFormAssemblyId(prefillProj?.assemblies?.[0]?.id || '');
+    setFormGaNumber(prefillProj?.gaNumber || '');
     setFormMaterialName('');
     setFormPartNo('');
     setFormDescription('');
@@ -708,6 +762,8 @@ export default function MaterialProcessingView({
     setFormMaterialType('SS304');
     setFormQty(1);
     setFormUnit('pcs');
+    setFormRawMaterialId('');
+    setFormStockingMode('warehouse');
     setFormActiveStages(['nesting', 'cnc', 'bending', 'machining']);
     setIsAddModalOpen(true);
   };
@@ -740,6 +796,9 @@ export default function MaterialProcessingView({
     if (!selectedProj) return;
 
     const selectedAsm = selectedProj.assemblies?.find(a => a.id === formAssemblyId);
+    const selectedRawMat = formRawMaterialId
+      ? materials.find(m => m.id === formRawMaterialId)
+      : undefined;
 
     const initialStages: Partial<Record<ProcessingStageKey, ProcessingStage>> = {};
     formActiveStages.forEach(key => {
@@ -778,6 +837,9 @@ export default function MaterialProcessingView({
       createdBy: currentUser.name,
       assemblyId: formAssemblyId || undefined,
       assemblyName: selectedAsm?.name || undefined,
+      rawMaterialId: selectedRawMat?.id || undefined,
+      rawMaterialName: selectedRawMat?.name || undefined,
+      stockingMode: formStockingMode,
       isCompleted: false,
       lengthMm: formLengthMm ? parseFloat(formLengthMm) : undefined,
       widthMm: formWidthMm ? parseFloat(formWidthMm) : undefined,
@@ -957,14 +1019,14 @@ export default function MaterialProcessingView({
                 <button
                   onClick={handleDeleteAll}
                   className="px-4 py-2 bg-red-500/10 hover:bg-red-500/20 text-red-500 hover:text-red-400 font-condensed font-bold uppercase rounded-lg border border-red-500/30 transition duration-200 flex items-center gap-1.5 cursor-pointer text-sm"
-                  title={selectedItemIds.length > 0 ? `Hapus ${selectedItemIds.length} item pilihan` : "Hapus semua material processing"}
+                  title={selectedItemIds.length > 0 ? `Delete ${selectedItemIds.length} selected item(s)` : "Delete all material processing"}
                 >
                   <Trash2 className="h-4 w-4" />
                   {selectedItemIds.length > 0 
-                    ? `Hapus Pilihan (${selectedItemIds.length})` 
+                    ? `Delete Selected (${selectedItemIds.length})` 
                     : selectedProjectId 
-                      ? `Hapus Semua di Project` 
-                      : `Hapus Semua (${filteredProcessings.length})`}
+                      ? `Delete All in Project` 
+                      : `Delete All (${filteredProcessings.length})`}
                 </button>
               )}
             </>
@@ -1002,7 +1064,6 @@ export default function MaterialProcessingView({
         >
           <Scan className="h-4 w-4 text-red-400" />
           <span>Shop-Floor Kiosk</span>
-          <span className="px-1.5 py-0.2 rounded text-[10px] bg-red-500/20 text-red-300 font-mono">OPERATOR</span>
         </button>
 
         <button
@@ -1022,6 +1083,7 @@ export default function MaterialProcessingView({
         <MaterialProcessingKiosk
           currentUser={currentUser}
           projects={projects}
+          onUpdateStage={onUpdateStage}
           onNavigateToVariance={() => setActiveSubTab('variance')}
           onNavigateToStock={() => setActiveSubTab('stages')}
         />
@@ -1073,10 +1135,13 @@ export default function MaterialProcessingView({
         <div className="p-4 bg-base-surface border border-base-border rounded-xl flex items-center justify-between">
           <div>
             <span className="text-xs text-base-muted font-condensed uppercase tracking-wider block">
-              Processing Completed
+              Completed / Stocked
             </span>
-            <span className="text-2xl font-bold font-sans text-emerald-500">
+            <span className="text-2xl font-bold font-sans text-emerald-500 tabular-nums">
               {kpis.completed}
+              <span className="text-xs font-mono text-base-muted font-normal ml-1.5">
+                ({kpis.stocked} Warehouse)
+              </span>
             </span>
           </div>
           <div className="p-2.5 bg-emerald-500/10 rounded-lg text-emerald-500">
@@ -1090,7 +1155,7 @@ export default function MaterialProcessingView({
             <span className="text-xs text-base-muted font-condensed uppercase tracking-wider block">
               Average Progress
             </span>
-            <span className="text-2xl font-bold font-sans text-base-accent">
+            <span className="text-2xl font-bold font-sans text-base-accent tabular-nums">
               {kpis.avgProgress}%
             </span>
           </div>
@@ -1100,6 +1165,41 @@ export default function MaterialProcessingView({
         </div>
       </div>
 
+      {/* BOM REVISION SYNC BANNER */}
+      {currentProject && matchedBomForCurrentProject && currentProjectBomDiff?.hasChanges && !isReadOnly && onSyncBomToProject && (
+        <div className="bg-base-surface border border-base-accent/40 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <div className="p-2 bg-base-accent/15 rounded-lg text-base-accent shrink-0 mt-0.5">
+              <RefreshCw className="h-5 w-5" />
+            </div>
+            <div>
+              <p className="text-sm font-bold text-base-text">
+                BOM Revision Out of Sync — {matchedBomForCurrentProject.name}
+              </p>
+              <p className="text-xs text-base-muted mt-0.5">
+                Detected {currentProjectBomDiff.missingItems.length} new part(s) and {currentProjectBomDiff.qtyMismatchItems.length} quantity adjustment(s) relative to this project's queue.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            disabled={isSyncingFromBom}
+            onClick={async () => {
+              setIsSyncingFromBom(true);
+              try {
+                await onSyncBomToProject(currentProject.id, matchedBomForCurrentProject.id, 'warehouse');
+              } finally {
+                setIsSyncingFromBom(false);
+              }
+            }}
+            className="px-3.5 py-1.5 bg-base-accent hover:bg-base-accent-hover text-white text-xs font-condensed font-bold uppercase rounded-lg shadow transition flex items-center gap-1.5 cursor-pointer shrink-0 disabled:opacity-60"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${isSyncingFromBom ? 'animate-spin' : ''}`} />
+            {isSyncingFromBom ? 'Syncing...' : 'Sync from BOM'}
+          </button>
+        </div>
+      )}
+
       {/* COPY BOM BANNER */}
       {selectedProjectId && currentProject && gaMatchCandidates.length > 0 && currentProjectHasNoMaterials && !dismissedProjects[selectedProjectId] && (
         <div className="bg-base-accent-dim/10 border border-base-accent/30 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 animate-in fade-in slide-in-from-top-2 duration-200">
@@ -1108,9 +1208,9 @@ export default function MaterialProcessingView({
               <Link2 className="h-5 w-5" />
             </div>
             <div>
-              <p className="text-sm font-bold text-base-text">Salin Struktur & BOM dari Project Lain</p>
+              <p className="text-sm font-bold text-base-text">Copy Structure & BOM from Another Project</p>
               <p className="text-xs text-base-muted mt-1">
-                Belum ada material untuk project ini. Anda bisa menyalin dari project dengan GA Number yang sama kapan saja.
+                No materials exist for this project yet. You can copy them from a project with the same GA Number anytime.
               </p>
             </div>
           </div>
@@ -1119,12 +1219,12 @@ export default function MaterialProcessingView({
               onClick={() => setShowCopyBomModal(true)}
               className="px-3 py-1.5 bg-base-accent hover:bg-base-accent/80 text-black text-xs font-bold font-sans uppercase rounded-lg shadow transition duration-200 cursor-pointer"
             >
-              Lihat & Salin
+              View & Copy
             </button>
             <button
               onClick={() => setDismissedProjects(prev => ({ ...prev, [selectedProjectId]: true }))}
               className="p-1.5 hover:bg-base-surface3 rounded-full text-base-muted hover:text-base-text transition-all cursor-pointer"
-              title="Sembunyikan"
+              title="Hide"
             >
               <X className="h-4 w-4" />
             </button>
@@ -1135,9 +1235,32 @@ export default function MaterialProcessingView({
       {/* FILTER & TABS SECTION */}
       <div className="bg-base-surface border border-base-border rounded-xl p-4 space-y-4">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="text-base-text font-bold font-sans text-sm uppercase tracking-wider flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-base-accent" />
-            Active Trackings
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-base-text font-bold font-sans text-sm uppercase tracking-wider mr-2">
+              Active Trackings
+            </span>
+            {(
+              [
+                { id: 'all', label: 'All' },
+                { id: 'pending', label: 'Pending' },
+                { id: 'in_progress', label: 'Cutting / Active' },
+                { id: 'completed', label: 'Completed' },
+                { id: 'stocked', label: 'In Warehouse' },
+              ] as const
+            ).map(tab => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setStatusFilter(tab.id)}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-condensed font-bold uppercase tracking-wider border transition cursor-pointer ${
+                  statusFilter === tab.id
+                    ? 'bg-base-accent text-white border-base-accent'
+                    : 'bg-base-surface2 text-base-muted border-base-border hover:text-base-text'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
           </div>
 
           {/* Search, Target Month and Project Filters */}
@@ -1247,7 +1370,7 @@ export default function MaterialProcessingView({
           <table className="w-full border-collapse text-left min-w-[1000px]">
                   <thead>
                     <tr className="bg-base-surface2 border-b border-base-border text-[10px] font-condensed font-bold uppercase tracking-wider text-base-muted sticky top-0 z-10">
-                      {!isReadOnly && (
+                      {canBulkDelete && (
                         <th className="py-2.5 px-3 w-10 text-center">
                           <input
                             type="checkbox"
@@ -1279,25 +1402,26 @@ export default function MaterialProcessingView({
                         );
                       })}
                       <th className="py-2.5 px-3 text-center w-28">Overall %</th>
-                      {!isReadOnly && <th className="py-2.5 px-3 text-center w-12">Action</th>}
+                      <th className="py-2.5 px-3 text-center w-32">Stock / State</th>
+                      {canBulkDelete && <th className="py-2.5 px-3 text-center w-12">Action</th>}
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-base-border/40 text-xs">
                     {filteredProcessings.length === 0 ? (
                        <tr>
-                        <td colSpan={(isReadOnly ? 10 : 12) + stageKeys.length} className="py-12 text-center text-base-muted">
+                        <td colSpan={11 + stageKeys.length + (canBulkDelete ? 2 : 0)} className="py-12 text-center text-base-muted">
                            No materials found matching filters.
                          </td>
                         </tr>
                      ) : (() => {
-                        const totalColSpan = (isReadOnly ? 10 : 12) + stageKeys.length;
+                        const totalColSpan = 11 + stageKeys.length + (canBulkDelete ? 2 : 0);
 
                         const renderRow = (mp: MaterialProcessing) => {
                           const isItemSelected = selectedItemIds.includes(mp.id);
                           return (
                             <tr key={mp.id} className={`transition-colors h-[38px] ${isItemSelected ? 'bg-red-500/10' : 'hover:bg-base-surface2/25'}`}>
                               {/* Checkbox Column */}
-                              {!isReadOnly && currentUser?.role === 'admin' && (
+                              {canBulkDelete && (
                                 <td className="py-1 px-3 text-center">
                                   <input
                                     type="checkbox"
@@ -1449,7 +1573,7 @@ export default function MaterialProcessingView({
 
                              {/* Overall % Column */}
                              <td className="py-1 px-3">
-                               <div className="text-center font-bold font-mono text-base-text text-xs">
+                               <div className="text-center font-bold font-mono text-base-text text-xs tabular-nums">
                                  {mp.overallPct}%
                                </div>
                                <div className="w-full bg-base-surface3 rounded-full h-1 overflow-hidden mt-1">
@@ -1460,8 +1584,30 @@ export default function MaterialProcessingView({
                                </div>
                              </td>
 
+                             {/* Stock / Warehouse State Column */}
+                             <td className="py-1 px-3 text-center whitespace-nowrap">
+                               {mp.isStocked ? (
+                                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-condensed font-bold uppercase bg-emerald-500/15 text-emerald-500 border border-emerald-500/30">
+                                   <Warehouse className="h-3 w-3" />
+                                   Warehouse +{mp.stockedQty ?? mp.qty}
+                                 </span>
+                               ) : mp.isCompleted || mp.overallPct === 100 ? (
+                                 <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-condensed font-bold uppercase bg-blue-500/15 text-blue-400 border border-blue-500/30">
+                                   WIP Ready
+                                 </span>
+                               ) : mp.rawDeducted ? (
+                                 <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-condensed font-bold uppercase bg-amber-500/15 text-amber-500 border border-amber-500/30">
+                                   Raw Issued
+                                 </span>
+                               ) : (
+                                 <span className="text-[10px] font-mono text-base-muted">
+                                   {mp.stockingMode === 'wip_only' ? 'WIP Queue' : 'Staging'}
+                                 </span>
+                               )}
+                             </td>
+
                              {/* Action Column */}
-                             {!isReadOnly && currentUser?.role === 'admin' && (
+                             {canBulkDelete && (
                                <td className="py-1 px-3 text-center">
                                  <button
                                    type="button"
@@ -1780,6 +1926,41 @@ export default function MaterialProcessingView({
                         className="w-full bg-base-surface3 border border-base-border text-base-text text-xs rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-base-accent"
                       />
                     </div>
+                  </div>
+                </div>
+
+                {/* Warehouse Raw Material & Stock Destination */}
+                <div className="col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-3 border-t border-base-border pt-3 mt-1">
+                  <div className="space-y-1">
+                    <label className="text-xs text-base-muted font-condensed font-bold uppercase tracking-wider block">
+                      Linked Raw Material (Auto-Deduct on Start)
+                    </label>
+                    <select
+                      value={formRawMaterialId}
+                      onChange={e => setFormRawMaterialId(e.target.value)}
+                      className="w-full bg-base-surface2 border border-base-border text-base-text text-xs rounded-lg px-2.5 py-2 focus:outline-none focus:ring-1 focus:ring-base-accent"
+                    >
+                      <option value="">None (Track processing only)</option>
+                      {rawMaterialChoices.map(m => (
+                        <option key={m.id} value={m.id}>
+                          {m.name} ({m.currentStock.toLocaleString()} {m.unit})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="text-xs text-base-muted font-condensed font-bold uppercase tracking-wider block">
+                      On Completion (100%)
+                    </label>
+                    <select
+                      value={formStockingMode}
+                      onChange={e => setFormStockingMode(e.target.value as 'warehouse' | 'wip_only')}
+                      className="w-full bg-base-surface2 border border-base-border text-base-text text-xs rounded-lg px-2.5 py-2 focus:outline-none focus:ring-1 focus:ring-base-accent"
+                    >
+                      <option value="warehouse">Auto-Stock to Warehouse</option>
+                      <option value="wip_only">WIP Assembly Readiness Only</option>
+                    </select>
                   </div>
                 </div>
 

@@ -93,7 +93,7 @@ export function PredictiveScheduleDelayAlert({
     return summary.flaggedProjects;
   }, [summary.flaggedProjects, activeTabFilter]);
 
-  // When HIDDEN: show compact, unobtrusive mini-bar with explicit "Tampilkan Alert" button
+  // When HIDDEN: show compact, unobtrusive mini-bar with explicit "Show Alert" button
   if (!isVisible) {
     if (variant === 'compact') return null;
 
@@ -113,7 +113,7 @@ export function PredictiveScheduleDelayAlert({
             </span>
             {summary.flaggedCount > 0 ? (
               <span className="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/30">
-                {summary.flaggedCount} Proyek Berisiko (+{summary.maxDelayDays}d)
+                {summary.flaggedCount} At-Risk Project{summary.flaggedCount === 1 ? '' : 's'} (+{summary.maxDelayDays}d)
               </span>
             ) : (
               <span className="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
@@ -127,10 +127,10 @@ export function PredictiveScheduleDelayAlert({
           type="button"
           onClick={() => handleToggleVisible(true)}
           className="flex items-center gap-1.5 px-3 py-1 bg-base-surface2 hover:bg-base-accent hover:text-black rounded-lg text-xs font-condensed font-bold uppercase tracking-wider text-base-text border border-base-border transition-all cursor-pointer shadow-2xs shrink-0"
-          title="Tampilkan rincian Predictive Schedule Delay Alert"
+          title="Show Predictive Schedule Delay Alert details"
         >
           <Eye className="w-3.5 h-3.5" />
-          <span>Tampilkan Alert</span>
+          <span>Show Alert</span>
         </button>
       </div>
     );
@@ -151,22 +151,22 @@ export function PredictiveScheduleDelayAlert({
               Predictive Schedule Delay: Normal
             </h4>
             <p className="text-xs text-base-muted">
-              Berdasarkan analisis data historis timesheet ({timesheets.length} entri) dan {problemReports.length} problem report, tidak terdeteksi proyek berisiko tinggi keterlambatan.
+              Based on historical timesheet data ({timesheets.length} entries) and {problemReports.length} problem reports, no high-delay-risk projects were detected.
             </p>
           </div>
         </div>
         <div className="flex items-center gap-2 shrink-0">
           <span className="text-[11px] font-mono font-bold text-emerald-600 dark:text-emerald-400 px-3 py-1 bg-emerald-500/15 rounded-full whitespace-nowrap">
-            {projects.filter(p => !p.isArchived && p.status !== 'completed').length} Proyek On-Track
+            {projects.filter(p => !p.isArchived && p.status !== 'completed').length} On-Track Projects
           </span>
           <button
             type="button"
             onClick={() => handleToggleVisible(false)}
             className="flex items-center gap-1 px-2.5 py-1 text-xs font-condensed font-bold uppercase tracking-wider text-base-muted hover:text-base-text bg-base-surface border border-base-border rounded-lg transition-colors cursor-pointer"
-            title="Sembunyikan"
+            title="Hide"
           >
             <EyeOff className="w-3.5 h-3.5" />
-            <span>Sembunyikan</span>
+            <span>Hide</span>
           </button>
         </div>
       </div>
@@ -174,16 +174,12 @@ export function PredictiveScheduleDelayAlert({
   }
 
   return (
-    <div className={`bg-base-surface border-2 border-rose-500/35 rounded-2xl shadow-card overflow-hidden transition-all ${className}`}>
+    <div className={`bg-base-surface border border-rose-500/35 rounded-xl shadow-card overflow-hidden transition-all ${className}`}>
       {/* Top Banner Bar */}
-      <div className="p-4 sm:p-5 bg-gradient-to-r from-rose-500/15 via-base-surface to-amber-500/10 border-b border-base-border/70 flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="p-4 sm:p-5 bg-rose-500/5 border-b border-base-border/70 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="flex items-start sm:items-center gap-3">
-          <div className="p-2.5 rounded-xl bg-rose-500/20 text-rose-600 dark:text-rose-400 border border-rose-500/30 shrink-0 relative">
-            <ShieldAlert className="w-6 h-6 animate-pulse" />
-            <span className="absolute -top-1 -right-1 flex h-3 w-3">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-3 w-3 bg-rose-500"></span>
-            </span>
+          <div className="p-2.5 rounded-xl bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/25 shrink-0">
+            <ShieldAlert className="w-5 h-5" />
           </div>
 
           <div className="space-y-0.5">
@@ -192,11 +188,11 @@ export function PredictiveScheduleDelayAlert({
                 Predictive Schedule Delay Alert
               </span>
               <span className="text-[11px] font-mono font-bold text-rose-600 dark:text-rose-400">
-                {summary.flaggedCount} Proyek Berisiko Tinggi
+                {summary.flaggedCount} High-Risk Project{summary.flaggedCount === 1 ? '' : 's'}
               </span>
             </div>
             <p className="text-xs text-base-muted">
-              Model prediksi mendeteksi risiko keterlambatan signifikan berdasarkan deviasi historis <strong>timesheet</strong> (burn rate man-hours) & <strong>problem reports</strong> terbuka.
+              Predictive model detected significant delay risk based on historical <strong>timesheet</strong> deviations (man-hour burn rate) &amp; open <strong>problem reports</strong>.
             </p>
           </div>
         </div>
@@ -205,22 +201,22 @@ export function PredictiveScheduleDelayAlert({
         <div className="flex items-center gap-2 flex-wrap shrink-0">
           <div className="flex items-center gap-1.5 px-3 py-1.5 bg-rose-500/10 border border-rose-500/25 rounded-xl text-rose-600 dark:text-rose-400 font-mono text-xs font-extrabold">
             <Clock className="w-3.5 h-3.5" />
-            <span>Maks. +{summary.maxDelayDays} Hari Delay</span>
+            <span>Max +{summary.maxDelayDays}d Delay</span>
           </div>
 
           <div className="flex items-center gap-1.5 px-3 py-1.5 bg-amber-500/10 border border-amber-500/25 rounded-xl text-amber-600 dark:text-amber-400 font-mono text-xs font-extrabold">
             <Flame className="w-3.5 h-3.5" />
-            <span>{summary.criticalCount} Kritis</span>
+            <span>{summary.criticalCount} Critical</span>
           </div>
 
           <button
             type="button"
             onClick={() => handleToggleVisible(false)}
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 text-xs font-condensed font-bold uppercase tracking-wider transition-colors cursor-pointer"
-            title="Sembunyikan Predictive Delay Alert"
+            title="Hide Predictive Delay Alert"
           >
             <EyeOff className="w-3.5 h-3.5" />
-            <span>Sembunyikan</span>
+            <span>Hide</span>
           </button>
         </div>
       </div>
@@ -232,7 +228,7 @@ export function PredictiveScheduleDelayAlert({
           <div className="flex items-center justify-between flex-wrap gap-2 text-xs border-b border-base-border/50 pb-3">
             <div className="flex items-center gap-1.5">
               <span className="text-[10px] font-condensed font-bold uppercase tracking-wider text-base-muted mr-1">
-                Filter Risiko:
+                Risk Filter:
               </span>
               <button
                 onClick={() => setActiveTabFilter('all')}
@@ -242,7 +238,7 @@ export function PredictiveScheduleDelayAlert({
                     : 'bg-base-surface2 text-base-muted hover:text-base-text'
                 }`}
               >
-                Semua ({summary.flaggedCount})
+                All ({summary.flaggedCount})
               </button>
               <button
                 onClick={() => setActiveTabFilter('critical')}
@@ -268,7 +264,7 @@ export function PredictiveScheduleDelayAlert({
 
             <div className="text-[11px] text-base-muted flex items-center gap-2">
               <span className="w-2 h-2 rounded-full bg-rose-500 animate-ping"></span>
-              <span>Prediksi otomatis diperbarui real-time dari log timesheet & kendala bengkel</span>
+              <span>Predictions auto-update in real time from timesheet logs &amp; shop floor issues</span>
             </div>
           </div>
 
@@ -296,7 +292,7 @@ export function PredictiveScheduleDelayAlert({
                             : 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30'
                         }`}>
                           <AlertTriangle className="w-3 h-3" />
-                          {isCrit ? 'CRITICAL DELAY' : 'HIGH RISK'} • SKOR {p.riskScore}
+                          {isCrit ? 'CRITICAL DELAY' : 'HIGH RISK'} • SCORE {p.riskScore}
                         </span>
                         <h4 className="font-condensed font-extrabold text-sm sm:text-base text-base-text truncate leading-snug" title={p.projectName}>
                           {p.projectName}
@@ -309,10 +305,10 @@ export function PredictiveScheduleDelayAlert({
                       {/* Estimated delay badge */}
                       <div className="shrink-0 text-right">
                         <div className={`font-mono font-black text-sm sm:text-base ${isCrit ? 'text-rose-600 dark:text-rose-400' : 'text-amber-600 dark:text-amber-400'}`}>
-                          +{p.predictedDelayDays} Hari
+                          +{p.predictedDelayDays} Days
                         </div>
                         <div className="text-[9px] font-condensed uppercase font-bold text-base-muted">
-                          Prediksi Slip
+                          Predicted Slip
                         </div>
                       </div>
                     </div>
@@ -320,7 +316,7 @@ export function PredictiveScheduleDelayAlert({
                     {/* Progress & Timesheet Metric Bars */}
                     <div className="space-y-1.5 bg-base-surface/80 p-2.5 rounded-lg border border-base-border/60 text-xs">
                       <div className="flex items-center justify-between text-[11px]">
-                        <span className="text-base-muted">Progres Fisik:</span>
+                        <span className="text-base-muted">Physical Progress:</span>
                         <span className="font-mono font-bold text-base-text">{p.currentProgress}%</span>
                       </div>
                       <div className="w-full h-1.5 bg-base-border/40 rounded-full overflow-hidden">
@@ -331,7 +327,7 @@ export function PredictiveScheduleDelayAlert({
                       </div>
 
                       <div className="flex items-center justify-between text-[10px] text-base-muted pt-1">
-                        <span>Jam Terpakai: <strong className="font-mono text-base-text">{p.loggedHours}h</strong> / {p.budgetHours || '—'}h ({p.burnPct}%)</span>
+                        <span>Hours Used: <strong className="font-mono text-base-text">{p.loggedHours}h</strong> / {p.budgetHours || '—'}h ({p.burnPct}%)</span>
                         {p.burnPct > 100 && (
                           <span className="text-rose-500 font-bold">Overbudget!</span>
                         )}
@@ -341,7 +337,7 @@ export function PredictiveScheduleDelayAlert({
                     {/* Key Drivers List */}
                     <div className="space-y-1">
                       <span className="text-[10px] font-condensed font-bold uppercase tracking-wider text-base-muted flex items-center gap-1">
-                        <TrendingDown className="w-3 h-3 text-rose-500" /> Faktor Penyebab Delay:
+                        <TrendingDown className="w-3 h-3 text-rose-500" /> Delay Risk Drivers:
                       </span>
                       {p.drivers.slice(0, 2).map((driver, idx) => (
                         <div key={idx} className="flex items-start gap-1.5 text-[11px] text-base-text bg-base-surface/50 p-1.5 rounded border border-base-border/40">
@@ -360,7 +356,7 @@ export function PredictiveScheduleDelayAlert({
                       onClick={() => setSelectedProjectForDetail(p)}
                       className="text-xs font-condensed font-bold uppercase tracking-wider text-base-accent hover:underline flex items-center gap-1 cursor-pointer"
                     >
-                      <span>Lihat Analisis Detail</span>
+                      <span>View Detailed Analysis</span>
                       <ArrowRight className="w-3 h-3" />
                     </button>
 
@@ -369,7 +365,7 @@ export function PredictiveScheduleDelayAlert({
                         <button
                           onClick={() => openSpotlight(p.projectId)}
                           className="px-2 py-1 bg-base-surface hover:bg-base-surface2 border border-base-border rounded-lg text-[10px] font-condensed font-bold uppercase tracking-wider text-base-text hover:text-base-accent transition-colors cursor-pointer"
-                          title="Buka Project Spotlight"
+                          title="Open Project Spotlight"
                         >
                           Spotlight
                         </button>
@@ -378,7 +374,7 @@ export function PredictiveScheduleDelayAlert({
                         <button
                           onClick={() => onNavigateToSchedule(p.projectId)}
                           className="px-2 py-1 bg-base-surface hover:bg-base-surface2 border border-base-border rounded-lg text-[10px] font-condensed font-bold uppercase tracking-wider text-base-text hover:text-base-accent transition-colors cursor-pointer"
-                          title="Buka Jadwal / Gantt"
+                          title="Open Schedule / Gantt"
                         >
                           Gantt
                         </button>
@@ -415,10 +411,10 @@ export function PredictiveScheduleDelayAlert({
                 </div>
                 <div>
                   <h3 className="font-condensed font-black text-lg text-base-text uppercase tracking-wide">
-                    Detail Prediksi Schedule Delay: {selectedProjectForDetail.projectName}
+                    Schedule Delay Forecast Details: {selectedProjectForDetail.projectName}
                   </h3>
                   <p className="text-xs text-base-muted font-mono">
-                    WO: {selectedProjectForDetail.client} • Target Finish: {selectedProjectForDetail.dueDate || 'Belum Ditentukan'}
+                    WO: {selectedProjectForDetail.client} • Target Finish: {selectedProjectForDetail.dueDate || 'Not Set'}
                   </p>
                 </div>
               </div>
@@ -447,17 +443,17 @@ export function PredictiveScheduleDelayAlert({
                 </div>
 
                 <div className="p-3 rounded-xl bg-base-surface2 border border-base-border text-center">
-                  <span className="text-[10px] font-condensed font-bold uppercase text-base-muted block">Prediksi Delay</span>
+                  <span className="text-[10px] font-condensed font-bold uppercase text-base-muted block">Predicted Delay</span>
                   <span className="text-2xl font-mono font-black text-rose-600 dark:text-rose-400">
-                    +{selectedProjectForDetail.predictedDelayDays} Hari
+                    +{selectedProjectForDetail.predictedDelayDays} Days
                   </span>
                   <span className="text-[9px] font-mono text-base-muted block mt-0.5">
-                    {selectedProjectForDetail.isOverdue ? 'Sudah Overdue' : 'Estimasi Mundur'}
+                    {selectedProjectForDetail.isOverdue ? 'Already Overdue' : 'Estimated Slip'}
                   </span>
                 </div>
 
                 <div className="p-3 rounded-xl bg-base-surface2 border border-base-border text-center">
-                  <span className="text-[10px] font-condensed font-bold uppercase text-base-muted block">Jam Kerja (Burn)</span>
+                  <span className="text-[10px] font-condensed font-bold uppercase text-base-muted block">Work Hours (Burn)</span>
                   <span className="text-2xl font-mono font-black text-base-text">
                     {selectedProjectForDetail.burnPct}%
                   </span>
@@ -467,12 +463,12 @@ export function PredictiveScheduleDelayAlert({
                 </div>
 
                 <div className="p-3 rounded-xl bg-base-surface2 border border-base-border text-center">
-                  <span className="text-[10px] font-condensed font-bold uppercase text-base-muted block">Problem Open</span>
+                  <span className="text-[10px] font-condensed font-bold uppercase text-base-muted block">Open Problems</span>
                   <span className="text-2xl font-mono font-black text-amber-500">
-                    {selectedProjectForDetail.openProblemCount} Isu
+                    {selectedProjectForDetail.openProblemCount} Issues
                   </span>
                   <span className="text-[9px] font-mono text-base-muted block mt-0.5">
-                    {selectedProjectForDetail.criticalBlockerCount} Kritis
+                    {selectedProjectForDetail.criticalBlockerCount} Critical
                   </span>
                 </div>
               </div>
@@ -481,33 +477,33 @@ export function PredictiveScheduleDelayAlert({
               <div className="p-4 rounded-xl border border-base-border bg-base-surface2/50 space-y-2.5">
                 <h4 className="font-condensed font-extrabold uppercase tracking-wider text-xs flex items-center gap-2 text-base-text">
                   <Clock className="w-4 h-4 text-blue-500" />
-                  Analisis Historis Timesheet & Man-Hours Burn Rate
+                  Historical Timesheet &amp; Man-Hours Burn Rate Analysis
                 </h4>
                 <p className="text-base-muted">
-                  Perbandingan antara jam kerja aktual yang telah dicatatkan ({selectedProjectForDetail.loggedHours} jam) terhadap anggaran ({selectedProjectForDetail.budgetHours} jam) dan pencapaian fisik ({selectedProjectForDetail.currentProgress}%):
+                  Comparison between actual logged work hours ({selectedProjectForDetail.loggedHours} hrs) versus budget ({selectedProjectForDetail.budgetHours} hrs) and physical completion ({selectedProjectForDetail.currentProgress}%):
                 </p>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                   <div className="p-3 bg-base-surface border border-base-border rounded-lg space-y-1">
-                    <span className="text-[10px] font-condensed font-bold uppercase text-base-muted">Efisiensi Man-Hours vs Progres</span>
+                    <span className="text-[10px] font-condensed font-bold uppercase text-base-muted">Man-Hours vs. Progress Efficiency</span>
                     <div className="font-mono text-sm font-bold text-base-text">
-                      Rasio Efisiensi: {selectedProjectForDetail.burnEfficiencyRatio}
+                      Efficiency Ratio: {selectedProjectForDetail.burnEfficiencyRatio}
                       <span className="text-[10px] text-base-muted ml-1">(Ideal &ge; 1.0)</span>
                     </div>
                     <p className="text-[11px] text-base-muted">
                       {selectedProjectForDetail.burnEfficiencyRatio < 0.7 
-                        ? 'Penggunaan jam kerja lebih boros daripada laju progres aktual.'
-                        : 'Laju pemakaian jam kerja seimbang dengan pertumbuhan progres.'}
+                        ? 'Work-hour consumption is outpacing actual physical progress.'
+                        : 'Work-hour burn rate is balanced with progress growth.'}
                     </p>
                   </div>
 
                   <div className="p-3 bg-base-surface border border-base-border rounded-lg space-y-1">
-                    <span className="text-[10px] font-condensed font-bold uppercase text-base-muted">Partisipasi Tim Historis</span>
+                    <span className="text-[10px] font-condensed font-bold uppercase text-base-muted">Historical Team Participation</span>
                     <div className="font-mono text-sm font-bold text-base-text">
-                      {selectedProjectForDetail.recentActivePersonnel} Tenaga Kerja Aktif
+                      {selectedProjectForDetail.recentActivePersonnel} Active Personnel
                     </div>
                     <p className="text-[11px] text-base-muted">
-                      Jumlah mekanik, fitter, welder, dan supervisor yang tercatat di timesheet WO ini.
+                      Number of mechanics, fitters, welders, and supervisors logged on this WO timesheet.
                     </p>
                   </div>
                 </div>
@@ -517,19 +513,19 @@ export function PredictiveScheduleDelayAlert({
               <div className="p-4 rounded-xl border border-base-border bg-base-surface2/50 space-y-2.5">
                 <h4 className="font-condensed font-extrabold uppercase tracking-wider text-xs flex items-center gap-2 text-base-text">
                   <AlertCircle className="w-4 h-4 text-amber-500" />
-                  Korelasi Problem Reports & Kendala Produksi Terbuka
+                  Open Problem Reports &amp; Production Blockers Correlation
                 </h4>
                 {selectedProjectForDetail.openProblemCount === 0 ? (
-                  <p className="text-base-muted italic">Tidak ada problem report terbuka yang terhubung ke proyek ini.</p>
+                  <p className="text-base-muted italic">No open problem reports linked to this project.</p>
                 ) : (
                   <div className="space-y-2">
                     <p className="text-base-muted">
-                      Ditemukan {selectedProjectForDetail.openProblemCount} kendala lapangan aktif yang menghambat kecepatan fabrikasi:
+                      Found {selectedProjectForDetail.openProblemCount} active shop floor issue(s) slowing down fabrication speed:
                     </p>
                     <div className="flex flex-wrap gap-2">
                       {Object.entries(selectedProjectForDetail.problemCategories).map(([cat, count]) => (
                         <span key={cat} className="px-2.5 py-1 rounded-lg bg-amber-500/10 border border-amber-500/25 text-amber-700 dark:text-amber-300 font-mono text-[11px] font-bold">
-                          {cat}: {count} isu
+                          {cat}: {count} {count === 1 ? 'issue' : 'issues'}
                         </span>
                       ))}
                     </div>
@@ -541,7 +537,7 @@ export function PredictiveScheduleDelayAlert({
               <div className="space-y-2">
                 <h4 className="font-condensed font-extrabold uppercase tracking-wider text-xs flex items-center gap-2 text-base-text">
                   <TrendingDown className="w-4 h-4 text-rose-500" />
-                  Rincian Pendorong Risiko Keterlambatan (Root-Cause Breakdown)
+                  Delay Risk Drivers (Root-Cause Breakdown)
                 </h4>
                 <div className="space-y-2">
                   {selectedProjectForDetail.drivers.map((driver, idx) => (
@@ -569,7 +565,7 @@ export function PredictiveScheduleDelayAlert({
               <div className="p-4 rounded-xl border-2 border-emerald-500/30 bg-emerald-500/5 space-y-2">
                 <h4 className="font-condensed font-extrabold uppercase tracking-wider text-xs flex items-center gap-2 text-emerald-700 dark:text-emerald-300">
                   <CheckCircle2 className="w-4 h-4 text-emerald-500" />
-                  Rekomendasi Tindakan Mitigasi (PPC & Project Controller)
+                  Recommended Mitigation Actions (PPC &amp; Project Controller)
                 </h4>
                 <ul className="space-y-1.5 list-disc list-inside text-xs text-base-text">
                   {selectedProjectForDetail.recommendedMitigations.map((rec, idx) => (
@@ -598,7 +594,7 @@ export function PredictiveScheduleDelayAlert({
                     }}
                     className="px-3 py-1.5 bg-base-surface hover:bg-base-surface3 border border-base-border text-base-text rounded-xl font-condensed font-bold text-xs uppercase tracking-wider transition-colors cursor-pointer"
                   >
-                    Buka Project Spotlight
+                    Open Project Spotlight
                   </button>
                 )}
 
@@ -611,7 +607,7 @@ export function PredictiveScheduleDelayAlert({
                     }}
                     className="px-3 py-1.5 bg-base-accent hover:bg-base-accent/90 text-white rounded-xl font-condensed font-bold text-xs uppercase tracking-wider transition-colors cursor-pointer flex items-center gap-1.5"
                   >
-                    <span>Buka Jadwal & Gantt</span>
+                    <span>Open Schedule &amp; Gantt</span>
                     <ExternalLink className="w-3.5 h-3.5" />
                   </button>
                 )}

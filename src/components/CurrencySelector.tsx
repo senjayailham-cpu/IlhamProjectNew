@@ -83,7 +83,7 @@ export function CurrencySelector({
             type="button"
             onClick={handleOpenRates}
             className="p-1.5 rounded-lg text-base-muted hover:text-base-text hover:bg-base-surface2 border border-transparent hover:border-base-border transition-colors cursor-pointer"
-            title={`Kurs Valuta Asing (1 USD = Rp ${exchangeRates?.USD?.toLocaleString('id-ID') || '16.000'}, 1 AUD = Rp ${exchangeRates?.AUD?.toLocaleString('id-ID') || '10.500'})`}
+            title={`Exchange Rates (1 USD = Rp ${exchangeRates?.USD?.toLocaleString('en-US') || '16,000'}, 1 AUD = Rp ${exchangeRates?.AUD?.toLocaleString('en-US') || '10,500'})`}
           >
             <Settings className="h-3.5 w-3.5" />
           </button>
@@ -99,7 +99,7 @@ export function CurrencySelector({
                   <div className="flex items-center gap-2">
                     <Globe className="h-4 w-4 text-base-accent" />
                     <h3 className="font-condensed font-bold text-sm uppercase tracking-wider text-base-text">
-                      Pengaturan Kurs Valuta (Exchange Rates)
+                      Exchange Rate Settings
                     </h3>
                   </div>
                   <button
@@ -112,7 +112,7 @@ export function CurrencySelector({
                 </div>
 
                 <p className="text-[11px] text-base-muted leading-relaxed">
-                  Semua transaksi internal tercatat dalam Rupiah (IDR). Sistem mengonversi tampilan ke USD / AUD secara otomatis berdasarkan kurs acuan di bawah ini:
+                  All internal transactions are recorded in Indonesian Rupiah (IDR). The system automatically converts display values to USD / AUD using the reference rates below:
                 </p>
 
                 <div className="space-y-3 font-sans text-xs">
@@ -173,14 +173,14 @@ export function CurrencySelector({
                       onClick={() => setIsRatesModalOpen(false)}
                       className="px-3 py-1.5 border border-base-border rounded-lg text-xs font-bold font-condensed uppercase tracking-wider hover:bg-base-surface2 cursor-pointer"
                     >
-                      Batal
+                      Cancel
                     </button>
                     <button
                       type="button"
                       onClick={handleSaveRates}
                       className="px-4 py-1.5 bg-base-accent text-white rounded-lg text-xs font-bold font-condensed uppercase tracking-wider hover:opacity-90 cursor-pointer shadow-xs"
                     >
-                      Simpan Kurs
+                      Save Rates
                     </button>
                   </div>
                 </div>

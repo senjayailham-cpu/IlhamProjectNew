@@ -32,7 +32,7 @@ const INITIAL_SESSIONS: UserSessionLog[] = [
   {
     id: 'sess-init-2',
     userId: 'coordinator',
-    userName: 'Coordinator Lapangan',
+    userName: 'Field Coordinator',
     userRole: 'coordinator',
     loginTs: new Date(Date.now() - 1000 * 60 * 180).toISOString(), // 3 hours ago
     logoutTs: new Date(Date.now() - 1000 * 60 * 30).toISOString(), // 30 mins ago
@@ -321,29 +321,29 @@ export function useUserSessions() {
     const headers = [
       'Log ID',
       'User ID',
-      'Nama Pengguna',
-      'Role / Jabatan',
-      'Status Sesi',
-      'Waktu Login',
-      'Waktu Logout',
-      'Durasi (Menit)',
-      'Perangkat / Browser',
+      'User Name',
+      'Role / Position',
+      'Session Status',
+      'Login Time',
+      'Logout Time',
+      'Duration (Minutes)',
+      'Device / Browser',
       'Session ID'
     ];
 
     const rows = dataToExport.map((s) => {
-      const loginFormatted = new Date(s.loginTs).toLocaleString('id-ID');
-      const logoutFormatted = s.logoutTs ? new Date(s.logoutTs).toLocaleString('id-ID') : 'Sedang Aktif';
+      const loginFormatted = new Date(s.loginTs).toLocaleString('en-US');
+      const logoutFormatted = s.logoutTs ? new Date(s.logoutTs).toLocaleString('en-US') : 'Active Now';
       const durationStr = s.durationMinutes !== null && s.durationMinutes !== undefined 
-        ? `${s.durationMinutes} Menit` 
-        : (s.status === 'active' ? 'Aktif' : '-');
+        ? `${s.durationMinutes} min` 
+        : (s.status === 'active' ? 'Active' : '-');
 
       return [
         `"${s.id}"`,
         `"${s.userId}"`,
         `"${s.userName.replace(/"/g, '""')}"`,
         `"${s.userRole}"`,
-        `"${s.status === 'active' ? 'ONLINE / AKTIF' : 'LOGGED OUT'}"`,
+        `"${s.status === 'active' ? 'ONLINE / ACTIVE' : 'LOGGED OUT'}"`,
         `"${loginFormatted}"`,
         `"${logoutFormatted}"`,
         `"${durationStr}"`,

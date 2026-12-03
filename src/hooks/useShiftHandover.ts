@@ -7,7 +7,7 @@ const LEGACY_STORAGE_KEY = 'austin_shift_handover_notes';
 const INITIAL_NOTES: ShiftHandoverNote[] = [
   {
     id: 'handover-init-1',
-    note: 'Welding sub-assembly Tray Section A selesai 80%. Shift malam mohon lanjut pengelasan joint 4 & 5 serta siapkan fitting untuk Assembly B.',
+    note: 'Sub-assembly Tray Section A welding is 80% complete. Night shift please continue welding joints 4 & 5 and prepare fitting for Assembly B.',
     authorName: 'Coordinator Senjaya',
     authorRole: 'coordinator',
     targetShift: 'Night Shift',
@@ -19,7 +19,7 @@ const INITIAL_NOTES: ShiftHandoverNote[] = [
   },
   {
     id: 'handover-init-2',
-    note: 'Cutting plat 12mm untuk Proyek Hopper sudah rampung 100%. Sisa material plat telah ditata di rak buffer Bay 1. Mohon QC lakukan check dimensi sebelum diserahkan ke tim fit-up.',
+    note: '12mm plate cutting for Hopper Project is 100% complete. Leftover plate material has been stacked in Bay 1 buffer rack. Please have QC perform dimensional checks before handover to the fit-up team.',
     authorName: 'Coordinator Bambang',
     authorRole: 'coordinator',
     targetShift: 'Day Shift',
@@ -31,7 +31,7 @@ const INITIAL_NOTES: ShiftHandoverNote[] = [
   },
   {
     id: 'handover-init-3',
-    note: 'PERHATIAN: Mesin Bending 2 hidrolik sedikit rembes oli. Maintenance sudah diinfokan untuk cek awal shift pagi. Gunakan Mesin Bending 1 untuk bending flange profil L.',
+    note: 'ATTENTION: Hydraulic Bending Machine 2 has a minor oil leak. Maintenance has been notified for early morning shift check. Use Bending Machine 1 for L-profile flange bending.',
     authorName: 'Shift Leader Ridwan',
     authorRole: 'coordinator',
     targetShift: 'Day Shift',
@@ -43,7 +43,7 @@ const INITIAL_NOTES: ShiftHandoverNote[] = [
   },
   {
     id: 'handover-init-4',
-    note: 'Inspeksi NDT (MPI) untuk joint kritis frame utama telah diajukan ke Quality Control (RFI-084). Hasil test dijadwalkan keluar jam 10:00 pagi.',
+    note: 'NDT (MPI) inspection for critical main frame joints has been submitted to Quality Control (RFI-084). Test results are scheduled for 10:00 AM.',
     authorName: 'QC Inspector Arif',
     authorRole: 'quality_control',
     targetShift: 'Shift 1',
@@ -55,7 +55,7 @@ const INITIAL_NOTES: ShiftHandoverNote[] = [
   },
   {
     id: 'handover-init-5',
-    note: 'Manpower lembur malam telah menyelesaikan perakitan baseplate structure 4 unit. Catatan: kawat las LB-52 stok di locker sisa 2 box, mohon request logistik.',
+    note: 'Night overtime crew completed assembly of 4 baseplate structure units. Note: LB-52 welding wire stock in locker has 2 boxes left, please request logistics restock.',
     authorName: 'Coordinator Darmawan',
     authorRole: 'coordinator',
     targetShift: 'Night Shift',
@@ -146,7 +146,7 @@ export function useShiftHandover(currentUser?: { name: string; role?: string } |
     const newNote: ShiftHandoverNote = {
       id: `handover-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
       note: params.note.trim(),
-      authorName: params.authorName || currentUser?.name || 'Coordinator Lapangan',
+      authorName: params.authorName || currentUser?.name || 'Field Coordinator',
       authorRole: params.authorRole || currentUser?.role || 'coordinator',
       targetShift: params.targetShift || 'Next Shift',
       priority: params.priority || 'normal',
@@ -192,7 +192,7 @@ export function useShiftHandover(currentUser?: { name: string; role?: string } |
 
   // Acknowledge note
   const acknowledgeNote = useCallback((id: string, userName?: string) => {
-    const nameToUse = userName || currentUser?.name || 'Staff Lapangan';
+    const nameToUse = userName || currentUser?.name || 'Field Staff';
     const updated = notes.map(n => {
       if (n.id === id) {
         const currentAck = n.acknowledgedBy || [];

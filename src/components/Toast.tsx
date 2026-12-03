@@ -117,7 +117,7 @@ export function ToastContainer() {
                 pauseDismiss(toast.id);
                 setToasts((prev) => prev.filter((t) => t.id !== toast.id));
               }}
-              aria-label="Tutup notifikasi"
+              aria-label="Close notification"
               className="opacity-60 hover:opacity-100 transition-opacity p-0.5 rounded-full cursor-pointer"
             >
               <X className="h-3.5 w-3.5" />

@@ -60,10 +60,10 @@ export function GaAutoMatchModal({
           </div>
           <div>
             <h3 className="font-condensed font-black uppercase text-sm text-base-text">
-              {gaNumberLabel} Terdeteksi Sama
+              Matching {gaNumberLabel} Detected
             </h3>
             <p className="text-[10px] text-base-muted mt-0.5">
-              {gaNumber} sudah digunakan {matchedProjects.length} project lain
+              {gaNumber} is already used by {matchedProjects.length} other {matchedProjects.length === 1 ? 'project' : 'projects'}
             </p>
           </div>
         </div>
@@ -71,16 +71,16 @@ export function GaAutoMatchModal({
         {/* Body */}
         <div className="p-5 space-y-4">
           <div className="bg-base-accent-dim/10 border border-base-accent/20 rounded-lg p-3 text-xs text-base-muted leading-relaxed">
-            Project dengan {gaNumberLabel} yang sama dianggap produk/desain sejenis.
-            Untuk konsistensi, struktur <strong className="text-base-text">
-            Sub-Assembly, Task, dan daftar Material Processing (BOM)</strong> akan disalin otomatis dari salah satu project berikut.
-            Progress akan dimulai dari 0% (bukan disalin).
+            Projects with the same {gaNumberLabel} are treated as the same product/design family.
+            For consistency, the <strong className="text-base-text">
+            Sub-Assembly, Task, and Material Processing (BOM)</strong> structure will be automatically copied from one of the projects below.
+            Progress will start fresh at 0%.
           </div>
 
           {/* Source project selector */}
           <div className="space-y-1.5">
             <label className="text-[10px] font-condensed font-bold uppercase tracking-widest text-base-muted">
-              Salin struktur dari:
+              Copy structure from:
             </label>
             <div className="border border-base-border rounded-lg divide-y divide-base-border max-h-52 overflow-y-auto bg-base-surface">
               {matchedProjects.map(p => {
@@ -101,7 +101,7 @@ export function GaAutoMatchModal({
                         {p.name}
                       </div>
                       <div className="text-[10px] text-base-muted mt-0.5">
-                        {p.client}{p.customer ? ` (${p.customer})` : ''} · dibuat {p.created ? new Date(p.created).toLocaleDateString('id-ID') : 'N/A'}
+                        {p.client}{p.customer ? ` (${p.customer})` : ''} · created {p.created ? new Date(p.created).toLocaleDateString('en-US') : 'N/A'}
                       </div>
                     </div>
                     <div className="flex gap-1 flex-shrink-0">
@@ -125,12 +125,12 @@ export function GaAutoMatchModal({
             <div className="bg-base-accent-dim/10 border border-base-accent/20 rounded-lg p-3 flex items-center gap-3">
               <Calendar className="h-4 w-4 text-base-accent flex-shrink-0" />
               <div className="text-xs text-base-text">
-                <span className="text-base-muted">Total durasi struktur:</span>{' '}
-                <strong className="font-mono text-base-text">{sourceDuration} hari</strong>
+                <span className="text-base-muted">Total structure duration:</span>{' '}
+                <strong className="font-mono text-base-text">{sourceDuration} days</strong>
                 <br />
-                <span className="text-base-muted">Finish Date otomatis:</span>{' '}
+                <span className="text-base-muted">Auto Finish Date:</span>{' '}
                 <strong className="font-mono text-base-accent">
-                  {new Date(calculatedFinish).toLocaleDateString('id-ID', {
+                  {new Date(calculatedFinish).toLocaleDateString('en-US', {
                     day: 'numeric',
                     month: 'long',
                     year: 'numeric'
@@ -148,7 +148,7 @@ export function GaAutoMatchModal({
             onClick={onCancel}
             className="text-xs text-base-muted hover:text-base-text font-condensed font-bold uppercase cursor-pointer"
           >
-            Batal
+            Cancel
           </button>
           <div className="flex gap-2">
             <button
@@ -156,7 +156,7 @@ export function GaAutoMatchModal({
               onClick={onCreateEmpty}
               className="px-3 py-2 border border-base-border rounded-lg text-xs font-condensed font-bold uppercase text-base-muted hover:text-base-text cursor-pointer"
             >
-              Buat Tanpa Menyalin
+              Create Empty
             </button>
             <button
               type="button"
@@ -164,7 +164,7 @@ export function GaAutoMatchModal({
               disabled={!selectedSource}
               className="px-4 py-2 bg-base-accent text-white rounded-lg text-xs font-condensed font-bold uppercase disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer hover:bg-base-accent2 transition-colors"
             >
-              Buat & Salin Struktur
+              Create & Copy Structure
             </button>
           </div>
         </div>

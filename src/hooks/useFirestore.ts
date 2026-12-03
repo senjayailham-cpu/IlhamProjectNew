@@ -60,7 +60,7 @@ export function useFirestore() {
     window.dispatchEvent(
       new CustomEvent('app-toast', {
         detail: {
-          message: `Perubahan (${colName}) tersimpan lokal & menunggu sinkronisasi cloud.`,
+          message: `Changes (${colName}) saved locally & awaiting cloud sync.`,
           type: 'warning',
         },
       })

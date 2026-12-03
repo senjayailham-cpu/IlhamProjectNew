@@ -50,10 +50,10 @@ export function calcProjectRiskScore(project: Project, ctx: RiskScoreContext = {
 
     if (overdueDays >= 14) {
       rawScore += 40;
-      reasons.push(`Overdue ${overdueDays} hari (due: ${project.due})`);
+      reasons.push(`Overdue ${overdueDays} day(s) (due: ${project.due})`);
     } else {
       rawScore += 30;
-      reasons.push(`Overdue ${overdueDays} hari`);
+      reasons.push(`Overdue ${overdueDays} day(s)`);
     }
   } else {
     // Check overdue tasks if the project itself isn't past due date yet
@@ -131,13 +131,13 @@ export function calcProjectRiskScore(project: Project, ctx: RiskScoreContext = {
 
     if (daysLeft <= 7 && currentPct < 50) {
       rawScore += 25;
-      reasons.push(`Due ${daysLeft} hari lagi, progres ${currentPct}%`);
+      reasons.push(`Due in ${daysLeft} day(s), progress ${currentPct}%`);
     } else if (daysLeft <= 14 && currentPct < 60) {
       rawScore += 18;
-      reasons.push(`Due ${daysLeft} hari lagi, progres ${currentPct}%`);
+      reasons.push(`Due in ${daysLeft} day(s), progress ${currentPct}%`);
     } else if (daysLeft <= 7 && currentPct < 80) {
       rawScore += 12;
-      reasons.push(`Due ${daysLeft} hari lagi (progres ${currentPct}%)`);
+      reasons.push(`Due in ${daysLeft} day(s) (progress ${currentPct}%)`);
     }
   }
 
@@ -151,7 +151,7 @@ export function calcProjectRiskScore(project: Project, ctx: RiskScoreContext = {
       reasons.push(`Hours overbudget (${fmtHrs(usedHours)}h / ${project.budgetHours}h)`);
     } else if (usedHours > project.budgetHours * 1.1) {
       rawScore += 15;
-      reasons.push(`Hours mendekati/lewat budget (${fmtHrs(usedHours)}h / ${project.budgetHours}h)`);
+      reasons.push(`Hours near/over budget (${fmtHrs(usedHours)}h / ${project.budgetHours}h)`);
     }
   }
 
@@ -168,7 +168,7 @@ export function calcProjectRiskScore(project: Project, ctx: RiskScoreContext = {
       const avgProcPct = incompleted.reduce((acc, mp) => acc + (mp.overallPct || 0), 0) / incompleted.length;
       if (avgProcPct < 50) {
         rawScore += 10;
-        reasons.push(`Material processing lambat (${Math.round(avgProcPct)}%)`);
+        reasons.push(`Material processing lagging (${Math.round(avgProcPct)}%)`);
       }
     }
   }

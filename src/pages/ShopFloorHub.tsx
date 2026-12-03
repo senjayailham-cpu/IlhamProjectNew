@@ -77,12 +77,12 @@ export default function ShopFloorHub({
             }`}
           >
             <TrendingUp className="h-3.5 w-3.5" />
-            <span>Update Progress Cepat</span>
+            <span>Quick Progress Update</span>
           </button>
         </div>
 
         <span className="text-[11px] text-base-muted font-sans px-2 hidden sm:inline">
-          Operasional bengkel harian, serah-terima shift, kendala 24 jam, & pembaruan progres task.
+          Daily workshop operations, shift handovers, 24-hour issues, &amp; task progress updates.
         </span>
       </div>
 

@@ -1,5 +1,5 @@
 import React from 'react';
-import { BookOpen, LogOut, Save, Trash2, Key, Sparkles } from 'lucide-react';
+import { BookOpen, LogOut, Save, Trash2, Key, Sparkles, X } from 'lucide-react';
 import TimesheetModal from './TimesheetModal';
 import DepModal from './DepModal';
 import { can as canUtil } from '../utils/permissions';
@@ -133,75 +133,116 @@ export function FormsAndModals({
     <>
       {/* Project Form Modal */}
       {projectsHook.projectFormOpen && (
-        <div className="modal-overlay">
-          <div className="modal-panel space-y-4">
-            <h3 className="modal-title">
-              {projectsHook.editingProjectId ? 'Modify Project' : 'Configure Project'}
-            </h3>
-            
-            <div className="space-y-4 text-xs font-semibold">
-              <div className="space-y-1">
-                <label className="field-label">Project Name</label>
-                <input
-                  type="text" inputMode="text"
-                  value={projectsHook.pName}
-                  onChange={(e) => projectsHook.setPName(e.target.value)}
-                  placeholder=""
-                  className="input-field min-h-[44px]"
-                />
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="space-y-1">
-                  <label className="field-label">Work Order Code</label>
-                  <input
-                    type="text" inputMode="text"
-                    value={projectsHook.pWorkOrder}
-                    onChange={(e) => projectsHook.setPWorkOrder(e.target.value)}
-                    placeholder=""
-                    className="input-field min-h-[44px] uppercase font-mono font-bold tracking-wide"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label className="field-label">Customer / Pelanggan</label>
-                  <MasterDataAutocomplete
-                    category="customer"
-                    value={projectsHook.pCustomer}
-                    onChange={(val) => projectsHook.setPCustomer(val)}
-                    placeholder="e.g. Chevron / Total / PT Austin"
-                    entries={masterDataEntries}
-                    className="input-field min-h-[44px]"
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-1">
-                <label className="field-label">{gaNumberLabel}</label>
-                <MasterDataAutocomplete
-                  category="gaNumber"
-                  value={projectsHook.pGaNumber}
-                  onChange={(val) => projectsHook.setPGaNumber(val.toUpperCase())}
-                  placeholder="e.g. GA17733"
-                  entries={masterDataEntries}
-                  className="input-field min-h-[44px] uppercase font-mono font-bold tracking-wide"
-                />
-                <p className="text-[10px] text-base-muted italic font-normal">
-                  Identitas jenis produk/desain. Project dengan ID/GA sama = desain & material sama, walau nama project berbeda.
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/55 backdrop-blur-xs"
+          onClick={() => projectsHook.setProjectFormOpen(false)}
+        >
+          <div
+            className="w-full max-w-2xl max-h-[90vh] flex flex-col bg-base-surface border border-base-border2 rounded-2xl shadow-modal overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Sticky Header */}
+            <div className="px-6 py-4 border-b border-base-border flex items-center justify-between gap-4 shrink-0 bg-base-surface">
+              <div className="min-w-0">
+                <h3 className="text-base font-bold text-base-text tracking-tight">
+                  {projectsHook.editingProjectId ? 'Modify Project' : 'New Project'}
+                </h3>
+                <p className="text-xs text-base-muted mt-0.5 truncate">
+                  {projectsHook.editingProjectId
+                    ? 'Update work order identity, timeline, workshop assignment, and scope.'
+                    : 'Configure project schedule, ownership, and optional BOM template.'}
                 </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => projectsHook.setProjectFormOpen(false)}
+                className="p-1.5 rounded-lg text-base-muted hover:text-base-text hover:bg-base-surface2 transition-colors cursor-pointer shrink-0"
+                title="Close"
+                aria-label="Close modal"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Scrollable Body */}
+            <div className="flex-1 overflow-y-auto px-6 py-5 space-y-5">
+              {/* Group 1: Project Identity */}
+              <div className="space-y-3.5">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                  <div className="sm:col-span-2 space-y-1">
+                    <label className="text-[11px] font-semibold uppercase tracking-wider text-base-muted2 block">
+                      Project Name
+                    </label>
+                    <input
+                      type="text"
+                      inputMode="text"
+                      value={projectsHook.pName}
+                      onChange={(e) => projectsHook.setPName(e.target.value)}
+                      placeholder="e.g. Dipper Bucket R117700F4"
+                      className="w-full min-h-[42px] px-3 py-2 bg-base-bg border border-base-border2 rounded-xl text-sm font-medium text-base-text focus:border-base-accent outline-none transition-colors"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-semibold uppercase tracking-wider text-base-muted2 block">
+                      Work Order Code
+                    </label>
+                    <input
+                      type="text"
+                      inputMode="text"
+                      value={projectsHook.pWorkOrder}
+                      onChange={(e) => projectsHook.setPWorkOrder(e.target.value)}
+                      placeholder="e.g. WO-2026-001"
+                      className="w-full min-h-[42px] px-3 py-2 bg-base-bg border border-base-border2 rounded-xl text-sm uppercase font-mono font-semibold tracking-wide text-base-text focus:border-base-accent outline-none transition-colors"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-semibold uppercase tracking-wider text-base-muted2 block">
+                      Customer
+                    </label>
+                    <MasterDataAutocomplete
+                      category="customer"
+                      value={projectsHook.pCustomer}
+                      onChange={(val) => projectsHook.setPCustomer(val)}
+                      placeholder="e.g. Komatsu North America"
+                      entries={masterDataEntries}
+                      className="min-h-[42px] !px-3 !py-2 !bg-base-bg !border-base-border2 !rounded-xl !text-sm !font-medium"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-semibold uppercase tracking-wider text-base-muted2 block">
+                      {gaNumberLabel}
+                    </label>
+                    <MasterDataAutocomplete
+                      category="gaNumber"
+                      value={projectsHook.pGaNumber}
+                      onChange={(val) => projectsHook.setPGaNumber(val.toUpperCase())}
+                      placeholder="e.g. GA17733"
+                      entries={masterDataEntries}
+                      className="min-h-[42px] !px-3 !py-2 !bg-base-bg !border-base-border2 !rounded-xl !text-sm uppercase font-mono !font-semibold tracking-wide"
+                    />
+                    <p className="text-[11px] text-base-muted leading-snug">
+                      Projects sharing a {gaNumberLabel} reuse the same design &amp; material specs.
+                    </p>
+                  </div>
+                </div>
               </div>
 
               {!projectsHook.editingProjectId && (
-                <div className="space-y-1.5 p-3 rounded-xl bg-base-100/90 border border-base-accent/30 shadow-xs">
-                  <label className="field-label flex items-center justify-between">
-                    <span className="text-base-text font-bold flex items-center gap-1.5">
-                      <Sparkles className="h-3.5 w-3.5 text-base-accent" /> Gunakan Template BOM (Auto-Generate Material & Task)
-                    </span>
+                <div className="space-y-2 p-3.5 rounded-xl bg-base-surface2/70 border border-base-border">
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="text-[11px] font-semibold uppercase tracking-wider text-base-text flex items-center gap-1.5">
+                      <Sparkles className="h-3.5 w-3.5 text-base-accent" />
+                      <span>BOM Template (Optional)</span>
+                    </label>
                     {projectsHook.pSelectedBomId && (
-                      <span className="text-[10px] text-base-accent font-mono font-bold bg-base-accent/15 px-2 py-0.5 rounded-full">
-                        BOM Selected
+                      <span className="text-[11px] text-base-accent font-medium">
+                        Auto-generate enabled
                       </span>
                     )}
-                  </label>
+                  </div>
                   <select
                     value={projectsHook.pSelectedBomId || ''}
                     onChange={(e) => {
@@ -219,9 +260,9 @@ export function FormsAndModals({
                         }
                       }
                     }}
-                    className="select-field min-h-[44px]"
+                    className="select-field min-h-[42px] !rounded-xl !text-sm !px-3"
                   >
-                    <option value="">-- Tanpa Template BOM (Kosong) --</option>
+                    <option value="">No BOM Template (Start blank)</option>
                     {(bomTemplates || []).map(b => (
                       <option key={b.id} value={b.id}>
                         {b.gaNumber ? `[${b.gaNumber}] ` : ''}{b.name} ({b.items?.length || 0} items)
@@ -229,160 +270,181 @@ export function FormsAndModals({
                     ))}
                   </select>
                   {selectedBomSummary ? (
-                    <div className="p-2.5 rounded-lg bg-base-accent/10 border border-base-accent/25 text-[11px] text-base-text space-y-1">
-                      <div className="font-bold flex items-center gap-1 text-base-accent">
-                        ⚡ Generasi Otomatis dari BOM
-                      </div>
-                      <p className="text-[10.5px] text-base-muted leading-relaxed font-normal">
-                        Memilih template ini akan otomatis membuat <strong className="text-base-text font-semibold">{selectedBomSummary.subAssyCount} Sub-Assembly</strong>, <strong className="text-base-text font-semibold">{selectedBomSummary.taskCount} Tasks</strong>, dan <strong className="text-base-text font-semibold">{selectedBomSummary.itemCount} Material Processing Items</strong> langsung di Project Spotlight!
-                      </p>
-                    </div>
+                    <p className="text-[11px] text-base-muted leading-relaxed">
+                      Creates <strong className="text-base-text">{selectedBomSummary.subAssyCount} sub-assemblies</strong>, <strong className="text-base-text">{selectedBomSummary.taskCount} tasks</strong>, and <strong className="text-base-text">{selectedBomSummary.itemCount} material items</strong> automatically.
+                    </p>
                   ) : (
-                    <p className="text-[10px] text-base-muted italic font-normal">
-                      Pilih BOM template untuk otomatis menghasilkan list material processing dan task per sub-assembly di Project Spotlight.
+                    <p className="text-[11px] text-base-muted">
+                      Select a BOM template to auto-populate sub-assemblies, tasks, and material processing items.
                     </p>
                   )}
                 </div>
               )}
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="space-y-1">
-                  <label className="field-label">Status</label>
-                  <select
-                    value={projectsHook.pStatus}
-                    onChange={(e: any) => projectsHook.setPStatus(e.target.value)}
-                    className="select-field min-h-[44px]"
-                  >
-                    <option value="active">Active</option>
-                    <option value="pending">Pending</option>
-                    <option value="completed">Completed</option>
-                    <option value="on-hold">On Hold</option>
-                  </select>
+              {/* Group 2: Classification & Schedule */}
+              <div className="border-t border-base-border pt-4 space-y-3.5">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-semibold uppercase tracking-wider text-base-muted2 block">
+                      Status
+                    </label>
+                    <select
+                      value={projectsHook.pStatus}
+                      onChange={(e: any) => projectsHook.setPStatus(e.target.value)}
+                      className="select-field min-h-[42px] !rounded-xl !text-sm !px-3"
+                    >
+                      <option value="active">Active</option>
+                      <option value="pending">Pending</option>
+                      <option value="completed">Completed</option>
+                      <option value="on-hold">On Hold</option>
+                    </select>
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-semibold uppercase tracking-wider text-base-muted2 block">
+                      Category
+                    </label>
+                    <select
+                      value={projectsHook.pCat}
+                      onChange={(e: any) => projectsHook.setPCat(e.target.value)}
+                      className="select-field min-h-[42px] !rounded-xl !text-sm !px-3"
+                    >
+                      {categoryOptions.map(cat => (
+                        <option key={cat.key} value={cat.key}>{cat.label}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-semibold uppercase tracking-wider text-base-muted2 block">
+                      Workshop
+                    </label>
+                    <select
+                      value={projectsHook.pLoc}
+                      onChange={(e: any) => projectsHook.setPLoc(e.target.value)}
+                      className="select-field min-h-[42px] !rounded-xl !text-sm !px-3"
+                    >
+                      {locationOptions.map(loc => (
+                        <option key={loc.key} value={loc.key}>{loc.label}</option>
+                      ))}
+                    </select>
+                  </div>
                 </div>
-                <div className="space-y-1">
-                  <label className="field-label">Category</label>
-                  <select
-                    value={projectsHook.pCat}
-                    onChange={(e: any) => projectsHook.setPCat(e.target.value)}
-                    className="select-field min-h-[44px]"
-                  >
-                    {categoryOptions.map(cat => (
-                      <option key={cat.key} value={cat.key}>{cat.label}</option>
-                    ))}
-                  </select>
-                </div>
-              </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <DatePicker
-                  label="Start Date"
-                  value={projectsHook.pStart}
-                  onChange={(dateStr) => projectsHook.setPStart(dateStr)}
-                  placeholder="Pilih Tanggal Mulai..."
-                />
-                <div className="space-y-1">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  <DatePicker
+                    label="Start Date"
+                    value={projectsHook.pStart}
+                    onChange={(dateStr) => projectsHook.setPStart(dateStr)}
+                    placeholder="Select start date..."
+                  />
                   <DatePicker
                     label="Due Date"
+                    align="right"
                     value={projectsHook.pDue}
                     onChange={(dateStr) => projectsHook.setPDue(dateStr)}
-                    placeholder="Pilih Target Selesai..."
+                    placeholder="Select due date..."
+                    helperText="Auto-recalculated if a matching GA structure is copied."
                   />
-                  <p className="text-[10px] text-base-muted italic mt-1">
-                    Jika GA Number ditemukan sama dengan project lain, tanggal ini akan otomatis dihitung ulang berdasarkan durasi struktur yang disalin.
-                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-semibold uppercase tracking-wider text-base-muted2 block">
+                      Target Month
+                    </label>
+                    <input
+                      type="month"
+                      value={projectsHook.pTargetMonth}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        projectsHook.setPTargetMonth(val);
+                        if (val && !projectsHook.pStart) {
+                          const [year, month] = val.split('-').map(Number);
+                          const targetDateObj = new Date(year, month - 1, 1);
+                          targetDateObj.setMonth(targetDateObj.getMonth() - 1);
+                          const suggestedYStr = targetDateObj.getFullYear();
+                          const suggestedMStr = String(targetDateObj.getMonth() + 1).padStart(2, '0');
+                          projectsHook.setPStart(`${suggestedYStr}-${suggestedMStr}-01`);
+                        }
+                      }}
+                      className="w-full min-h-[42px] px-3 py-2 bg-base-bg border border-base-border2 rounded-xl text-sm font-medium text-base-text focus:border-base-accent outline-none transition-colors"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-semibold uppercase tracking-wider text-base-muted2 block">
+                      Budget Hours
+                    </label>
+                    <input
+                      type="number"
+                      inputMode="decimal"
+                      pattern="[0-9]*"
+                      value={projectsHook.pBudgetHours}
+                      onChange={(e) => projectsHook.setPBudgetHours(e.target.value)}
+                      placeholder="e.g. 1000"
+                      min="0"
+                      step="any"
+                      className="w-full min-h-[42px] px-3 py-2 bg-base-bg border border-base-border2 rounded-xl text-sm font-mono tabular-nums font-medium text-base-text focus:border-base-accent outline-none transition-colors"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-semibold uppercase tracking-wider text-base-muted2 block">
+                      Priority
+                    </label>
+                    <select
+                      value={projectsHook.pPriority || 'medium'}
+                      onChange={(e: any) => projectsHook.setPPriority(e.target.value)}
+                      className="select-field min-h-[42px] !rounded-xl !text-sm !px-3"
+                    >
+                      <option value="low">Low</option>
+                      <option value="medium">Medium</option>
+                      <option value="high">High</option>
+                    </select>
+                  </div>
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="space-y-1">
-                  <label className="field-label">Location Workshop</label>
-                  <select
-                    value={projectsHook.pLoc}
-                    onChange={(e: any) => projectsHook.setPLoc(e.target.value)}
-                    className="select-field min-h-[44px]"
-                  >
-                    {locationOptions.map(loc => (
-                      <option key={loc.key} value={loc.key}>{loc.label}</option>
-                    ))}
-                  </select>
-                </div>
-                <div className="space-y-1">
-                  <label className="field-label">Budget Hours</label>
-                  <input
-                    type="number" inputMode="decimal" pattern="[0-9]*"
-                    value={projectsHook.pBudgetHours}
-                    onChange={(e) => projectsHook.setPBudgetHours(e.target.value)}
-                    placeholder="None"
-                    min="0"
-                    step="any"
-                    className="input-field min-h-[44px]"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="space-y-1">
-                  <label className="field-label">Target Month</label>
-                  <input
-                    type="month"
-                    value={projectsHook.pTargetMonth}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      projectsHook.setPTargetMonth(val);
-                      // Proactively auto-suggest project start date to be the month before the target month if start date is currently empty
-                      if (val && !projectsHook.pStart) {
-                        const [year, month] = val.split('-').map(Number);
-                        const targetDateObj = new Date(year, month - 1, 1);
-                        // Subtract one month
-                        targetDateObj.setMonth(targetDateObj.getMonth() - 1);
-                        const suggestedYStr = targetDateObj.getFullYear();
-                        const suggestedMStr = String(targetDateObj.getMonth() + 1).padStart(2, '0');
-                        projectsHook.setPStart(`${suggestedYStr}-${suggestedMStr}-01`);
-                      }
-                    }}
-                    className="input-field min-h-[44px]"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label className="field-label">Priority Level</label>
-                  <select
-                    value={projectsHook.pPriority || 'medium'}
-                    onChange={(e: any) => projectsHook.setPPriority(e.target.value)}
-                    className="select-field min-h-[44px]"
-                  >
-                    <option value="low">🟢 Low</option>
-                    <option value="medium">🟡 Medium</option>
-                    <option value="high">🔴 High</option>
-                  </select>
-                </div>
-              </div>
-              <p className="field-hint -mt-2">
-                Reference month for Dashboard. Start date defaults to the month prior if blank.
-              </p>
-
+              {/* Group 3: Scope Notes */}
               <div className="space-y-1">
-                <label className="field-label">Scope Notes</label>
+                <label className="text-[11px] font-semibold uppercase tracking-wider text-base-muted2 block">
+                  Scope Notes
+                </label>
                 <textarea
+                  rows={2}
                   value={projectsHook.pNotes}
                   onChange={(e) => projectsHook.setPNotes(e.target.value)}
-                  className="textarea-field h-16"
+                  placeholder="Optional fabrication scope, client requirements, or handover notes..."
+                  className="w-full px-3 py-2 bg-base-bg border border-base-border2 rounded-xl text-sm text-base-text focus:border-base-accent outline-none transition-colors resize-y min-h-[64px]"
                 />
               </div>
             </div>
 
-            <div className="flex justify-between items-center pt-2">
+            {/* Sticky Footer */}
+            <div className="px-6 py-3.5 border-t border-base-border bg-base-surface2/50 flex justify-between items-center gap-3 shrink-0">
               {projectsHook.editingProjectId && can('deleteProject') ? (
                 <button
                   type="button"
                   onClick={() => projectsHook.deleteProjectDetails(projectsHook.editingProjectId!)}
-                  className="btn btn-danger btn-sm"
+                  className="px-3.5 py-2 rounded-xl text-xs font-semibold text-red-600 dark:text-red-400 hover:bg-red-500/10 border border-red-500/20 transition-colors cursor-pointer"
                 >
-                  Delete
+                  Delete Project
                 </button>
-              ) : <div />}
-              <div className="flex gap-2 text-xs">
-                <button type="button" onClick={() => projectsHook.setProjectFormOpen(false)} className="btn btn-secondary btn-sm">Cancel</button>
-                <button type="button" onClick={projectsHook.saveProjectForm} className="btn btn-primary btn-sm">Save</button>
+              ) : (
+                <div />
+              )}
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => projectsHook.setProjectFormOpen(false)}
+                  className="px-4 py-2 rounded-xl text-xs font-semibold bg-base-surface hover:bg-base-surface2 text-base-text border border-base-border transition-colors cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={projectsHook.saveProjectForm}
+                  className="px-4 py-2 rounded-xl text-xs font-semibold bg-base-accent hover:bg-base-accent2 text-white transition-colors cursor-pointer"
+                >
+                  {projectsHook.editingProjectId ? 'Save Changes' : 'Create Project'}
+                </button>
               </div>
             </div>
           </div>
@@ -391,105 +453,137 @@ export function FormsAndModals({
 
       {/* Assembly Add/Edit Form Modal */}
       {projectsHook.assemblyFormOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-md">
-          <div className="bg-base-surface border border-base-border2 rounded-2xl shadow-modal w-full max-w-xl max-h-[95vh] overflow-y-auto p-8 space-y-6 animate-in zoom-in-95 ease-out duration-150 relative">
-            <div className="flex items-center gap-3 border-b border-base-border pb-4">
-              <div className="h-10 w-10 rounded-lg bg-base-accent-dim border border-base-accent/20 flex items-center justify-center flex-shrink-0">
-                <BookOpen className="h-5 w-5 text-base-accent" />
-              </div>
-              <div>
-                <h3 className="font-condensed font-extrabold uppercase text-lg text-base-text tracking-wide leading-none">
-                  {projectsHook.editingAssemblyId ? 'Edit Sub-Assembly' : 'Configure Sub-Assembly'}
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
+          onClick={() => projectsHook.setAssemblyFormOpen(false)}
+        >
+          <div
+            className="w-full max-w-2xl max-h-[90vh] flex flex-col bg-base-surface border border-base-border2 rounded-2xl shadow-modal overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Sticky Header */}
+            <div className="px-6 py-4 border-b border-base-border flex items-center justify-between gap-4 shrink-0 bg-base-surface">
+              <div className="min-w-0">
+                <h3 className="text-base font-bold text-base-text tracking-tight">
+                  {projectsHook.editingAssemblyId ? 'Edit Sub-Assembly' : 'New Sub-Assembly'}
                 </h3>
-                <p className="text-[11px] font-medium text-base-muted2 uppercase tracking-wider mt-1">Specify assembly parameters and initial tasks</p>
+                <p className="text-xs text-base-muted mt-0.5 truncate">
+                  Specify assembly name, schedule window, hour budget, and optional starter tasks.
+                </p>
               </div>
+              <button
+                type="button"
+                onClick={() => projectsHook.setAssemblyFormOpen(false)}
+                className="p-1.5 rounded-lg text-base-muted hover:text-base-text hover:bg-base-surface2 transition-colors cursor-pointer shrink-0"
+                title="Close"
+                aria-label="Close modal"
+              >
+                <X className="w-4 h-4" />
+              </button>
             </div>
 
-            <div className="space-y-5 text-sm font-semibold">
-              <div className="space-y-1.5">
-                <label className="text-[11px] font-condensed font-extrabold uppercase tracking-wider text-base-accent block">Assembly Name</label>
-                <MasterDataAutocomplete
-                  category="subAssembly"
-                  value={projectsHook.aName}
-                  onChange={(val) => projectsHook.setAName(val)}
-                  placeholder="e.g. Electrical Panels wiring, framing structural..."
-                  entries={masterDataEntries}
-                  className="w-full px-4 py-2.5 bg-base-bg border border-base-border hover:border-base-border2 rounded-lg outline-none focus:border-base-accent text-sm font-semibold text-base-text transition-all"
-                />
+            {/* Scrollable Body */}
+            <div className="flex-1 overflow-y-auto px-6 py-5 space-y-5">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                <div className="sm:col-span-2 space-y-1">
+                  <label className="text-[11px] font-semibold uppercase tracking-wider text-base-muted2 block">
+                    Sub-Assembly Name
+                  </label>
+                  <MasterDataAutocomplete
+                    category="subAssembly"
+                    value={projectsHook.aName}
+                    onChange={(val) => projectsHook.setAName(val)}
+                    placeholder="e.g. Main Frame Assembly, Bucket Liner..."
+                    entries={masterDataEntries}
+                    className="min-h-[42px] !px-3 !py-2 !bg-base-bg !border-base-border2 !rounded-xl !text-sm !font-medium"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[11px] font-semibold uppercase tracking-wider text-base-muted2 block">
+                    Budget Hours
+                  </label>
+                  <input
+                    type="number"
+                    inputMode="decimal"
+                    pattern="[0-9]*"
+                    value={projectsHook.aBudgetHours}
+                    onChange={(e) => projectsHook.setABudgetHours(e.target.value)}
+                    placeholder="e.g. 40"
+                    min="0"
+                    step="any"
+                    className="w-full min-h-[42px] px-3 py-2 bg-base-bg border border-base-border2 rounded-xl text-sm font-mono tabular-nums font-medium text-base-text focus:border-base-accent outline-none transition-colors"
+                  />
+                </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <DatePicker
                   label="Start Date"
                   value={projectsHook.aStart}
                   onChange={(dateStr) => projectsHook.setAStart(dateStr)}
-                  placeholder="Pilih Tanggal Mulai Sub-Assy..."
+                  placeholder="Select start date..."
                 />
                 <DatePicker
                   label="Finish Date"
+                  align="right"
                   value={projectsHook.aFinish}
                   onChange={(dateStr) => projectsHook.setAFinish(dateStr)}
-                  placeholder="Pilih Tanggal Selesai Sub-Assy..."
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="text-[11px] font-condensed font-extrabold uppercase tracking-wider text-base-muted2 block">Budget Hours Limit</label>
-                <input
-                  type="number" inputMode="decimal" pattern="[0-9]*"
-                  value={projectsHook.aBudgetHours}
-                  onChange={(e) => projectsHook.setABudgetHours(e.target.value)}
-                  placeholder="None (e.g. 40)"
-                  min="0"
-                  step="any"
-                  className="w-full px-4 py-2.5 bg-base-bg border border-base-border hover:border-base-border2 rounded-lg outline-none focus:border-base-accent text-sm font-bold text-base-text transition-all"
+                  placeholder="Select finish date..."
                 />
               </div>
 
               {!projectsHook.editingAssemblyId && (
-                <div className="space-y-3">
-                  <div className="flex justify-between items-center border-t border-base-border/30 pt-4">
-                    <label className="text-[11px] font-condensed font-extrabold uppercase tracking-wider text-base-accent">Initial Tasks Draft List</label>
+                <div className="border-t border-base-border pt-4 space-y-3">
+                  <div className="flex justify-between items-center gap-2">
+                    <label className="text-[11px] font-semibold uppercase tracking-wider text-base-muted2">
+                      Initial Tasks (Optional)
+                    </label>
                     <button
                       type="button"
                       onClick={projectsHook.addDraftTaskNode}
-                      className="px-3 py-1 rounded bg-base-accent/10 border border-base-accent/20 text-base-accent hover:bg-base-accent hover:text-white leading-none text-[10px] uppercase font-condensed font-extrabold cursor-pointer transition-all"
+                      className="px-3 py-1.5 rounded-lg bg-base-accent/10 border border-base-accent/25 text-base-accent hover:bg-base-accent hover:text-white text-xs font-semibold cursor-pointer transition-colors"
                     >
-                      + Add Task Inside Draft
+                      + Add Task
                     </button>
                   </div>
 
-                  <div className="space-y-3 max-h-56 overflow-y-auto pr-1">
+                  <div className="space-y-2.5 max-h-60 overflow-y-auto pr-1">
                     {projectsHook.aTasksDraft.length === 0 ? (
-                      <div className="text-xs text-base-muted italic text-center py-4 bg-base-surface2 border border-dashed border-base-border rounded-xl">
-                        No draft tasks added yet. Click &quot;Add Task&quot; above to seed initial targets.
+                      <div className="text-xs text-base-muted text-center py-5 bg-base-surface2/60 border border-dashed border-base-border rounded-xl">
+                        No initial tasks added. Click &quot;+ Add Task&quot; above to seed tasks now, or add them later.
                       </div>
                     ) : (
                       projectsHook.aTasksDraft.map((t, idx) => (
-                        <div key={t.id} className="flex flex-col gap-2.5 p-3.5 bg-base-surface2 border border-base-border hover:border-base-border2 rounded-xl relative transition-all shadow-xs">
+                        <div key={t.id} className="p-3 bg-base-surface2/60 border border-base-border rounded-xl space-y-2.5">
                           <div className="flex gap-2 items-center">
-                            <span className="text-[11px] font-condensed font-extrabold text-base-muted bg-base-border/30 h-5 w-5 rounded-full flex items-center justify-center shrink-0">{idx + 1}</span>
+                            <span className="text-[11px] font-mono font-bold text-base-muted bg-base-surface border border-base-border h-6 w-6 rounded-full flex items-center justify-center shrink-0">
+                              {idx + 1}
+                            </span>
                             <input
-                              type="text" inputMode="text"
+                              type="text"
+                              inputMode="text"
                               value={t.name}
                               onChange={(e) => projectsHook.handleDraftTaskField(idx, 'name', e.target.value)}
                               placeholder="Task name... (e.g. Frame alignment check)"
-                              className="flex-1 px-3 py-1.5 min-h-[44px] bg-base-bg border border-base-border rounded-lg text-xs font-semibold focus:border-base-accent outline-none"
+                              className="flex-1 min-h-[38px] px-3 py-1.5 bg-base-bg border border-base-border2 rounded-xl text-sm font-medium text-base-text focus:border-base-accent outline-none transition-colors"
                             />
                             <button
                               type="button"
                               onClick={() => projectsHook.removeDraftTaskNode(idx)}
-                              className="p-1.5 text-base-red hover:bg-base-red/10 rounded-lg cursor-pointer shrink-0 transition-colors"
+                              className="p-1.5 text-base-muted hover:text-red-600 dark:hover:text-red-400 hover:bg-red-500/10 rounded-lg cursor-pointer shrink-0 transition-colors"
                               title="Remove Task"
+                              aria-label="Remove Task"
                             >
-                              ✕
+                              <X className="w-4 h-4" />
                             </button>
                           </div>
-                          <div className="flex gap-2.5 flex-wrap items-center">
-                            <div className="flex items-center gap-1.5 bg-base-bg px-2 py-1 rounded-lg border border-base-border">
-                              <span className="text-[9px] text-base-muted font-bold select-none uppercase tracking-wider font-condensed">Difficulty (1-20):</span>
+                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pl-8">
+                            <div className="flex items-center justify-between gap-2 bg-base-bg px-3 py-1.5 min-h-[38px] rounded-xl border border-base-border2">
+                              <span className="text-[11px] font-semibold text-base-muted uppercase tracking-wider">Difficulty</span>
                               <input
-                                type="number" inputMode="decimal" pattern="[0-9]*"
+                                type="number"
+                                inputMode="decimal"
+                                pattern="[0-9]*"
                                 min="1"
                                 max="20"
                                 value={typeof t.difficulty === 'number' && t.difficulty > 0 ? t.difficulty : 1}
@@ -497,27 +591,25 @@ export function FormsAndModals({
                                   const val = Math.max(1, parseInt(e.target.value) || 1);
                                   projectsHook.handleDraftTaskField(idx, 'difficulty', val);
                                 }}
-                                className="w-10 text-center bg-transparent border-0 outline-none text-xs text-base-text font-bold"
+                                className="w-12 text-right bg-transparent border-0 outline-none text-xs font-mono tabular-nums font-semibold text-base-text"
                               />
                             </div>
-                            <div className="flex items-center gap-1" title="Start Date">
-                              <span className="text-[9px] text-base-muted font-bold uppercase font-condensed">S:</span>
-                              <input
-                                type="date"
-                                value={t.date || ''}
-                                onChange={(e) => projectsHook.handleDraftTaskField(idx, 'date', e.target.value)}
-                                className="px-2 py-1 min-h-[44px] bg-base-bg border border-base-border rounded-lg text-[10px] cursor-pointer text-base-text font-semibold outline-none focus:border-base-accent"
-                              />
-                            </div>
-                            <div className="flex items-center gap-1" title="Finish Date">
-                              <span className="text-[9px] text-emerald-500 font-bold uppercase font-condensed">F:</span>
-                              <input
-                                type="date"
-                                value={t.finishDate || ''}
-                                onChange={(e) => projectsHook.handleDraftTaskField(idx, 'finishDate', e.target.value)}
-                                className="px-2 py-1 min-h-[44px] bg-base-bg border border-base-border rounded-lg text-[10px] cursor-pointer text-emerald-600 font-bold outline-none focus:border-base-accent"
-                              />
-                            </div>
+                            <input
+                              type="date"
+                              value={t.date || ''}
+                              onChange={(e) => projectsHook.handleDraftTaskField(idx, 'date', e.target.value)}
+                              title="Task Start Date"
+                              aria-label="Task Start Date"
+                              className="min-h-[38px] px-2.5 py-1.5 bg-base-bg border border-base-border2 rounded-xl text-xs font-mono text-base-text outline-none focus:border-base-accent cursor-pointer"
+                            />
+                            <input
+                              type="date"
+                              value={t.finishDate || ''}
+                              onChange={(e) => projectsHook.handleDraftTaskField(idx, 'finishDate', e.target.value)}
+                              title="Task Finish Date"
+                              aria-label="Task Finish Date"
+                              className="min-h-[38px] px-2.5 py-1.5 bg-base-bg border border-base-border2 rounded-xl text-xs font-mono text-base-text outline-none focus:border-base-accent cursor-pointer"
+                            />
                           </div>
                         </div>
                       ))
@@ -527,64 +619,150 @@ export function FormsAndModals({
               )}
             </div>
 
-            <div className="flex justify-between items-center border-t border-base-border/30 pt-4 mt-2">
+            {/* Sticky Footer */}
+            <div className="px-6 py-3.5 border-t border-base-border bg-base-surface2/50 flex justify-between items-center gap-3 shrink-0">
               {projectsHook.editingAssemblyId && can('deleteAssembly') && projectsHook.targetAsmProjectId ? (
                 <button
                   type="button"
-                  onClick={() => { projectsHook.deleteAssemblyDetails(projectsHook.targetAsmProjectId!, projectsHook.editingAssemblyId!); projectsHook.setAssemblyFormOpen(false); }}
-                  className="px-4 py-2 bg-base-red-dim border border-base-red/30 text-base-red hover:bg-base-red font-condensed font-extrabold text-xs uppercase tracking-wider rounded-lg hover:text-white transition-all cursor-pointer"
+                  onClick={() => {
+                    projectsHook.deleteAssemblyDetails(projectsHook.targetAsmProjectId!, projectsHook.editingAssemblyId!);
+                    projectsHook.setAssemblyFormOpen(false);
+                  }}
+                  className="px-3.5 py-2 rounded-xl text-xs font-semibold text-red-600 dark:text-red-400 hover:bg-red-500/10 border border-red-500/20 transition-colors cursor-pointer"
                 >
-                  Delete
+                  Delete Assembly
                 </button>
-              ) : <div />}
-              <div className="flex gap-3 text-xs">
-                <button type="button" onClick={() => projectsHook.setAssemblyFormOpen(false)} className="px-5 py-2 border border-base-border text-base-muted2 hover:text-base-text rounded-lg font-condensed font-extrabold uppercase tracking-wider cursor-pointer transition-all">Cancel</button>
-                <button type="button" onClick={projectsHook.saveAssemblyForm} className="px-6 py-2 bg-base-accent text-white hover:bg-base-accent2 rounded-lg font-condensed font-extrabold uppercase tracking-wider cursor-pointer transition-all shadow-md">Save Assembly</button>
+              ) : (
+                <div />
+              )}
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => projectsHook.setAssemblyFormOpen(false)}
+                  className="px-4 py-2 rounded-xl text-xs font-semibold bg-base-surface hover:bg-base-surface2 text-base-text border border-base-border transition-colors cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={projectsHook.saveAssemblyForm}
+                  className="px-4 py-2 rounded-xl text-xs font-semibold bg-base-accent hover:bg-base-accent2 text-white transition-colors cursor-pointer"
+                >
+                  Save Assembly
+                </button>
               </div>
             </div>
           </div>
         </div>
       )}
 
-      {/* Copy Modal */}
+      {/* Copy / Clone Project Modal */}
       {projectsHook.copyModalOpen && (
-        <div className="modal-overlay">
-          <div className="modal-panel space-y-4">
-            <h3 className="modal-title">Cloning project metadata</h3>
-            <div className="space-y-4 text-xs font-semibold">
-              <div className="space-y-1">
-                <label className="field-label">New Name</label>
-                <input type="text" inputMode="text" value={projectsHook.copyName} onChange={(e) => projectsHook.setCopyName(e.target.value)} className="input-field min-h-[44px]" />
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
+          onClick={() => projectsHook.setCopyModalOpen(false)}
+        >
+          <div
+            className="w-full max-w-lg max-h-[90vh] flex flex-col bg-base-surface border border-base-border2 rounded-2xl shadow-modal overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Sticky Header */}
+            <div className="px-6 py-4 border-b border-base-border flex items-center justify-between gap-4 shrink-0 bg-base-surface">
+              <div className="min-w-0">
+                <h3 className="text-base font-bold text-base-text tracking-tight">Clone Project</h3>
+                <p className="text-xs text-base-muted mt-0.5 truncate">
+                  Duplicate project schedule and optionally carry over sub-assemblies and tasks.
+                </p>
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <button
+                type="button"
+                onClick={() => projectsHook.setCopyModalOpen(false)}
+                className="p-1.5 rounded-lg text-base-muted hover:text-base-text hover:bg-base-surface2 transition-colors cursor-pointer shrink-0"
+                title="Close"
+                aria-label="Close modal"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Scrollable Body */}
+            <div className="flex-1 overflow-y-auto px-6 py-5 space-y-4">
+              <div className="space-y-1">
+                <label className="text-[11px] font-semibold uppercase tracking-wider text-base-muted2 block">
+                  New Project Name
+                </label>
+                <input
+                  type="text"
+                  inputMode="text"
+                  value={projectsHook.copyName}
+                  onChange={(e) => projectsHook.setCopyName(e.target.value)}
+                  className="w-full min-h-[42px] px-3 py-2 bg-base-bg border border-base-border2 rounded-xl text-sm font-medium text-base-text focus:border-base-accent outline-none transition-colors"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <DatePicker
-                  label="New Start"
+                  label="New Start Date"
                   value={projectsHook.copyStart}
                   onChange={(dateStr) => projectsHook.setCopyStart(dateStr)}
-                  placeholder="Tanggal Mulai Baru..."
+                  placeholder="Select start date..."
                 />
                 <DatePicker
-                  label="New Due"
+                  label="New Due Date"
+                  align="right"
                   value={projectsHook.copyDue}
                   onChange={(dateStr) => projectsHook.setCopyDue(dateStr)}
-                  placeholder="Target Selesai Baru..."
+                  placeholder="Select due date..."
                 />
               </div>
-              <div className="bg-base-surface2 border border-base-border p-3.5 rounded-lg space-y-2">
-                <label className="flex items-center gap-2 min-h-[44px] cursor-pointer font-bold font-condensed uppercase text-xs tracking-wider text-base-muted2">
-                  <input type="checkbox" checked={projectsHook.copyAsm} onChange={(e) => projectsHook.setCopyAsm(e.target.checked)} className="h-3.5 w-3.5 accent-base-accent" /> Clone sub-assemblies
+
+              <div className="bg-base-surface2/60 border border-base-border p-3.5 rounded-xl space-y-1.5">
+                <label className="flex items-center gap-2.5 min-h-[36px] cursor-pointer text-xs font-medium text-base-text">
+                  <input
+                    type="checkbox"
+                    checked={projectsHook.copyAsm}
+                    onChange={(e) => projectsHook.setCopyAsm(e.target.checked)}
+                    className="h-4 w-4 accent-base-accent rounded"
+                  />
+                  <span>Clone sub-assemblies</span>
                 </label>
-                <label className="flex items-center gap-2 min-h-[44px] cursor-pointer font-bold font-condensed uppercase text-xs tracking-wider text-base-muted2">
-                  <input type="checkbox" checked={projectsHook.copyTasks} onChange={(e) => projectsHook.setCopyTasks(e.target.checked)} className="h-3.5 w-3.5 accent-base-accent" /> Clone tasks details
+                <label className="flex items-center gap-2.5 min-h-[36px] cursor-pointer text-xs font-medium text-base-text">
+                  <input
+                    type="checkbox"
+                    checked={projectsHook.copyTasks}
+                    onChange={(e) => projectsHook.setCopyTasks(e.target.checked)}
+                    className="h-4 w-4 accent-base-accent rounded"
+                  />
+                  <span>Clone task details</span>
                 </label>
-                <label className="flex items-center gap-2 min-h-[44px] cursor-pointer font-bold font-condensed uppercase text-xs tracking-wider text-base-muted2">
-                  <input type="checkbox" checked={projectsHook.copyKeepClient} onChange={(e) => projectsHook.setCopyKeepClient(e.target.checked)} className="h-3.5 w-3.5 accent-base-accent" /> Keep Work Order
+                <label className="flex items-center gap-2.5 min-h-[36px] cursor-pointer text-xs font-medium text-base-text">
+                  <input
+                    type="checkbox"
+                    checked={projectsHook.copyKeepClient}
+                    onChange={(e) => projectsHook.setCopyKeepClient(e.target.checked)}
+                    className="h-4 w-4 accent-base-accent rounded"
+                  />
+                  <span>Keep Work Order code</span>
                 </label>
               </div>
             </div>
-            <div className="flex gap-2 justify-end text-xs pt-2">
-              <button type="button" onClick={() => projectsHook.setCopyModalOpen(false)} className="btn btn-secondary btn-sm">Cancel</button>
-              <button type="button" onClick={projectsHook.confirmCopyMultiplier} className="btn btn-primary btn-sm">Clone</button>
+
+            {/* Sticky Footer */}
+            <div className="px-6 py-3.5 border-t border-base-border bg-base-surface2/50 flex justify-end items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => projectsHook.setCopyModalOpen(false)}
+                className="px-4 py-2 rounded-xl text-xs font-semibold bg-base-surface hover:bg-base-surface2 text-base-text border border-base-border transition-colors cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={projectsHook.confirmCopyMultiplier}
+                className="px-4 py-2 rounded-xl text-xs font-semibold bg-base-accent hover:bg-base-accent2 text-white transition-colors cursor-pointer"
+              >
+                Clone Project
+              </button>
             </div>
           </div>
         </div>
@@ -592,83 +770,203 @@ export function FormsAndModals({
 
       {/* Employee Modal Form Dialog */}
       {employeesHook.empModalOpen && (
-        <div className="modal-overlay">
-          <div className="modal-panel space-y-4 max-w-md">
-            <h3 className="modal-title">
-              {employeesHook.editingEmpId ? 'Modify Personnel' : 'Add Personnel'}
-            </h3>
-            <div className="max-h-[60vh] overflow-y-auto pr-1 space-y-4 text-xs font-semibold">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="space-y-1 col-span-2">
-                  <label className="field-label">Full Name</label>
-                  <input type="text" inputMode="text" value={employeesHook.empName} onChange={(e) => employeesHook.setEmpName(e.target.value)} placeholder="e.g. Budi Wijaya" className="input-field min-h-[44px]" />
-                </div>
-                <div className="space-y-1">
-                  <label className="field-label">Employee No</label>
-                  <input type="text" inputMode="text" value={employeesHook.empNo} onChange={(e) => employeesHook.setEmpNo(e.target.value)} placeholder="e.g. 2110051" className="input-field min-h-[44px]" />
-                </div>
-                <div className="space-y-1">
-                  <label className="field-label">Shift</label>
-                  <select value={employeesHook.shift} onChange={(e) => employeesHook.setShift(e.target.value)} className="select-field min-h-[44px]">
-                    <option value="DAY SHIFT">DAY SHIFT</option>
-                    <option value="NIGHT SHIFT">NIGHT SHIFT</option>
-                  </select>
-                </div>
-                <div className="space-y-1">
-                  <label className="field-label">Position Role</label>
-                  <input type="text" inputMode="text" value={employeesHook.empPosition} onChange={(e) => employeesHook.setEmpPosition(e.target.value)} placeholder="e.g. Fitter Class 1" className="input-field min-h-[44px]" />
-                </div>
-                <div className="space-y-1">
-                  <label className="field-label">Site Location</label>
-                  <input type="text" inputMode="text" value={employeesHook.empLocation} onChange={(e) => employeesHook.setEmpLocation(e.target.value)} placeholder="e.g. Workshop 1, Batam" className="input-field min-h-[44px]" />
-                </div>
-                <div className="space-y-1 col-span-2">
-                  <label className="field-label">Coordinator PPC</label>
-                  <input type="text" inputMode="text" value={employeesHook.empCoordinator} onChange={(e) => employeesHook.setEmpCoordinator(e.target.value)} placeholder="e.g. Rizki PPC, Hasrad PPC" className="input-field min-h-[44px]" />
-                </div>
-                <DatePicker
-                  label="Join Date"
-                  value={employeesHook.joinDate}
-                  onChange={(dateStr) => employeesHook.setJoinDate(dateStr)}
-                  placeholder="Pilih Tanggal Masuk..."
-                />
-                <DatePicker
-                  label="End of Contract (EOC)"
-                  value={employeesHook.eoc}
-                  onChange={(dateStr) => employeesHook.setEoc(dateStr)}
-                  placeholder="Pilih Tanggal Selesai Kontrak..."
-                />
-                <div className="space-y-1 col-span-2">
-                  <label className="field-label">Employment Status</label>
-                  <select value={employeesHook.employmentStatus} onChange={(e) => employeesHook.setEmploymentStatus(e.target.value)} className="select-field min-h-[44px]">
-                    <option value="Permanent">Permanent</option>
-                    <option value="Contract">Contract</option>
-                    <option value="Finish Contract">Finish Contract</option>
-                  </select>
-                </div>
-                <div className="space-y-1 col-span-2">
-                  <label className="field-label flex items-center justify-between">
-                    <span>Tarif per Jam / Hourly Rate (Rp)</span>
-                    <span className="text-[10px] text-base-muted font-normal">Kosongkan untuk pakai standar posisi</span>
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
+          onClick={() => employeesHook.setEmpModalOpen(false)}
+        >
+          <div
+            className="w-full max-w-2xl max-h-[90vh] flex flex-col bg-base-surface border border-base-border2 rounded-2xl shadow-modal overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Sticky Header */}
+            <div className="px-6 py-4 border-b border-base-border flex items-center justify-between gap-4 shrink-0 bg-base-surface">
+              <div className="min-w-0">
+                <h3 className="text-base font-bold text-base-text tracking-tight">
+                  {employeesHook.editingEmpId ? 'Modify Personnel' : 'Add Personnel'}
+                </h3>
+                <p className="text-xs text-base-muted mt-0.5 truncate">
+                  Manage worker identity, shift schedule, workshop assignment, contract dates, and rate.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => employeesHook.setEmpModalOpen(false)}
+                className="p-1.5 rounded-lg text-base-muted hover:text-base-text hover:bg-base-surface2 transition-colors cursor-pointer shrink-0"
+                title="Close"
+                aria-label="Close modal"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Scrollable Body */}
+            <div className="flex-1 overflow-y-auto px-6 py-5 space-y-5">
+              {/* Group 1: Identity */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                <div className="sm:col-span-2 space-y-1">
+                  <label className="text-[11px] font-semibold uppercase tracking-wider text-base-muted2 block">
+                    Full Name
                   </label>
+                  <input
+                    type="text"
+                    inputMode="text"
+                    value={employeesHook.empName}
+                    onChange={(e) => employeesHook.setEmpName(e.target.value)}
+                    placeholder="e.g. Budi Wijaya"
+                    className="w-full min-h-[42px] px-3 py-2 bg-base-bg border border-base-border2 rounded-xl text-sm font-medium text-base-text focus:border-base-accent outline-none transition-colors"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[11px] font-semibold uppercase tracking-wider text-base-muted2 block">
+                    Employee No
+                  </label>
+                  <input
+                    type="text"
+                    inputMode="text"
+                    value={employeesHook.empNo}
+                    onChange={(e) => employeesHook.setEmpNo(e.target.value)}
+                    placeholder="e.g. 2110051"
+                    className="w-full min-h-[42px] px-3 py-2 bg-base-bg border border-base-border2 rounded-xl text-sm font-mono font-medium text-base-text focus:border-base-accent outline-none transition-colors"
+                  />
+                </div>
+              </div>
+
+              {/* Group 2: Role & Workshop Assignment */}
+              <div className="border-t border-base-border pt-4 space-y-3.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-semibold uppercase tracking-wider text-base-muted2 block">
+                      Position / Craft
+                    </label>
+                    <input
+                      type="text"
+                      inputMode="text"
+                      value={employeesHook.empPosition}
+                      onChange={(e) => employeesHook.setEmpPosition(e.target.value)}
+                      placeholder="e.g. Fitter Class 1"
+                      className="w-full min-h-[42px] px-3 py-2 bg-base-bg border border-base-border2 rounded-xl text-sm font-medium text-base-text focus:border-base-accent outline-none transition-colors"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-semibold uppercase tracking-wider text-base-muted2 block">
+                      Site Location
+                    </label>
+                    <input
+                      type="text"
+                      inputMode="text"
+                      value={employeesHook.empLocation}
+                      onChange={(e) => employeesHook.setEmpLocation(e.target.value)}
+                      placeholder="e.g. Workshop 1, Batam"
+                      className="w-full min-h-[42px] px-3 py-2 bg-base-bg border border-base-border2 rounded-xl text-sm font-medium text-base-text focus:border-base-accent outline-none transition-colors"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-semibold uppercase tracking-wider text-base-muted2 block">
+                      Coordinator PPC
+                    </label>
+                    <input
+                      type="text"
+                      inputMode="text"
+                      value={employeesHook.empCoordinator}
+                      onChange={(e) => employeesHook.setEmpCoordinator(e.target.value)}
+                      placeholder="e.g. Rizki PPC"
+                      className="w-full min-h-[42px] px-3 py-2 bg-base-bg border border-base-border2 rounded-xl text-sm font-medium text-base-text focus:border-base-accent outline-none transition-colors"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-semibold uppercase tracking-wider text-base-muted2 block">
+                      Shift
+                    </label>
+                    <select
+                      value={employeesHook.shift}
+                      onChange={(e) => employeesHook.setShift(e.target.value)}
+                      className="select-field min-h-[42px] !rounded-xl !text-sm !px-3"
+                    >
+                      <option value="DAY SHIFT">Day Shift</option>
+                      <option value="NIGHT SHIFT">Night Shift</option>
+                    </select>
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-semibold uppercase tracking-wider text-base-muted2 block">
+                      Employment Status
+                    </label>
+                    <select
+                      value={employeesHook.employmentStatus}
+                      onChange={(e) => employeesHook.setEmploymentStatus(e.target.value)}
+                      className="select-field min-h-[42px] !rounded-xl !text-sm !px-3"
+                    >
+                      <option value="Permanent">Permanent</option>
+                      <option value="Contract">Contract</option>
+                      <option value="Finish Contract">Finish Contract</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              {/* Group 3: Contract Dates & Rate */}
+              <div className="border-t border-base-border pt-4 space-y-3.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  <DatePicker
+                    label="Join Date"
+                    value={employeesHook.joinDate}
+                    onChange={(dateStr) => employeesHook.setJoinDate(dateStr)}
+                    placeholder="Select join date..."
+                  />
+                  <DatePicker
+                    label="End of Contract (EOC)"
+                    align="right"
+                    value={employeesHook.eoc}
+                    onChange={(dateStr) => employeesHook.setEoc(dateStr)}
+                    placeholder="Select contract end date..."
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="text-[11px] font-semibold uppercase tracking-wider text-base-muted2">
+                      Hourly Rate (Rp)
+                    </label>
+                    <span className="text-[11px] text-base-muted">
+                      Leave blank to use position standard
+                    </span>
+                  </div>
                   <div className="relative">
-                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs text-base-muted font-bold">Rp</span>
-                    <input 
-                      type="number" 
-                      min="0" 
+                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs text-base-muted font-semibold">
+                      Rp
+                    </span>
+                    <input
+                      type="number"
+                      min="0"
                       step="1000"
-                      value={employeesHook.hourlyRate} 
-                      onChange={(e) => employeesHook.setHourlyRate(e.target.value === '' ? '' : Number(e.target.value))} 
-                      placeholder="e.g. 45000 (Welder) / 40000 (Fitter)" 
-                      className="input-field min-h-[44px] pl-9 font-mono" 
+                      value={employeesHook.hourlyRate}
+                      onChange={(e) => employeesHook.setHourlyRate(e.target.value === '' ? '' : Number(e.target.value))}
+                      placeholder="e.g. 45000 (Welder) / 40000 (Fitter)"
+                      className="w-full min-h-[42px] pl-9 pr-3 py-2 bg-base-bg border border-base-border2 rounded-xl text-sm font-mono tabular-nums font-medium text-base-text focus:border-base-accent outline-none transition-colors"
                     />
                   </div>
                 </div>
               </div>
             </div>
-            <div className="flex gap-2 justify-end text-xs pt-2">
-              <button type="button" onClick={() => employeesHook.setEmpModalOpen(false)} className="btn btn-secondary btn-sm">Cancel</button>
-              <button type="button" onClick={employeesHook.saveEmployeeForm} className="btn btn-primary btn-sm">Save</button>
+
+            {/* Sticky Footer */}
+            <div className="px-6 py-3.5 border-t border-base-border bg-base-surface2/50 flex justify-end items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => employeesHook.setEmpModalOpen(false)}
+                className="px-4 py-2 rounded-xl text-xs font-semibold bg-base-surface hover:bg-base-surface2 text-base-text border border-base-border transition-colors cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={employeesHook.saveEmployeeForm}
+                className="px-4 py-2 rounded-xl text-xs font-semibold bg-base-accent hover:bg-base-accent2 text-white transition-colors cursor-pointer"
+              >
+                {employeesHook.editingEmpId ? 'Save Changes' : 'Save Personnel'}
+              </button>
             </div>
           </div>
         </div>
@@ -706,6 +1004,7 @@ export function FormsAndModals({
           wireLogs={wireLogs}
           consumptionLogs={consumptionLogs}
           selectedMonth={selectedMonth}
+          orgSettings={orgSettings}
           onEdit={(pid) => { projectsHook.setSpotlightOpen(false); projectsHook.openEditProjectForm(pid); }}
           onEditAssembly={(pid, aid) => { projectsHook.setSpotlightOpen(false); projectsHook.openAssemblyEditForm(pid, aid); }}
           onUpdateProject={(updatedProj, logParams) => {

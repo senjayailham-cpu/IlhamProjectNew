@@ -90,7 +90,7 @@ export function MasterDataView({ currentUser }: MasterDataViewProps) {
   // Open merge confirmation modal
   const handleOpenMergeModal = () => {
     if (selectedIds.length < 2) {
-      showToast('Pilih minimal 2 item untuk digabungkan.', 'warning');
+      showToast('Select at least 2 items to merge.', 'warning');
       return;
     }
     // Set first item as default primary/main entry
@@ -128,7 +128,7 @@ export function MasterDataView({ currentUser }: MasterDataViewProps) {
           Access Denied
         </h2>
         <p className="text-sm text-base-muted max-w-md mt-2">
-          Halaman Master Data hanya dapat diakses oleh Admin atau Manager.
+          Master Data can only be accessed by an Admin or Manager.
         </p>
       </div>
     );
@@ -141,10 +141,10 @@ export function MasterDataView({ currentUser }: MasterDataViewProps) {
         <div>
           <h2 className="text-xl font-condensed font-black uppercase tracking-tight text-base-text flex items-center gap-2">
             <Database className="h-5 w-5 text-base-accent" />
-            <span>Master Data Referensi</span>
+            <span>Reference Master Data</span>
           </h2>
           <p className="text-xs text-base-muted font-sans font-medium mt-1">
-            Kelola data master untuk item-item yang sering berulang agar konsisten, kurangi duplikasi desain & material.
+            Manage master data for recurring items to stay consistent and reduce design &amp; material duplication.
           </p>
         </div>
 
@@ -175,7 +175,7 @@ export function MasterDataView({ currentUser }: MasterDataViewProps) {
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder={`Cari referensi ${CATEGORIES.find((c) => c.key === activeTab)?.label || ''}...`}
+            placeholder={`Search ${CATEGORIES.find((c) => c.key === activeTab)?.label || ''} references...`}
             className="input-field pl-9 w-full text-xs"
           />
           {searchQuery && (
@@ -195,7 +195,7 @@ export function MasterDataView({ currentUser }: MasterDataViewProps) {
             className="px-4 py-2 bg-base-accent-dim/15 border border-base-accent/30 text-base-accent rounded-lg text-xs font-bold flex items-center gap-2 hover:bg-base-accent-dim/25 transition-all cursor-pointer animate-in fade-in slide-in-from-right-1 duration-150"
           >
             <GitMerge className="h-4 w-4" />
-            <span>Gabungkan {selectedIds.length} Data Terpilih</span>
+            <span>Merge {selectedIds.length} Selected Items</span>
           </button>
         )}
       </div>
@@ -204,7 +204,7 @@ export function MasterDataView({ currentUser }: MasterDataViewProps) {
       <div className="overflow-x-auto rounded-xl border border-base-border bg-base-surface shadow-xs">
         {loading ? (
           <div className="py-12 text-center text-xs text-base-muted font-sans">
-            Menghubungkan ke database master data...
+            Connecting to master data database...
           </div>
         ) : (
           <table className="w-full border-collapse text-left min-w-[800px]">
@@ -218,19 +218,19 @@ export function MasterDataView({ currentUser }: MasterDataViewProps) {
                     className="h-3.5 w-3.5 rounded border-base-border text-base-accent focus:ring-base-accent"
                   />
                 </th>
-                <th className="py-2.5 px-3">Value / Nama Item</th>
+                <th className="py-2.5 px-3">Value / Item Name</th>
                 {activeTab === 'material' && <th className="py-2.5 px-3 w-40">GA Number</th>}
-                <th className="py-2.5 px-3 w-32 text-center">Frekuensi Pakai</th>
-                <th className="py-2.5 px-3 w-48">Terakhir Digunakan</th>
-                <th className="py-2.5 px-3 w-48">Dibuat Pada</th>
-                <th className="py-2.5 px-3 w-20 text-center">Aksi</th>
+                <th className="py-2.5 px-3 w-32 text-center">Usage Count</th>
+                <th className="py-2.5 px-3 w-48">Last Used</th>
+                <th className="py-2.5 px-3 w-48">Created At</th>
+                <th className="py-2.5 px-3 w-20 text-center">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-base-border/40 text-xs">
               {filteredEntries.length === 0 ? (
                 <tr>
                   <td colSpan={activeTab === 'material' ? 7 : 6} className="py-12 text-center text-base-muted">
-                    Tidak ada data master ditemukan di kategori ini.
+                    No master data entries found in this category.
                   </td>
                 </tr>
               ) : (
@@ -260,7 +260,7 @@ export function MasterDataView({ currentUser }: MasterDataViewProps) {
                         </div>
                         {item.createdBy && (
                           <div className="text-[9px] text-base-muted mt-0.5">
-                            Oleh: {item.createdBy}
+                            By: {item.createdBy}
                           </div>
                         )}
                       </td>
@@ -287,7 +287,7 @@ export function MasterDataView({ currentUser }: MasterDataViewProps) {
 
                       {/* Last Used Date */}
                       <td className="py-1 px-3 text-base-muted font-mono text-[10px]">
-                        {item.lastUsedAt ? new Date(item.lastUsedAt).toLocaleString('id-ID', {
+                        {item.lastUsedAt ? new Date(item.lastUsedAt).toLocaleString('en-US', {
                           year: 'numeric',
                           month: 'short',
                           day: 'numeric',
@@ -298,7 +298,7 @@ export function MasterDataView({ currentUser }: MasterDataViewProps) {
 
                       {/* Created At */}
                       <td className="py-1 px-3 text-base-muted font-mono text-[10px]">
-                        {item.createdAt ? new Date(item.createdAt).toLocaleDateString('id-ID', {
+                        {item.createdAt ? new Date(item.createdAt).toLocaleDateString('en-US', {
                           year: 'numeric',
                           month: 'short',
                           day: 'numeric'
@@ -311,7 +311,7 @@ export function MasterDataView({ currentUser }: MasterDataViewProps) {
                           <button
                             onClick={() => handleDelete(item.id, item.value)}
                             className="p-1.5 rounded-md hover:bg-red-500/10 text-base-muted hover:text-red-500 transition-colors cursor-pointer"
-                            title="Hapus data referensi"
+                            title="Delete reference entry"
                           >
                             <Trash2 className="h-4 w-4" />
                           </button>
@@ -334,7 +334,7 @@ export function MasterDataView({ currentUser }: MasterDataViewProps) {
             <div className="px-5 py-4 border-b border-base-border flex items-center justify-between bg-base-surface2">
               <h3 className="font-condensed font-black uppercase text-base text-base-text flex items-center gap-2">
                 <GitMerge className="h-5 w-5 text-base-accent" />
-                <span>Gabungkan Data Referensi</span>
+                <span>Merge Reference Entries</span>
               </h3>
               <button
                 onClick={() => setIsMergeModalOpen(false)}
@@ -349,9 +349,9 @@ export function MasterDataView({ currentUser }: MasterDataViewProps) {
               <div className="flex items-start gap-3 bg-amber-500/10 border border-amber-500/25 p-3 rounded-lg text-amber-500 text-xs">
                 <AlertTriangle className="h-5 w-5 shrink-0 mt-0.5" />
                 <div>
-                  <p className="font-bold">Perhatian Penggabungan Data</p>
+                  <p className="font-bold">Data Merge Notice</p>
                   <p className="mt-1 leading-relaxed text-base-muted">
-                    Proses ini akan melebur semua item terpilih menjadi satu item utama. Total frekuensi penggunaan akan digabungkan, dan item sekunder lainnya akan dihapus permanen.
+                    This will merge all selected items into a single primary item. Usage counts will be combined, and the secondary items will be permanently deleted.
                   </p>
                 </div>
               </div>
@@ -359,7 +359,7 @@ export function MasterDataView({ currentUser }: MasterDataViewProps) {
               {/* Select Primary/Master Item */}
               <div className="space-y-2">
                 <label className="text-xs font-condensed font-bold uppercase text-base-muted block">
-                  Pilih Data Utama yang Ingin Dipertahankan:
+                  Select Primary Entry to Keep:
                 </label>
                 <div className="border border-base-border rounded-lg bg-base-surface2 divide-y divide-base-border max-h-52 overflow-y-auto">
                   {selectedEntries.map((e) => (
@@ -394,7 +394,7 @@ export function MasterDataView({ currentUser }: MasterDataViewProps) {
                 onClick={() => setIsMergeModalOpen(false)}
                 className="px-4 py-2 bg-base-surface border border-base-border hover:bg-base-surface3 text-base-text text-xs font-bold rounded-lg uppercase tracking-wider transition-all"
               >
-                Batal
+                Cancel
               </button>
               <button
                 type="button"
@@ -402,7 +402,7 @@ export function MasterDataView({ currentUser }: MasterDataViewProps) {
                 className="px-4 py-2 bg-base-accent hover:bg-base-accent-dim text-white text-xs font-bold rounded-lg uppercase tracking-wider transition-all flex items-center gap-1.5"
               >
                 <Check className="h-4 w-4" />
-                <span>Gabungkan Sekarang</span>
+                <span>Merge Now</span>
               </button>
             </div>
           </div>
@@ -410,16 +410,16 @@ export function MasterDataView({ currentUser }: MasterDataViewProps) {
       )}
       <ConfirmDialog
         isOpen={Boolean(deleteTarget)}
-        title="Hapus Item Master Data"
-        message={`Apakah Anda yakin ingin menghapus "${deleteTarget?.value || ''}" dari Master Data? Tindakan ini tidak dapat dibatalkan.`}
-        confirmLabel="Ya, Hapus"
+        title="Delete Master Data Item"
+        message={`Are you sure you want to delete "${deleteTarget?.value || ''}" from Master Data? This action cannot be undone.`}
+        confirmLabel="Yes, Delete"
         tone="danger"
         onCancel={() => setDeleteTarget(null)}
         onConfirm={async () => {
           if (deleteTarget) {
             await deleteEntry(deleteTarget.id);
             setSelectedIds((prev) => prev.filter((item) => item !== deleteTarget.id));
-            showToast(`"${deleteTarget.value}" berhasil dihapus.`, 'success');
+            showToast(`"${deleteTarget.value}" deleted successfully.`, 'success');
           }
           setDeleteTarget(null);
         }}

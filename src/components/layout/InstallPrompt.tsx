@@ -72,12 +72,12 @@ export default function InstallPrompt() {
           </div>
           <div className="min-w-0">
             <h4 className="font-condensed font-bold text-xs uppercase tracking-wide leading-tight">
-              Install EPC Control System ke Homescreen
+              Install EPC Control System to Homescreen
             </h4>
             <p className="text-[11px] text-white/90 leading-tight truncate">
               {showIosBanner
-                ? "Tap ⬆ lalu 'Add to Home Screen' untuk install"
-                : "Akses cepat &amp; tampilan full-screen di HP"}
+                ? "Tap ⬆ then 'Add to Home Screen' to install"
+                : "Quick access &amp; full-screen mobile view"}
             </p>
           </div>
         </div>
@@ -96,7 +96,7 @@ export default function InstallPrompt() {
             onClick={handleDismiss}
             className="px-2 py-1.5 bg-black/20 hover:bg-black/30 text-white/80 hover:text-white rounded-lg font-condensed font-bold text-xs uppercase tracking-wider transition-all cursor-pointer"
           >
-            {showAndroidBanner ? 'Nanti' : <X className="h-4 w-4" />}
+            {showAndroidBanner ? 'Later' : <X className="h-4 w-4" />}
           </button>
         </div>
       </div>

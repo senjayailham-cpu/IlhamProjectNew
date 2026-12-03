@@ -16,8 +16,8 @@ export default function ConfirmDialog({
   isOpen,
   title,
   message,
-  confirmLabel = 'Konfirmasi',
-  cancelLabel = 'Batal',
+  confirmLabel = 'Confirm',
+  cancelLabel = 'Cancel',
   tone = 'danger',
   onConfirm,
   onCancel,
@@ -79,7 +79,7 @@ export default function ConfirmDialog({
           <button
             type="button"
             onClick={onCancel}
-            aria-label="Tutup dialog"
+            aria-label="Close dialog"
             className="p-1 rounded-lg hover:bg-base-surface3 text-base-muted hover:text-base-text transition-colors cursor-pointer"
           >
             <X className="h-4 w-4" />

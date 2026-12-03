@@ -91,13 +91,13 @@ export function AddTaskModal({
               label="Start Date (S)"
               value={taskStart}
               onChange={(val) => setTaskStart(val)}
-              placeholder="Tanggal Mulai..."
+              placeholder="Start Date..."
             />
             <DatePicker
               label="Finish Date (F)"
               value={taskFinish}
               onChange={(val) => setTaskFinish(val)}
-              placeholder="Target Selesai..."
+              placeholder="Target Finish..."
             />
           </div>
         </div>

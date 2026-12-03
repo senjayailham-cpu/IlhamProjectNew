@@ -28,7 +28,7 @@ export default function BottomNav({
         { id: 'timesheet', label: 'Timesheet', icon: Clock },
         { id: 'progress', label: 'Progress', icon: TrendingUp },
         { id: 'materials', label: 'Materials', icon: Package },
-        { id: 'more', label: 'Semua Menu', icon: Menu, isMenuTrigger: true }
+        { id: 'more', label: 'More', icon: Menu, isMenuTrigger: true }
       ];
     }
 
@@ -38,7 +38,7 @@ export default function BottomNav({
         { id: 'timesheet', label: 'Timesheet', icon: Clock },
         { id: 'projects', label: 'Projects', icon: Folder },
         { id: 'materials', label: 'Materials', icon: Package },
-        { id: 'more', label: 'Semua Menu', icon: Menu, isMenuTrigger: true }
+        { id: 'more', label: 'More', icon: Menu, isMenuTrigger: true }
       ];
     }
 
@@ -48,7 +48,7 @@ export default function BottomNav({
         { id: 'shopfloor', label: 'Shop Floor', icon: Factory },
         { id: 'projects', label: 'Projects', icon: Folder },
         { id: 'materials', label: 'Warehouse', icon: Package },
-        { id: 'more', label: 'Semua Menu', icon: Menu, isMenuTrigger: true }
+        { id: 'more', label: 'More', icon: Menu, isMenuTrigger: true }
       ];
     }
 
@@ -58,7 +58,7 @@ export default function BottomNav({
       { id: 'projects', label: 'Projects', icon: Folder },
       { id: 'schedule', label: 'Schedule', icon: Calendar },
       { id: 'materials', label: 'Materials', icon: Package },
-      { id: 'more', label: 'Semua Menu', icon: Menu, isMenuTrigger: true }
+      { id: 'more', label: 'More', icon: Menu, isMenuTrigger: true }
     ];
   }, [shopFloorMode, currentUser?.role]);
 

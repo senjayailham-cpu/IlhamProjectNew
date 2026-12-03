@@ -411,6 +411,8 @@ export interface MaterialItem {
   unitCost?: number; // Harga beli satuan per unit/kg (Rp)
   location?: string;
   notes?: string;
+  stockType?: 'raw_material' | 'processed_part' | 'general';
+  sourceMpId?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -588,8 +590,17 @@ export interface MaterialProcessing {
   createdBy:    string;
   assemblyId?:  string;         // optional link to assembly
   assemblyName?: string;
+  bomTemplateId?: string;
+  bomItemId?:   string;
+  rawMaterialId?: string;
+  rawMaterialName?: string;
+  rawDeducted?: boolean;
+  rawDeductedQty?: number;
+  stockingMode?: 'warehouse' | 'wip_only';
   isCompleted:  boolean;        // true when all active stages = done
   isStocked?:   boolean;        // true when quantity has been sent/synced to stock
+  stockedQty?:  number;
+  stockedMaterialId?: string;
 }
 
 // Helper: stage display config
@@ -622,6 +633,12 @@ export interface MasterDataEntry {
 export interface OrgSettings {
   id: string;                    // 'default' or org-specific
   industryTemplate: 'fabrication' | 'construction' | 'it' | 'general' | 'custom';
+
+  // Organization Identity & Operating Defaults
+  companyName?: string;          // e.g. "EPC Control System"
+  companyShortCode?: string;     // e.g. "EPC"
+  workOrderPrefix?: string;      // e.g. "WO"
+  defaultShiftHours?: number;    // e.g. 8
 
   // Configurable processing stages
   processingStages: {
@@ -699,6 +716,8 @@ export interface BomItem {
   pros?: string;             // proses/cad spec (contoh: "DXF", "F DXF")
   subAssembly?: string;      // nama sub assembly (contoh: "Body Assembly", "Floor Assembly")
   unitCost?: number;         // harga satuan opsional (Rp per kg atau per unit)
+  rawMaterialId?: string;    // optional link to Warehouse raw material plate/bar
+  rawMaterialName?: string;
 }
 
 export interface BomTemplate {

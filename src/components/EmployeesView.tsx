@@ -1002,14 +1002,14 @@ export default function EmployeesView({
                                   className="h-4 w-4 rounded border-base-border text-base-accent focus:ring-base-accent bg-base-surface cursor-pointer"
                                 />
                               </th>
-                              <th className="px-3 py-2">Nama</th>
+                              <th className="px-3 py-2">Name</th>
                               <th className="px-3 py-2">Position</th>
                               <th className="px-3 py-2">Site Location</th>
                                <th className="px-3 py-2">Join Date</th>
                               <th className="px-3 py-2">EOC</th>
                               <th className="px-3 py-2">Status</th>
-                              <th className="px-3 py-2 text-right">Tarif/Jam</th>
-                              <th className="px-3 py-2 text-center w-24">Aksi</th>
+                              <th className="px-3 py-2 text-right">Rate/Hr</th>
+                              <th className="px-3 py-2 text-center w-24">Actions</th>
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-base-border text-xs">
@@ -1076,12 +1076,12 @@ export default function EmployeesView({
                                   </td>
                                   <td className="px-3 py-1.5 text-right font-mono text-xs">
                                     {hasCustomRate ? (
-                                      <span className="text-emerald-600 dark:text-emerald-400 font-bold" title="Tarif khusus karyawan">
-                                        {formatCurrency(emp.hourlyRate, currency, exchangeRates)}/j
+                                      <span className="text-emerald-600 dark:text-emerald-400 font-bold" title="Custom employee rate">
+                                        {formatCurrency(emp.hourlyRate, currency, exchangeRates)}/hr
                                       </span>
                                     ) : (
-                                      <span className="text-base-muted/70 text-[10.5px]" title="Mengikuti standar tarif posisi">
-                                        {formatCurrency(standardRate, currency, exchangeRates)}/j*
+                                      <span className="text-base-muted/70 text-[10.5px]" title="Uses standard position rate">
+                                        {formatCurrency(standardRate, currency, exchangeRates)}/hr*
                                       </span>
                                     )}
                                   </td>

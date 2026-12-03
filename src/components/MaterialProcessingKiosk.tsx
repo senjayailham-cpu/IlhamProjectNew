@@ -8,7 +8,9 @@ import {
   OffcutInventoryItem,
   OffcutSuggestion,
   User,
-  Project
+  Project,
+  ProcessingStageKey,
+  ProcessingStage
 } from '../types';
 import {
   Scan,
@@ -33,9 +35,23 @@ import {
   Info
 } from 'lucide-react';
 
+interface KioskQueueItem extends BOMItemEntity {
+  sourceProjectId?: string;
+  sourceMpId?: string;
+  stockingMode?: 'warehouse' | 'wip_only';
+  isLiveProjectItem?: boolean;
+  activeStages?: ProcessingStageKey[];
+}
+
 interface MaterialProcessingKioskProps {
   currentUser: User;
   projects?: Project[];
+  onUpdateStage?: (
+    projectId: string,
+    mpId: string,
+    stage: ProcessingStageKey,
+    data: Partial<ProcessingStage>
+  ) => void;
   onNavigateToVariance?: () => void;
   onNavigateToStock?: () => void;
 }
@@ -43,16 +59,19 @@ interface MaterialProcessingKioskProps {
 export const MaterialProcessingKiosk: React.FC<MaterialProcessingKioskProps> = ({
   currentUser,
   projects = [],
+  onUpdateStage,
   onNavigateToVariance,
   onNavigateToStock
 }) => {
   // Step State: 1 = Scan & Verify, 2 = Execution & Output, 3 = Offcut Label & Complete
   const [currentStep, setCurrentStep] = useState<1 | 2 | 3>(1);
 
-  // Available Work Order BOM items
-  const [bomItems, setBomItems] = useState<BOMItemEntity[]>([]);
-  const [selectedBomItem, setSelectedBomItem] = useState<BOMItemEntity | null>(null);
+  // Available Work Order BOM items (MES API + Live Project queue)
+  const [mesBomItems, setMesBomItems] = useState<KioskQueueItem[]>([]);
+  const [queueFilter, setQueueFilter] = useState<'all' | 'live' | 'mes'>('all');
+  const [selectedBomItem, setSelectedBomItem] = useState<KioskQueueItem | null>(null);
   const [isLoadingBoms, setIsLoadingBoms] = useState(true);
+  const [syncedStageNotice, setSyncedStageNotice] = useState<string | null>(null);
 
   // Step 1: Raw Material QR Verification State
   const [qrInput, setQrInput] = useState('');
@@ -89,10 +108,88 @@ export const MaterialProcessingKiosk: React.FC<MaterialProcessingKioskProps> = (
   // Printable tag ref
   const labelPrintRef = useRef<HTMLDivElement>(null);
 
-  // Fetch target BOM items on mount
+  // Derive Live Project Material Processing queue from active projects
+  const liveProjectBomItems = React.useMemo<KioskQueueItem[]>(() => {
+    const items: KioskQueueItem[] = [];
+    projects
+      .filter((p) => !p.isArchived && p.status !== 'completed')
+      .forEach((p) => {
+        (p.materialProcessing || []).forEach((mp) => {
+          if (mp.isCompleted || (mp.overallPct || 0) >= 100) return;
+          const active = mp.activeStages || [];
+          const needsCutting =
+            (active.includes('nesting') && mp.stages?.nesting?.status !== 'done') ||
+            (active.includes('cnc') && mp.stages?.cnc?.status !== 'done');
+          if (!needsCutting && active.length > 0) return;
+
+          const parsedThickness = parseFloat((mp.thickness || '').replace(/[^\d.]/g, '')) || 10;
+          const dimParts = (mp.dimensions || '').toLowerCase().split(/[x×*]/);
+          const lengthMm = mp.lengthMm || parseFloat((dimParts[0] || '').replace(/[^\d.]/g, '')) || 1200;
+          const widthMm = mp.widthMm || parseFloat((dimParts[1] || '').replace(/[^\d.]/g, '')) || 600;
+          const primaryStagePct = mp.stages?.cnc?.pct ?? mp.stages?.nesting?.pct ?? mp.overallPct ?? 0;
+          const processedQty = Math.min(
+            mp.qty || 1,
+            Math.round(((mp.qty || 1) * primaryStagePct) / 100)
+          );
+          const rawUnit = (mp.unit || 'pcs').trim().toLowerCase();
+          const normalizedUnit: BOMItemEntity['unit'] =
+            rawUnit === 'sheet' || rawUnit === 'meter' || rawUnit === 'kg'
+              ? rawUnit
+              : rawUnit === 'm'
+                ? 'meter'
+                : 'pcs';
+
+          const weightPerUnit = mp.massKg || 0;
+          const reqQty = mp.qty || 1;
+          items.push({
+            id: `live_${p.id}_${mp.id}`,
+            bomTemplateId: mp.bomTemplateId,
+            workOrder: mp.workOrder || p.client || 'WO-LIVE',
+            projectId: p.id,
+            projectName: mp.projectName || p.name,
+            partNumber: mp.partNo || mp.materialName,
+            description: mp.materialName,
+            materialGrade: mp.material || 'SS304',
+            thicknessMm: parsedThickness,
+            lengthMm,
+            widthMm,
+            weightPerUnitKg: weightPerUnit,
+            totalPlannedWeightKg: Number((weightPerUnit * reqQty).toFixed(1)),
+            requiredQty: reqQty,
+            processedQty,
+            unit: normalizedUnit,
+            nestingCode: mp.assemblyName || 'LIVE-MP',
+            targetMachine: 'cnc_plasma',
+            subAssembly: mp.assemblyName,
+            status: (mp.overallPct || 0) > 0 ? 'in_progress' : 'pending',
+            mtcRequired: false,
+            sourceProjectId: p.id,
+            sourceMpId: mp.id,
+            stockingMode: mp.stockingMode || 'warehouse',
+            isLiveProjectItem: true,
+            activeStages: active,
+          });
+        });
+      });
+    return items;
+  }, [projects]);
+
+  const bomItems = React.useMemo<KioskQueueItem[]>(() => {
+    if (queueFilter === 'live') return liveProjectBomItems;
+    if (queueFilter === 'mes') return mesBomItems;
+    return [...liveProjectBomItems, ...mesBomItems];
+  }, [queueFilter, liveProjectBomItems, mesBomItems]);
+
+  // Fetch target MES BOM items on mount
   useEffect(() => {
     fetchBomItems();
   }, []);
+
+  useEffect(() => {
+    if (!selectedBomItem && bomItems.length > 0) {
+      setSelectedBomItem(bomItems[0]);
+    }
+  }, [bomItems, selectedBomItem]);
 
   const fetchBomItems = async () => {
     setIsLoadingBoms(true);
@@ -101,8 +198,7 @@ export const MaterialProcessingKiosk: React.FC<MaterialProcessingKioskProps> = (
       if (res.ok) {
         const data = await res.json();
         if (data.bomItems && data.bomItems.length > 0) {
-          setBomItems(data.bomItems);
-          setSelectedBomItem(data.bomItems[0]);
+          setMesBomItems(data.bomItems);
         }
       }
     } catch (err) {
@@ -209,10 +305,12 @@ export const MaterialProcessingKiosk: React.FC<MaterialProcessingKioskProps> = (
     }
   };
 
-  // Quick preset loader for scanner demo
-  const handleSelectPreset = (presetType: 'valid_hardox' | 'mismatch_ss304' | 'valid_bisalloy' | 'valid_s355') => {
+  // Quick preset loader for scanner demo & live BOM spec match
+  const handleSelectPreset = (presetType: 'match_selected' | 'valid_hardox' | 'mismatch_ss304' | 'valid_bisalloy' | 'valid_s355') => {
     let payload = '';
-    if (presetType === 'valid_hardox') {
+    if (presetType === 'match_selected' && selectedBomItem) {
+      payload = `AB-MAT|PL-${selectedBomItem.partNumber.slice(0, 6).toUpperCase()}|${selectedBomItem.materialGrade}|${selectedBomItem.thicknessMm}|6000x2000|HT-LIVE-01|MTC-2026-LIVE`;
+    } else if (presetType === 'valid_hardox') {
       payload = 'AB-MAT|PL-5524|Hardox 450|12|6000x2000|HT-99214|MTC-2026-0182';
     } else if (presetType === 'mismatch_ss304') {
       payload = 'AB-MAT|PL-1092|SS304|6|3000x1500|HT-22019|MTC-2026-0044';
@@ -332,6 +430,48 @@ export const MaterialProcessingKiosk: React.FC<MaterialProcessingKioskProps> = (
           }
         }
 
+        // Sync live Project Material Processing progress & auto-trigger Warehouse stocking if applicable
+        if (selectedBomItem.isLiveProjectItem && selectedBomItem.sourceProjectId && selectedBomItem.sourceMpId && onUpdateStage) {
+          const today = new Date().toISOString().slice(0, 10);
+          const operatorName = currentUser?.name || 'Shop Operator';
+          const active = selectedBomItem.activeStages || ['nesting', 'cnc'];
+          const nextProcessedQty = (selectedBomItem.processedQty || 0) + (goodPartsQty || 0);
+          const stagePct = Math.min(100, Math.round((nextProcessedQty / Math.max(1, selectedBomItem.requiredQty)) * 100));
+
+          if (active.includes('nesting')) {
+            onUpdateStage(selectedBomItem.sourceProjectId, selectedBomItem.sourceMpId, 'nesting', {
+              pct: 100,
+              status: 'done',
+              doneDate: today,
+              operator: operatorName,
+              notes: `Kiosk run ${data.logId}`
+            });
+          }
+
+          const targetCutStage: ProcessingStageKey = active.includes('cnc')
+            ? 'cnc'
+            : active.includes('nesting')
+              ? 'nesting'
+              : active[0] || 'cnc';
+
+          if (targetCutStage !== 'nesting') {
+            onUpdateStage(selectedBomItem.sourceProjectId, selectedBomItem.sourceMpId, targetCutStage, {
+              pct: stagePct,
+              status: stagePct >= 100 ? 'done' : 'in-progress',
+              startDate: today,
+              doneDate: stagePct >= 100 ? today : undefined,
+              operator: operatorName,
+              notes: `Kiosk cut: +${goodPartsQty} ${selectedBomItem.unit} (Log ${data.logId})`
+            });
+          }
+
+          setSyncedStageNotice(
+            `Updated ${selectedBomItem.projectName} (${selectedBomItem.partNumber}) -> ${targetCutStage.toUpperCase()} ${stagePct}%`
+          );
+        } else {
+          setSyncedStageNotice(null);
+        }
+
         setCurrentStep(3);
       } else {
         const err = await res.json();
@@ -353,6 +493,7 @@ export const MaterialProcessingKiosk: React.FC<MaterialProcessingKioskProps> = (
     setGeneratedOffcut(null);
     setGeneratedQrDataUrl('');
     setCompletedLogId(null);
+    setSyncedStageNotice(null);
     setShowOverrideInput(false);
     setOverrideSupervisorNote('');
     setSelectedReusableOffcut(null);
@@ -484,19 +625,39 @@ export const MaterialProcessingKiosk: React.FC<MaterialProcessingKioskProps> = (
           {/* Left Column: WO BOM Requirement Selector */}
           <div className="lg:col-span-5 space-y-4">
             <div className="bg-base-surface border border-base-border rounded-xl p-5 shadow-sm space-y-4">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs font-condensed font-black uppercase tracking-wider text-base-muted flex items-center gap-1.5">
                   <Scissors className="h-3.5 w-3.5 text-red-500" />
                   Target Work Order BOM Item
                 </span>
-                <span className="text-[11px] font-mono text-base-muted">
-                  {bomItems.length} Requirements Active
-                </span>
+                <div className="inline-flex bg-base-surface2 border border-base-border rounded-lg p-0.5 text-[10px] font-condensed font-bold uppercase tabular-nums">
+                  <button
+                    type="button"
+                    onClick={() => setQueueFilter('all')}
+                    className={`px-2 py-0.5 rounded cursor-pointer ${queueFilter === 'all' ? 'bg-red-600 text-white' : 'text-base-muted hover:text-base-text'}`}
+                  >
+                    All ({liveProjectBomItems.length + mesBomItems.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setQueueFilter('live')}
+                    className={`px-2 py-0.5 rounded cursor-pointer ${queueFilter === 'live' ? 'bg-emerald-600 text-white' : 'text-base-muted hover:text-base-text'}`}
+                  >
+                    Live ({liveProjectBomItems.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setQueueFilter('mes')}
+                    className={`px-2 py-0.5 rounded cursor-pointer ${queueFilter === 'mes' ? 'bg-neutral-700 text-white' : 'text-base-muted hover:text-base-text'}`}
+                  >
+                    MES ({mesBomItems.length})
+                  </button>
+                </div>
               </div>
 
               {/* BOM Requirement Cards */}
               <div className="space-y-2 max-h-[360px] overflow-y-auto pr-1">
-                {isLoadingBoms ? (
+                {isLoadingBoms && bomItems.length === 0 ? (
                   <div className="p-6 text-center text-xs text-base-muted">Loading BOM requirements...</div>
                 ) : bomItems.length === 0 ? (
                   <div className="p-6 text-center text-xs text-base-muted">No active BOM cutting items found.</div>
@@ -515,25 +676,33 @@ export const MaterialProcessingKiosk: React.FC<MaterialProcessingKioskProps> = (
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div>
-                            <div className="flex items-center gap-2">
+                            <div className="flex items-center gap-2 flex-wrap">
                               <span className="font-mono font-bold text-xs text-base-text">{bom.partNumber}</span>
                               <span className="px-1.5 py-0.5 rounded text-[10px] font-condensed font-black uppercase bg-neutral-800 text-neutral-300">
                                 {bom.workOrder}
                               </span>
+                              {bom.isLiveProjectItem && (
+                                <span className="px-1.5 py-0.5 rounded text-[9px] font-condensed font-bold uppercase bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+                                  Live Project
+                                </span>
+                              )}
                             </div>
                             <div className="text-xs font-medium text-base-text mt-0.5">{bom.description}</div>
+                            {bom.isLiveProjectItem && (
+                              <div className="text-[10px] text-base-muted truncate">{bom.projectName}</div>
+                            )}
                           </div>
                           <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-amber-500/20 text-amber-400 border border-amber-500/30">
                             {bom.nestingCode}
                           </span>
                         </div>
 
-                        <div className="mt-2.5 pt-2 border-t border-base-border/50 flex flex-wrap items-center justify-between text-[11px] text-base-muted font-mono">
+                        <div className="mt-2.5 pt-2 border-t border-base-border/50 flex flex-wrap items-center justify-between text-[11px] text-base-muted font-mono tabular-nums">
                           <div>
                             <span className="text-base-text font-bold">{bom.materialGrade}</span> — {bom.thicknessMm}mm
                           </div>
                           <div>
-                            Req: <span className="text-base-text font-bold">{bom.requiredQty - bom.processedQty}</span> / {bom.requiredQty} {bom.unit}
+                            Rem: <span className="text-base-text font-bold">{Math.max(0, bom.requiredQty - bom.processedQty)}</span> / {bom.requiredQty} {bom.unit}
                           </div>
                           <div>
                             {bom.lengthMm}×{bom.widthMm}mm
@@ -580,7 +749,7 @@ export const MaterialProcessingKiosk: React.FC<MaterialProcessingKioskProps> = (
             <div className="bg-emerald-950/30 border border-emerald-500/30 rounded-xl p-4 space-y-3">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-condensed font-black uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
-                  <Sparkles className="h-4 w-4 text-emerald-400 animate-pulse" />
+                  <Sparkles className="h-4 w-4 text-emerald-400" />
                   Reusable Offcut Suggestion Engine
                 </span>
                 <span className="text-[10px] font-mono px-2 py-0.5 bg-emerald-500/20 text-emerald-300 rounded font-bold">
@@ -661,7 +830,17 @@ export const MaterialProcessingKiosk: React.FC<MaterialProcessingKioskProps> = (
 
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5 flex-wrap">
-                    <span className="text-[10px] text-base-muted uppercase font-condensed">Simulation Presets:</span>
+                    <span className="text-[10px] text-base-muted uppercase font-condensed">Quick Verify:</span>
+                    {selectedBomItem && (
+                      <button
+                        type="button"
+                        onClick={() => handleSelectPreset('match_selected')}
+                        className="px-2 py-1 text-[11px] font-mono rounded bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/40 text-emerald-400 cursor-pointer transition-colors font-bold"
+                        title="Verify matching plate specification for selected item"
+                      >
+                        Match {selectedBomItem.materialGrade} ({selectedBomItem.thicknessMm}mm)
+                      </button>
+                    )}
                     <button
                       onClick={() => handleSelectPreset('valid_hardox')}
                       className="px-2 py-1 text-[11px] font-mono rounded bg-base-surface2 hover:bg-neutral-800 border border-base-border text-base-text cursor-pointer transition-colors"
@@ -681,7 +860,7 @@ export const MaterialProcessingKiosk: React.FC<MaterialProcessingKioskProps> = (
                       className="px-2 py-1 text-[11px] font-mono rounded bg-red-500/10 hover:bg-red-500/20 border border-red-500/40 text-red-400 cursor-pointer transition-colors font-bold"
                       title="Simulate Wrong Plate Grade Mismatch"
                     >
-                      ⚠️ Test Mismatch (SS304 6mm)
+                      Test Mismatch (SS304 6mm)
                     </button>
                   </div>
 
@@ -691,7 +870,7 @@ export const MaterialProcessingKiosk: React.FC<MaterialProcessingKioskProps> = (
                     className="px-4 py-2 bg-red-600 hover:bg-red-500 disabled:opacity-50 text-white font-condensed font-bold text-xs uppercase tracking-wider rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer shadow-xs"
                   >
                     {isValidating ? (
-                      <span className="animate-spin">⌛</span>
+                      <span className="animate-spin">...</span>
                     ) : (
                       <CheckCircle2 className="h-4 w-4" />
                     )}
@@ -722,7 +901,7 @@ export const MaterialProcessingKiosk: React.FC<MaterialProcessingKioskProps> = (
                           <AlertTriangle className="h-5 w-5 text-amber-400" />
                         </div>
                       ) : (
-                        <div className="h-8 w-8 rounded-full bg-red-500/20 flex items-center justify-center shrink-0 animate-pulse">
+                        <div className="h-8 w-8 rounded-full bg-red-500/20 flex items-center justify-center shrink-0">
                           <ShieldAlert className="h-5 w-5 text-red-500" />
                         </div>
                       )}
@@ -1240,6 +1419,16 @@ export const MaterialProcessingKiosk: React.FC<MaterialProcessingKioskProps> = (
                   </span>
                 </div>
               </div>
+
+              {syncedStageNotice && (
+                <div className="bg-base-surface2 border border-base-accent/40 p-4 rounded-xl space-y-1.5 text-xs">
+                  <div className="font-condensed font-black uppercase tracking-wider text-base-accent flex items-center gap-1.5">
+                    <CheckCircle2 className="h-4 w-4" />
+                    Live Project Progress Synced
+                  </div>
+                  <p className="text-base-text font-mono text-[11px]">{syncedStageNotice}</p>
+                </div>
+              )}
 
               {generatedOffcut && (
                 <div className="bg-emerald-500/10 border border-emerald-500/30 p-4 rounded-xl space-y-2 text-xs text-emerald-300">

@@ -4,6 +4,12 @@ import { DEFAULT_USERS, DEFAULT_PROJECTS, DEFAULT_EMPLOYEES, DEFAULT_TIMESHEETS,
 import { exportProjectsCSV } from './utils/projectUtils';
 import { can as canUtil, PERMISSIONS, getDefaultLandingTabForRole } from './utils/permissions';
 import { uid, cleanFirestoreData, handleFirestoreError, OperationType, sha256 } from './utils/helpers';
+import {
+  buildSyncedMaterialProcessingUpdate,
+  resolveRawDeductionOnProcessingStart,
+  resolveStockRollbackOnProcessingDelete,
+  resolveStockTransitionOnProcessingUpdate,
+} from './utils/materialPipelineUtils';
 
 // Firebase imports
 import { db, auth } from './services/firebase';
@@ -43,13 +49,11 @@ const ProjectsPage = lazy(() => import('./pages/ProjectsPage').then(m => ({ defa
 const ManpowerTimesheetHub = lazy(() => import('./pages/ManpowerTimesheetHub'));
 const InspectionView = lazy(() => import('./components/InspectionView'));
 const WarehouseConsumablesHub = lazy(() => import('./pages/WarehouseConsumablesHub'));
-const UsersAccessView = lazy(() => import('./components/UsersAccessView'));
 const DailyReportView = lazy(() => import('./components/DailyReportView'));
 const EmployeesView = lazy(() => import('./components/EmployeesView'));
 const ProjectSchedulePage = lazy(() => import('./pages/ProjectSchedulePage').then(m => ({ default: m.ProjectSchedulePage })));
 const MaterialProcessingView = lazy(() => import('./components/MaterialProcessingView'));
-const MasterDataPage = lazy(() => import('./pages/MasterDataPage').then(m => ({ default: m.MasterDataPage })));
-const OrgSettingsPage = lazy(() => import('./pages/OrgSettingsPage').then(m => ({ default: m.OrgSettingsPage })));
+const SystemSettingsHub = lazy(() => import('./pages/SystemSettingsHub'));
 const DrawingRegisterView = lazy(() => import('./components/DrawingRegisterView'));
 const BomView = lazy(() => import('./components/BomView'));
 
@@ -100,7 +104,7 @@ const sectionGroups = [
   },
   {
     title: 'Admin & Reports',
-    items: ['dailyreport', 'employees', 'masterdata', 'users', 'orgsettings']
+    items: ['dailyreport', 'employees', 'orgsettings']
   }
 ];
 
@@ -109,16 +113,16 @@ function DefaultErrorPage({ tab }: { tab: string }) {
     <div className="flex-1 flex flex-col items-center justify-center p-12 gap-4 text-center bg-base-surface border border-base-border rounded-xl my-6">
       <div className="text-5xl">⚠️</div>
       <h2 className="font-condensed font-extrabold text-red-500 text-xl uppercase tracking-wider">
-        Halaman Gagal Dimuat
+        Failed to Load Page
       </h2>
       <p className="text-sm text-neutral-500 max-w-md">
-        Terjadi kesalahan tak terduga saat memuat modul {tab}. Hal ini dapat disebabkan oleh data tidak valid atau koneksi terganggu.
+        An unexpected error occurred while loading the {tab} module. This may be caused by invalid data or an interrupted connection.
       </p>
       <button
         onClick={() => window.location.reload()}
         className="px-5 py-2.5 bg-neutral-800 text-white font-bold rounded-lg uppercase tracking-wider text-xs hover:bg-neutral-700 transition-all cursor-pointer"
       >
-        Muat Ulang Aplikasi
+        Reload Application
       </button>
     </div>
   );
@@ -151,7 +155,14 @@ function AppContent() {
 
   // Toggle states for sidebar and navigation
   const sidebarCollapsed = prefs.sidebarCollapsed ?? false;
-  const toggleSidebar = () => setPref('sidebarCollapsed', !sidebarCollapsed);
+  const toggleSidebar = () => {
+    if (useUIStore.getState().shopFloorMode) {
+      useUIStore.getState().setShopFloorMode(false);
+      setPref('sidebarCollapsed', false);
+      return;
+    }
+    setPref('sidebarCollapsed', !sidebarCollapsed);
+  };
   const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
 
   // Wrap state setters for direct local updates to both local state and useAppStore
@@ -295,6 +306,7 @@ function AppContent() {
   const [manpowerSubTab, setManpowerSubTab] = useState<'timesheet' | 'manpower'>('timesheet');
   const [warehouseSubTab, setWarehouseSubTab] = useState<'materials' | 'consumable' | 'kpi'>('materials');
   const [scheduleSubTab, setScheduleSubTab] = useState<'gantt' | 'timeline' | 'risk'>('gantt');
+  const [settingsSubTab, setSettingsSubTab] = useState<'organization' | 'masterdata' | 'users'>('organization');
 
   // Helper to remap legacy & deep-link tab names to unified hubs
   const getMappedTab = (tab: string) => {
@@ -313,6 +325,11 @@ function AppContent() {
       case 'timeline':
       case 'gantt':
         return 'schedule';
+      case 'masterdata':
+      case 'users':
+      case 'settings':
+      case 'orgsettings':
+        return 'orgsettings';
       default:
         return tab;
     }
@@ -354,6 +371,16 @@ function AppContent() {
       case 'gantt':
         setScheduleSubTab('gantt');
         break;
+      case 'masterdata':
+        setSettingsSubTab('masterdata');
+        break;
+      case 'users':
+        setSettingsSubTab('users');
+        break;
+      case 'orgsettings':
+      case 'settings':
+        setSettingsSubTab('organization');
+        break;
     }
   };
 
@@ -386,6 +413,8 @@ function AppContent() {
   const storeActiveTab = useUIStore((s) => s.activeTab);
   const shopFloorMode = useUIStore((s) => s.shopFloorMode);
   const setShopFloorMode = useUIStore((s) => s.setShopFloorMode);
+  const backgroundImage = useUIStore((s) => s.backgroundImage);
+  const backgroundOpacity = useUIStore((s) => s.backgroundOpacity);
 
   useEffect(() => {
     if (storeActiveTab) {
@@ -1205,9 +1234,13 @@ function AppContent() {
 
     const targetProjectId = proj.id;
     const now = new Date().toISOString();
+    let workingMaterials = [...materials];
+    const logsToPersist: MaterialConsumptionLog[] = [];
+    const createdMatDocs: MaterialItem[] = [];
+    const updatedMatDocs = new Map<string, Partial<MaterialItem>>();
 
     const createdItems: MaterialProcessing[] = rawItems.map((item, idx) => {
-      const newItem: MaterialProcessing = {
+      let draftItem: MaterialProcessing = {
         ...item,
         id: 'mp_' + uid() + '_' + idx,
         projectId: targetProjectId,
@@ -1218,49 +1251,63 @@ function AppContent() {
         updatedAt: now,
       };
 
-      // Check if the added item is already completed / 100% and not yet stocked
-      if ((newItem.overallPct === 100 || newItem.isCompleted) && !newItem.isStocked) {
-        const itemMatName = (newItem.materialName || newItem.description || '').trim().toLowerCase();
-        const itemPartNo = (newItem.partNo || '').trim().toLowerCase();
-        const existingMat = materials.find(m => {
-          const mName = (m?.name || '').trim().toLowerCase();
-          const mPart = (m?.partNumber || '').trim().toLowerCase();
-          return (itemMatName && mName === itemMatName) || (itemPartNo && mPart === itemPartNo);
+      // Optional raw plate/bar auto-deduction if added with started stages
+      const rawRes = resolveRawDeductionOnProcessingStart(
+        draftItem,
+        workingMaterials,
+        proj,
+        currentUser?.name || 'Material Processing'
+      );
+      if (rawRes.shouldDeduct && rawRes.updatedMaterial) {
+        draftItem = rawRes.updatedMp;
+        workingMaterials = workingMaterials.map(m =>
+          m.id === rawRes.updatedMaterial!.id ? rawRes.updatedMaterial! : m
+        );
+        updatedMatDocs.set(rawRes.updatedMaterial.id, {
+          currentStock: rawRes.updatedMaterial.currentStock,
+          updatedAt: rawRes.updatedMaterial.updatedAt,
         });
-
-        if (existingMat) {
-          const newStock = existingMat.currentStock + newItem.qty;
-          const updates: Partial<MaterialItem> = { currentStock: newStock, updatedAt: now };
-          if (!existingMat.partNumber && newItem.partNo) {
-            updates.partNumber = newItem.partNo.trim();
-          }
-          setMaterials(prev => prev.map(m => m.id === existingMat.id ? { ...m, ...updates } : m));
-          saveItem('materials', { id: existingMat.id, ...updates });
-        } else {
-          const units: MaterialUnit[] = ['kg', 'pcs', 'roll', 'liter', 'meter', 'box', 'set'];
-          const unitLower = (newItem.unit || 'pcs').toLowerCase() as any;
-          const unit: MaterialUnit = units.includes(unitLower) ? unitLower : 'pcs';
-
-          const newMat: MaterialItem = {
-            id: 'mat_' + uid() + '_' + idx,
-            name: (newItem.materialName || newItem.description || 'Unnamed Part').trim(),
-            partNumber: newItem.partNo ? newItem.partNo.trim() : undefined,
-            category: 'Other',
-            unit,
-            currentStock: newItem.qty,
-            minStock: 0,
-            createdAt: now,
-            updatedAt: now
-          };
-
-          setMaterials(prev => [newMat, ...prev]);
-          saveItem('materials', newMat);
-        }
-        newItem.isStocked = true;
+        if (rawRes.logEntry) logsToPersist.push(rawRes.logEntry);
       }
 
-      return newItem;
+      // Scoped warehouse auto-stocking if added at 100% and stockingMode !== 'wip_only'
+      const stockRes = resolveStockTransitionOnProcessingUpdate(undefined, draftItem, workingMaterials, proj);
+      draftItem = stockRes.updatedMp;
+      if (stockRes.materialMutation.type === 'create') {
+        const createdMat = stockRes.materialMutation.item;
+        workingMaterials = [createdMat, ...workingMaterials];
+        createdMatDocs.push(createdMat);
+      } else if (stockRes.materialMutation.type === 'update') {
+        const mut = stockRes.materialMutation;
+        workingMaterials = workingMaterials.map(m =>
+          m.id === mut.id ? { ...m, currentStock: mut.nextStock, ...mut.updates } : m
+        );
+        updatedMatDocs.set(mut.id, {
+          ...(updatedMatDocs.get(mut.id) || {}),
+          currentStock: mut.nextStock,
+          ...mut.updates,
+        });
+      }
+
+      return draftItem;
     });
+
+    if (createdMatDocs.length > 0 || updatedMatDocs.size > 0) {
+      setMaterials(workingMaterials);
+      for (const cm of createdMatDocs) {
+        await saveItem('materials', cm);
+      }
+      for (const [id, patch] of updatedMatDocs.entries()) {
+        await saveItem('materials', { id, ...patch });
+      }
+    }
+
+    if (logsToPersist.length > 0) {
+      setConsumptionLogs(prev => [...logsToPersist, ...prev]);
+      for (const log of logsToPersist) {
+        await saveItem('consumptionLogs', log);
+      }
+    }
 
     let finalUpdatedList: MaterialProcessing[] = [];
 
@@ -1281,8 +1328,6 @@ function AppContent() {
     }
 
     try {
-      // Force re-read dari Firestore setelah save berhasil
-      // supaya Spotlight langsung dapat data terbaru
       await saveItem('projects', { id: targetProjectId, materialProcessing: finalUpdatedList });
       logActivity('task_add' as any,
         `Added ${createdItems.length} material processing item(s) → ${proj.client || proj.name}`);
@@ -1304,13 +1349,14 @@ function AppContent() {
     const proj = projects.find(p => p.id === projectId);
     if (!proj) return;
     const currentList = proj.materialProcessing || [];
+    const prevItem = currentList.find(mp => mp.id === mpId);
+    if (!prevItem) return;
 
-    let updatedMpName = '';
+    let updatedMpName = prevItem.materialName || prevItem.description || 'Unnamed Part';
     let updatedItem: MaterialProcessing | null = null;
 
-    const updatedMPs = currentList.map(mp => {
+    const stagedList = currentList.map(mp => {
       if (mp.id !== mpId) return mp;
-      updatedMpName = mp.materialName || mp.description || 'Unnamed Part';
       const existingStage = mp.stages[stageKey];
 
       let newPct = stageData.pct ?? existingStage?.pct ?? 0;
@@ -1335,7 +1381,6 @@ function AppContent() {
         [stageKey]: updatedStage
       };
 
-      // Expand activeStages (e.g. handle legacy 'nesting_cnc' or empty)
       const rawActiveStages = mp.activeStages && mp.activeStages.length > 0
         ? mp.activeStages
         : (['nesting', 'cnc', 'bending', 'machining'] as ProcessingStageKey[]);
@@ -1353,13 +1398,13 @@ function AppContent() {
       const allDone = expandedActiveStages.length > 0 &&
         expandedActiveStages.every(k => {
           const st = updatedStages[k];
-          if (!st) return false; // belum pernah diupdate = pct 0 = belum done
+          if (!st) return false;
           return st.status === 'done' || st.status === 'skipped' || (st.pct ?? 0) >= 100;
         });
 
       const activePcts = expandedActiveStages.map(k => {
         const st = updatedStages[k];
-        if (!st) return 0; // stage belum pernah diupdate = 0%, BUKAN dikecualikan
+        if (!st) return 0;
         if (st.status === 'done' || st.status === 'skipped') return 100;
         return st.pct ?? 0;
       });
@@ -1385,94 +1430,94 @@ function AppContent() {
       return itemAfterStage;
     });
 
-    // Check if item is 100% completed or isCompleted, and not yet stocked
-    if (updatedItem && (updatedItem.overallPct === 100 || updatedItem.isCompleted) && !updatedItem.isStocked) {
-      const matNameClean = (updatedItem.materialName || updatedItem.description || '').trim();
-      const itemPartNoClean = (updatedItem.partNo || '').trim();
-      const existingMat = materials.find(m => {
-        const mName = (m?.name || '').trim().toLowerCase();
-        const mPart = (m?.partNumber || '').trim().toLowerCase();
-        const nameMatch = (matNameClean && mName === matNameClean.toLowerCase()) ||
-                          (itemPartNoClean && mPart === itemPartNoClean.toLowerCase());
-        const projectMatch = m.projectId === projectId;
-        return nameMatch && projectMatch;
+    if (!updatedItem) return;
+    let workingMaterials = [...materials];
+    let itemToSave: MaterialProcessing = updatedItem;
+
+    // 1. Optional Raw Material plate deduction when processing starts
+    const rawRes = resolveRawDeductionOnProcessingStart(
+      itemToSave,
+      workingMaterials,
+      proj,
+      currentUser?.name || stageData.operator || 'Material Processing'
+    );
+    if (rawRes.shouldDeduct && rawRes.updatedMaterial) {
+      itemToSave = rawRes.updatedMp;
+      workingMaterials = workingMaterials.map(m =>
+        m.id === rawRes.updatedMaterial!.id ? rawRes.updatedMaterial! : m
+      );
+      await saveItem('materials', {
+        id: rawRes.updatedMaterial.id,
+        currentStock: rawRes.updatedMaterial.currentStock,
+        updatedAt: rawRes.updatedMaterial.updatedAt,
       });
-
-      if (existingMat) {
-        // Increment stock
-        const newStock = existingMat.currentStock + (updatedItem.qty || 1);
-        const updates: Partial<MaterialItem> = { 
-          currentStock: newStock, 
-          updatedAt: now,
-          projectId: projectId,
-          projectName: proj.name,
-          workOrder: updatedItem.workOrder || proj.client
-        };
-        if (!existingMat.partNumber && itemPartNoClean) {
-          updates.partNumber = itemPartNoClean;
-        }
-        setMaterials(prev => prev.map(m => m.id === existingMat.id ? { ...m, ...updates } : m));
-        await saveItem('materials', { id: existingMat.id, ...updates });
-        logActivity('material_edit' as any, `Added ${updatedItem.qty} ${updatedItem.unit || 'pcs'} of ${matNameClean} to stock (Material Processing Completed)`);
-      } else {
-        // Create new MaterialItem in Stock
-        const units: MaterialUnit[] = ['kg', 'pcs', 'roll', 'liter', 'meter', 'box', 'set'];
-        const unitLower = (updatedItem.unit || 'pcs').toLowerCase() as any;
-        const unit: MaterialUnit = units.includes(unitLower) ? unitLower : 'pcs';
-
-        const newMat: MaterialItem = {
-          id: 'mat_' + uid(),
-          name: matNameClean || 'Processed Part',
-          partNumber: itemPartNoClean || undefined,
-          projectId: projectId,
-          projectName: proj.name,
-          workOrder: updatedItem.workOrder || proj.client,
-          category: 'Other',
-          unit,
-          currentStock: updatedItem.qty || 1,
-          minStock: 0,
-          location: `${proj.name} — WO: ${updatedItem.workOrder || proj.client}`,
-          notes: `Auto-stocked from Material Processing — Project: ${proj.name}`,
-          createdAt: now,
-          updatedAt: now
-        };
-
-        setMaterials(prev => [newMat, ...prev]);
-        await saveItem('materials', newMat);
-        logActivity('material_add' as any, `Created stock item "${newMat.name}" with ${updatedItem.qty} ${unit} (Material Processing Completed)`);
+      if (rawRes.logEntry) {
+        setConsumptionLogs(prev => [rawRes.logEntry!, ...prev]);
+        await saveItem('consumptionLogs', rawRes.logEntry);
       }
+      logActivity(
+        'material_edit' as any,
+        `Auto-deducted ${rawRes.deductQty} ${rawRes.updatedMaterial.unit} of ${rawRes.updatedMaterial.name} for ${updatedMpName}`
+      );
+    }
 
-      // Mark the material processing as stocked!
-      updatedItem.isStocked = true;
-      updatedItem.updatedAt = now;
+    // 2. Scoped Warehouse Auto-Stocking OR Revert Rollback
+    const stockRes = resolveStockTransitionOnProcessingUpdate(prevItem, itemToSave, workingMaterials, proj);
+    itemToSave = stockRes.updatedMp;
 
-      // Update in updatedMPs array
-      const finalMPs = updatedMPs.map(mp => mp.id === mpId ? updatedItem! : mp);
-
-      setProjects(prev => prev.map(p => p.id === projectId ? { ...p, materialProcessing: finalMPs } : p));
-      verifyMarkChanged();
-
-      try {
-        await saveItem('projects', { id: projectId, materialProcessing: finalMPs });
-        logActivity('task_progress' as any,
-          `Completed Material Processing & Added to Stock: ${updatedMpName} (100%)`);
-      } catch (err) {
-        console.error("Error saving project material processing complete:", err);
-        handleFirestoreError(err, OperationType.WRITE, 'projects');
+    if (stockRes.materialMutation.type === 'create') {
+      const created = stockRes.materialMutation.item;
+      workingMaterials = [created, ...workingMaterials];
+      setMaterials(workingMaterials);
+      await saveItem('materials', created);
+      logActivity(
+        'material_add' as any,
+        `Created stock item "${created.name}" (${created.currentStock} ${created.unit}) from Material Processing`
+      );
+    } else if (stockRes.materialMutation.type === 'update') {
+      const mut = stockRes.materialMutation;
+      workingMaterials = workingMaterials.map(m =>
+        m.id === mut.id ? { ...m, currentStock: mut.nextStock, ...mut.updates } : m
+      );
+      setMaterials(workingMaterials);
+      await saveItem('materials', { id: mut.id, currentStock: mut.nextStock, ...mut.updates });
+      if (!prevItem.isStocked && itemToSave.isStocked) {
+        logActivity('material_edit' as any, `Added ${itemToSave.qty} ${itemToSave.unit || 'pcs'} of ${updatedMpName} to Warehouse Stock`);
+      } else if (prevItem.isStocked && !itemToSave.isStocked) {
+        logActivity('material_edit' as any, `Rolled back Warehouse Stock for reverted item: ${updatedMpName}`);
       }
-    } else {
-      // Regular stage update
-      setProjects(prev => prev.map(p => p.id === projectId ? { ...p, materialProcessing: updatedMPs } : p));
-      verifyMarkChanged();
+    } else if (rawRes.shouldDeduct) {
+      setMaterials(workingMaterials);
+    }
 
-      try {
-        await saveItem('projects', { id: projectId, materialProcessing: updatedMPs });
-        logActivity('task_progress' as any,
-          `Updated ${stageKey}: ${stageData.pct ?? ''}% — ${updatedMpName}`);
-      } catch (err) {
-        console.error("Error updating processing stage:", err);
-        handleFirestoreError(err, OperationType.WRITE, 'projects');
-      }
+    const finalMPs = stagedList.map(mp => mp.id === mpId ? itemToSave : mp);
+    setProjects(prev => prev.map(p => p.id === projectId ? { ...p, materialProcessing: finalMPs } : p));
+    verifyMarkChanged();
+
+    try {
+      await saveItem('projects', { id: projectId, materialProcessing: finalMPs });
+      logActivity(
+        'task_progress' as any,
+        itemToSave.isCompleted && !prevItem.isCompleted
+          ? `Completed Material Processing: ${updatedMpName} (${itemToSave.isStocked ? 'Stocked to Warehouse' : 'WIP Ready'})`
+          : `Updated ${stageKey}: ${stageData.pct ?? ''}% — ${updatedMpName}`
+      );
+    } catch (err) {
+      console.error("Error updating processing stage:", err);
+      handleFirestoreError(err, OperationType.WRITE, 'projects');
+    }
+  };
+
+  const applyStockRollbackForDeletedMps = async (deletedMps: MaterialProcessing[]) => {
+    const adjustments = resolveStockRollbackOnProcessingDelete(deletedMps, materials);
+    if (adjustments.length === 0) return;
+    const now = new Date().toISOString();
+    const adjMap = new Map(adjustments.map(a => [a.materialId, a.nextStock]));
+    setMaterials(prev =>
+      prev.map(m => adjMap.has(m.id) ? { ...m, currentStock: adjMap.get(m.id)!, updatedAt: now } : m)
+    );
+    for (const adj of adjustments) {
+      await saveItem('materials', { id: adj.materialId, currentStock: adj.nextStock, updatedAt: now });
     }
   };
 
@@ -1480,12 +1525,14 @@ function AppContent() {
     const proj = projects.find(p => p.id === projectId);
     if (!proj) return;
     const currentList = proj.materialProcessing || [];
+    const targetMp = currentList.find(m => m.id === id);
     const updatedMPs = currentList.filter(m => m.id !== id);
 
     setProjects(prev => prev.map(p => p.id === projectId ? { ...p, materialProcessing: updatedMPs } : p));
     verifyMarkChanged();
 
     try {
+      if (targetMp) await applyStockRollbackForDeletedMps([targetMp]);
       await saveItem('projects', { id: projectId, materialProcessing: updatedMPs });
     } catch (err) {
       console.error("Error deleting material processing:", err);
@@ -1496,6 +1543,7 @@ function AppContent() {
   const handleDeleteAllMaterialProcessing = async (targetProjectId?: string, itemIdsToDelete?: string[]) => {
     if (itemIdsToDelete && itemIdsToDelete.length > 0) {
       const idSet = new Set(itemIdsToDelete);
+      const deletedMps = projects.flatMap(p => (p.materialProcessing || []).filter(mp => idSet.has(mp.id)));
       const updatedProjects = projects.map(p => {
         if (!p.materialProcessing || p.materialProcessing.length === 0) return p;
         const filtered = p.materialProcessing.filter(mp => !idSet.has(mp.id));
@@ -1504,6 +1552,7 @@ function AppContent() {
       setProjects(updatedProjects);
       verifyMarkChanged();
       try {
+        await applyStockRollbackForDeletedMps(deletedMps);
         const changedProjects = updatedProjects.filter((p, idx) => {
           const orig = projects[idx];
           return (orig.materialProcessing?.length || 0) !== (p.materialProcessing?.length || 0);
@@ -1519,11 +1568,13 @@ function AppContent() {
     } else if (targetProjectId) {
       const proj = projects.find(p => p.id === targetProjectId);
       if (!proj) return;
-      const count = proj.materialProcessing?.length || 0;
+      const deletedMps = proj.materialProcessing || [];
+      const count = deletedMps.length;
       const updatedProjects = projects.map(p => p.id === targetProjectId ? { ...p, materialProcessing: [] } : p);
       setProjects(updatedProjects);
       verifyMarkChanged();
       try {
+        await applyStockRollbackForDeletedMps(deletedMps);
         await saveItem('projects', { id: targetProjectId, materialProcessing: [] });
         logActivity('task_progress' as any, `Deleted all ${count} Material Processing items in project ${proj.name}`);
       } catch (err) {
@@ -1531,11 +1582,13 @@ function AppContent() {
         handleFirestoreError(err, OperationType.WRITE, 'projects');
       }
     } else {
-      const totalCount = projects.reduce((acc, p) => acc + (p.materialProcessing?.length || 0), 0);
+      const deletedMps = projects.flatMap(p => p.materialProcessing || []);
+      const totalCount = deletedMps.length;
       const updatedProjects = projects.map(p => ({ ...p, materialProcessing: [] }));
       setProjects(updatedProjects);
       verifyMarkChanged();
       try {
+        await applyStockRollbackForDeletedMps(deletedMps);
         for (const p of updatedProjects) {
           if (p.materialProcessing !== undefined) {
             await saveItem('projects', { id: p.id, materialProcessing: [] });
@@ -1547,6 +1600,56 @@ function AppContent() {
         handleFirestoreError(err, OperationType.WRITE, 'projects');
       }
     }
+  };
+
+  const handleSyncBomToProject = async (
+    projectId: string,
+    bomTemplateId: string,
+    stockingMode: 'warehouse' | 'wip_only' = 'warehouse'
+  ): Promise<{ added: number; updated: number }> => {
+    const proj = projects.find(p => p.id === projectId);
+    const tpl = bomTemplates.find(b => b.id === bomTemplateId);
+    if (!proj || !tpl) return { added: 0, updated: 0 };
+
+    const multiplier = proj.bomMultiplier || 1;
+    const synced = buildSyncedMaterialProcessingUpdate(
+      tpl,
+      proj,
+      multiplier,
+      stockingMode,
+      currentUser?.name || 'System (BOM Sync)'
+    );
+
+    if (synced.addedMps.length === 0 && synced.updatedMps.length === 0) {
+      return { added: 0, updated: 0 };
+    }
+
+    const updatedProjPatch = {
+      id: projectId,
+      bomTemplateId: proj.bomTemplateId || tpl.id,
+      assemblies: synced.nextAssemblies,
+      materialProcessing: synced.nextAllMps,
+    };
+
+    setProjects(prev =>
+      prev.map(p => (p.id === projectId ? { ...p, ...updatedProjPatch } : p))
+    );
+    verifyMarkChanged();
+
+    try {
+      await saveItem('projects', updatedProjPatch);
+      logActivity(
+        'project_edit',
+        `Synced BOM "${tpl.name}" to ${proj.name}: +${synced.addedMps.length} new parts, ${synced.updatedMps.length} qty updated`,
+        proj.id,
+        proj.name
+      );
+    } catch (err) {
+      console.error('Error syncing BOM to project:', err);
+      handleFirestoreError(err, OperationType.WRITE, 'projects');
+    }
+
+    return { added: synced.addedMps.length, updated: synced.updatedMps.length };
   };
 
   const handleAddDrawing = async (
@@ -1684,9 +1787,7 @@ function AppContent() {
     { id: 'bom', label: 'BOM', icon: 'ListTree', access: ['admin', 'manager', 'project control', 'coordinator'] },
     { id: 'dailyreport', label: 'Daily Report', icon: 'FileText', access: ['admin', 'manager', 'project control'] },
     { id: 'employees', label: 'Employees', icon: 'Users', access: ['admin', 'manager'] },
-    { id: 'masterdata', label: 'Master Data', icon: 'Database', access: ['admin', 'manager'] },
-    { id: 'users', label: 'Users & Access', icon: 'ShieldCheck', access: ['admin'] },
-    { id: 'orgsettings', label: 'Settings', icon: 'Settings', access: ['admin'] }
+    { id: 'orgsettings', label: 'System Settings', icon: 'Settings', access: ['admin', 'manager'] }
   ], [orgSettings]);
 
   // Filter list of tabs allowed for current user session
@@ -1696,11 +1797,12 @@ function AppContent() {
       return activeTabsList;
     }
     return activeTabsList.filter(t => {
-      if (t.id === 'users') {
-        if (currentUser.allowedFeatures && Array.isArray(currentUser.allowedFeatures)) {
-          return currentUser.allowedFeatures.includes('users');
+      if (t.id === 'orgsettings') {
+        if (currentUser.allowedFeatures && Array.isArray(currentUser.allowedFeatures) && currentUser.allowedFeatures.length > 0) {
+          const normalizedAllowed = new Set(currentUser.allowedFeatures.map(getMappedTab));
+          return normalizedAllowed.has('orgsettings');
         }
-        return can('manageUsers') || currentUser.role === 'admin';
+        return can('manageUsers') || can('manageMasterData') || can('manageOrgSettings') || currentUser.role === 'admin' || currentUser.role === 'manager';
       }
       if (currentUser.allowedFeatures && Array.isArray(currentUser.allowedFeatures) && currentUser.allowedFeatures.length > 0) {
         const normalizedAllowed = new Set(currentUser.allowedFeatures.map(getMappedTab));
@@ -1723,7 +1825,7 @@ function AppContent() {
     return (
       <div className="min-h-screen bg-base-bg flex flex-col items-center justify-center p-6 space-y-4">
         <div className="h-8 w-8 rounded-full border-2 border-base-accent border-t-transparent animate-spin" />
-        <span className="text-[10px] font-condensed font-bold uppercase tracking-widest text-base-muted animate-pulse">Memuat Ruang Kerja EPC...</span>
+        <span className="text-[10px] font-condensed font-bold uppercase tracking-widest text-base-muted animate-pulse">Loading EPC Workspace...</span>
       </div>
     );
   }
@@ -1733,12 +1835,22 @@ function AppContent() {
   }
 
   const activeTabItem = activeTabsList.find(t => t.id === activeTab);
-  const activeTabLabel = activeTabItem ? activeTabItem.label : 'Ruang Kerja Proyek';
+  const activeTabLabel = activeTabItem ? activeTabItem.label : 'Project Workspace';
 
   const effectiveSidebarCollapsed = shopFloorMode || sidebarCollapsed;
 
   return (
     <div className="min-h-screen bg-base-bg text-base-text transition-colors duration-200 flex flex-col md:flex-row font-sans antialiased relative">
+      {backgroundImage && backgroundOpacity > 0 && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 z-0 bg-cover bg-center transition-opacity duration-300"
+          style={{
+            backgroundImage: `url(${backgroundImage})`,
+            opacity: Math.min(0.6, Math.max(0, backgroundOpacity / 100)),
+          }}
+        />
+      )}
       {/* 1. DESKTOP LEFT SIDEBAR */}
       <AppSidebar
         sidebarCollapsed={effectiveSidebarCollapsed}
@@ -1772,7 +1884,7 @@ function AppContent() {
       />
 
       {/* 4. MAIN CONTENT CONTAINER (Desktop offset applied smoothly) */}
-      <div className={`flex-1 flex flex-col min-h-screen transition-all duration-300 ${effectiveSidebarCollapsed ? 'md:pl-16' : 'md:pl-64'}`}>
+      <div className={`relative z-10 flex-1 flex flex-col min-h-screen transition-[padding] duration-200 ease-out ${effectiveSidebarCollapsed ? 'md:pl-16' : 'md:pl-64'}`}>
         
         {/* Contextual Desktop Sub-Header Bar */}
         <AppTopBar
@@ -1811,9 +1923,9 @@ function AppContent() {
               <div className="flex items-center gap-2.5 flex-wrap">
                 <span className="px-2.5 py-1 rounded bg-base-warn text-white font-condensed font-black text-xs uppercase tracking-wider flex items-center gap-1.5 shadow-xs">
                   <Factory className="h-3.5 w-3.5" />
-                  Mode Shop Floor
+                  Shop Floor Mode
                 </span>
-                <span className="text-xs text-base-muted hidden sm:inline font-condensed">Navigasi Cepat:</span>
+                <span className="text-xs text-base-muted hidden sm:inline font-condensed">Quick Navigation:</span>
                 <div className="flex items-center gap-1.5 flex-wrap">
                   <button
                     onClick={() => navigateTo('shopfloor')}
@@ -1835,7 +1947,7 @@ function AppContent() {
                       activeTab === 'shopfloor' && shopFloorSubTab === 'progress' ? 'bg-base-ok text-white border-base-ok' : 'bg-base-surface hover:bg-base-surface2 border-base-border text-base-text'
                     }`}
                   >
-                    2. Progres
+                    2. Progress
                   </button>
                   <button
                     onClick={() => navigateTo('materials')}
@@ -1866,10 +1978,10 @@ function AppContent() {
               <button
                 onClick={() => setShopFloorMode(false)}
                 className="px-3 py-1.5 bg-base-surface hover:bg-base-surface2 border border-base-border text-base-red font-condensed font-black text-xs uppercase tracking-wider rounded-lg transition-colors flex items-center gap-1 cursor-pointer"
-                title="Keluar dari Mode Shop Floor"
+                title="Exit Shop Floor Mode"
               >
                 <X className="h-3.5 w-3.5" />
-                <span>Keluar</span>
+                <span>Exit</span>
               </button>
             </div>
           )}
@@ -1935,7 +2047,7 @@ function AppContent() {
                     verifyMarkChanged();
                     logActivity(
                       'project_edit',
-                      'Memperbarui anggaran BAC proyek dari Kokpit EVMS',
+                      'Updated project BAC budget from EVMS Cockpit',
                       updatedProj.id,
                       updatedProj.name
                     );
@@ -2023,11 +2135,13 @@ function AppContent() {
                   masterData={masterData}
                   projects={projects}
                   currentUser={currentUser}
+                  orgSettings={orgSettings}
                   setActiveTab={navigateTo}
                   onAddBomTemplate={handleAddBomTemplate}
                   onUpdateBomTemplate={handleUpdateBomTemplate}
                   onDeleteBomTemplate={handleDeleteBomTemplate}
                   onAddMaterialProcessing={handleAddMaterialProcessing}
+                  onSyncBomToProject={handleSyncBomToProject}
                 />
               )}
 
@@ -2061,6 +2175,8 @@ function AppContent() {
                 <MaterialProcessingView
                   orgSettings={orgSettings}
                   projects={projects}
+                  bomTemplates={bomTemplates}
+                  materials={materials}
                   currentUser={currentUser!}
                   prefs={prefs}
                   initialSubTab={activeTab === 'matkiosk' ? 'kiosk' : activeTab === 'matvariance' ? 'variance' : 'stages'}
@@ -2069,6 +2185,7 @@ function AppContent() {
                   onUpdateStage={handleUpdateProcessingStage}
                   onDelete={handleDeleteMaterialProcessing}
                   onDeleteAll={handleDeleteAllMaterialProcessing}
+                  onSyncBomToProject={handleSyncBomToProject}
                   setDeleteConfirm={setDeleteConfirm}
                   masterDataEntries={masterData.entries}
                   onEnsureMasterData={masterData.ensureEntry}
@@ -2181,58 +2298,51 @@ function AppContent() {
                 />
               )}
 
-              {activeTab === 'users' && (
-                <UsersAccessView
-                  users={users}
-                  currentUser={currentUser}
-                  onUpdateUsers={(updated) => {
-                    const prev = users;
-                    setUsers(updated);
-                    verifyMarkChanged();
-                    
-                    // Granular updates for users
-                    const prevMap = new Map(prev.map(u => [u.id, u]));
-                    updated.forEach(u => {
-                      const oldU = prevMap.get(u.id);
-                      if (!oldU || JSON.stringify(oldU) !== JSON.stringify(u)) {
-                        saveItem('users', u);
-                      }
-                    });
-                    const updatedSet = new Set(updated.map(u => u.id));
-                    prev.forEach(u => {
-                      if (!updatedSet.has(u.id)) {
-                        // Delete the master profile
-                        removeItem('users', u.id);
-                        // If there is an associated Firebase UID, delete that UID mapping document as well
-                        if (u.uid) {
-                          removeItem('users', u.uid);
-                        }
-                      }
-                    });
-                  }}
-                  activeTabsList={activeTabsList}
-                  defaultPermissions={PERMISSIONS}
-                  sha256={sha256}
-                  sectionGroups={sectionGroups}
-                />
-              )}
-
-              {activeTab === 'masterdata' && (
-                <ErrorBoundary key="masterdata">
-                  <Suspense fallback={<PageLoadingFallback />}>
-                    <MasterDataPage currentUser={currentUser} />
-                  </Suspense>
-                </ErrorBoundary>
-              )}
-
               {activeTab === 'orgsettings' && (
                 <ErrorBoundary key="orgsettings">
                   <Suspense fallback={<PageLoadingFallback />}>
-                    <OrgSettingsPage
+                    <SystemSettingsHub
+                      subTab={settingsSubTab}
+                      onSubTabChange={setSettingsSubTab}
                       orgSettings={orgSettings}
                       currentUser={currentUser}
-                      onSave={saveSettings}
+                      onSaveSettings={saveSettings}
                       onApplyTemplate={applyTemplate}
+                      users={users}
+                      projects={projects}
+                      employees={employees}
+                      onUpdateUsers={(updated) => {
+                        const prev = users;
+                        setUsers(updated);
+                        verifyMarkChanged();
+
+                        // Granular updates for users
+                        const prevMap = new Map(prev.map(u => [u.id, u]));
+                        updated.forEach(u => {
+                          const oldU = prevMap.get(u.id);
+                          if (!oldU || JSON.stringify(oldU) !== JSON.stringify(u)) {
+                            saveItem('users', u);
+                          }
+                        });
+                        const updatedSet = new Set(updated.map(u => u.id));
+                        prev.forEach(u => {
+                          if (!updatedSet.has(u.id)) {
+                            // Delete the master profile
+                            removeItem('users', u.id);
+                            // If there is an associated Firebase UID, delete that UID mapping document as well
+                            if (u.uid) {
+                              removeItem('users', u.uid);
+                            }
+                          }
+                        });
+                      }}
+                      activeTabsList={activeTabsList}
+                      defaultPermissions={PERMISSIONS}
+                      sha256={sha256}
+                      sectionGroups={sectionGroups}
+                      canManageOrg={currentUser?.role === 'admin' || can('manageOrgSettings')}
+                      canManageMasterData={currentUser?.role === 'admin' || currentUser?.role === 'manager' || can('manageMasterData')}
+                      canManageUsers={currentUser?.role === 'admin' || can('manageUsers')}
                     />
                   </Suspense>
                 </ErrorBoundary>
@@ -2254,8 +2364,8 @@ function AppContent() {
         />
 
         {/* Universal Footer Alignment (Desktop only) */}
-        <footer className={`fixed bottom-0 right-0 py-2.5 px-6 border-t border-base-border bg-base-surface text-base-muted text-[10px] font-condensed font-bold uppercase tracking-wider hidden md:flex items-center justify-between z-30 shadow-[0_-1px_3px_rgba(0,0,0,0.05)] transition-all duration-300 ${effectiveSidebarCollapsed ? 'left-16' : 'left-64'}`}>
-          <span>EPC Control System · Konsol Kontrol Proyek</span>
+        <footer className={`fixed bottom-0 right-0 py-2.5 px-6 border-t border-base-border bg-base-surface text-base-muted text-[10px] font-condensed font-bold uppercase tracking-wider hidden md:flex items-center justify-between z-30 shadow-[0_-1px_3px_rgba(0,0,0,0.05)] transition-[left] duration-200 ease-out ${effectiveSidebarCollapsed ? 'left-16' : 'left-64'}`}>
+          <span>{orgSettings.companyName || 'EPC Control System'} · Project Control Console</span>
           <span className="text-base-accent font-bold">{lastSavedLabel}</span>
         </footer>
 
@@ -2311,6 +2421,7 @@ function AppContent() {
         onUpdateProject={handleUpdateProject}
         currentUser={currentUser}
         canUpdateTask={can(currentUser, 'updateTask')}
+        orgSettings={orgSettings}
       />
 
       {activeQrProjectId && (

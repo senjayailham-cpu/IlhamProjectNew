@@ -53,7 +53,7 @@ export default function ManpowerTimesheetHub({
             }`}
           >
             <Clock className="h-3.5 w-3.5" />
-            <span>Timesheet & Jam Kerja</span>
+            <span>Timesheet &amp; Work Hours</span>
           </button>
           <button
             type="button"
@@ -70,7 +70,7 @@ export default function ManpowerTimesheetHub({
         </div>
 
         <span className="text-[11px] text-base-muted font-sans px-2 hidden sm:inline">
-          Satu tempat terpadu untuk input absensi/jam kerja harian & pantau alokasi tim di bengkel.
+          Unified workspace for logging daily attendance/work hours and tracking workshop team allocation.
         </span>
       </div>
 

@@ -88,7 +88,7 @@ export default function WarehouseConsumablesHub({
             }`}
           >
             <Package className="h-3.5 w-3.5" />
-            <span>Stok & Material Request</span>
+            <span>Stock &amp; Material Requests</span>
           </button>
           <button
             type="button"
@@ -112,13 +112,13 @@ export default function WarehouseConsumablesHub({
             }`}
           >
             <BarChart2 className="h-3.5 w-3.5" />
-            <span>KPI Pemakaian</span>
+            <span>Usage KPI</span>
           </button>
         </div>
 
         <div className="flex items-center gap-3 ml-auto">
           <span className="text-[11px] text-base-muted font-sans hidden xl:inline">
-            Pengelolaan stok gudang, permintaan material, log pemakaian kawat las/PPE, &amp; analisis KPI.
+            Warehouse stock management, material requests, welding wire/PPE usage logs, &amp; KPI analytics.
           </span>
           {canRequestMaterial && (
             <button
@@ -131,7 +131,7 @@ export default function WarehouseConsumablesHub({
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-base-accent hover:bg-base-accent/90 text-white text-xs font-condensed font-bold uppercase tracking-wider transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-xs"
             >
               <ShoppingCart className="h-3.5 w-3.5" />
-              <span>Order Cepat</span>
+              <span>Quick Order</span>
             </button>
           )}
         </div>

@@ -82,11 +82,11 @@ export const EvmsPortfolioTable: React.FC<EvmsPortfolioTableProps> = ({
   }, [projectsMetrics, searchQuery, healthFilter, sortKey, sortAsc]);
 
   const filterButtons: Array<{ key: HealthFilter; label: string }> = [
-    { key: 'all', label: `Semua (${projectsMetrics.length})` },
+    { key: 'all', label: `All (${projectsMetrics.length})` },
     { key: 'cpi_low', label: 'CPI < 0.98' },
     { key: 'spi_low', label: 'SPI < 0.98' },
     { key: 'optimal', label: 'Optimal' },
-    { key: 'critical', label: 'Kritis' },
+    { key: 'critical', label: 'Critical' },
   ];
 
   const SortHeader = ({ label, k, align = 'right' }: { label: string; k: SortKey; align?: 'left' | 'right' | 'center' }) => (
@@ -110,10 +110,10 @@ export const EvmsPortfolioTable: React.FC<EvmsPortfolioTableProps> = ({
         <div>
           <h3 className="font-condensed font-extrabold text-sm uppercase tracking-wider text-base-text flex items-center gap-2">
             <Layers className="w-4 h-4 text-base-accent" />
-            Matriks Kinerja EVMS per Proyek &amp; Assembly
+            EVMS Performance Matrix by Project &amp; Assembly
           </h3>
           <p className="text-xs text-base-muted">
-            Klik baris untuk rincian per assembly · Klik ikon pensil untuk mengatur anggaran BAC proyek
+            Click a row for assembly breakdown · Click the pencil icon to set project BAC budget
           </p>
         </div>
 
@@ -141,7 +141,7 @@ export const EvmsPortfolioTable: React.FC<EvmsPortfolioTableProps> = ({
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Cari proyek atau WO..."
+              placeholder="Search project or WO..."
               className="pl-8 pr-3 py-1.5 text-xs bg-base-surface2 border border-base-border rounded-lg text-base-text placeholder:text-base-muted focus:outline-none focus:border-base-accent w-48"
             />
           </div>
@@ -153,9 +153,9 @@ export const EvmsPortfolioTable: React.FC<EvmsPortfolioTableProps> = ({
         <table className="w-full text-left border-collapse">
           <thead>
             <tr className="border-b border-base-border bg-base-surface2">
-              <SortHeader label="Proyek / WO" k="name" align="left" />
+              <SortHeader label="Project / WO" k="name" align="left" />
               <th className="py-2.5 px-3 font-condensed font-bold text-[11px] uppercase tracking-wider text-base-muted text-center whitespace-nowrap">
-                Fisik / Plan
+                Actual / Plan
               </th>
               <SortHeader label="BAC" k="bac" />
               <SortHeader label="PV" k="pv" />
@@ -169,7 +169,7 @@ export const EvmsPortfolioTable: React.FC<EvmsPortfolioTableProps> = ({
                 Status
               </th>
               <th className="py-2.5 px-3 font-condensed font-bold text-[11px] uppercase tracking-wider text-base-muted text-right whitespace-nowrap">
-                Aksi
+                Actions
               </th>
             </tr>
           </thead>
@@ -178,7 +178,7 @@ export const EvmsPortfolioTable: React.FC<EvmsPortfolioTableProps> = ({
             {filteredAndSorted.length === 0 ? (
               <tr>
                 <td colSpan={12} className="py-10 text-center text-base-muted">
-                  Tidak ada proyek yang sesuai dengan filter EVMS saat ini.
+                  No projects match the current EVMS filters.
                 </td>
               </tr>
             ) : (
@@ -212,7 +212,7 @@ export const EvmsPortfolioTable: React.FC<EvmsPortfolioTableProps> = ({
                             </div>
                             <div className="text-[11px] text-base-muted font-mono truncate">
                               {pm.client} · {pm.location === 'workshop1' ? 'WS 1' : pm.location === 'workshop2' ? 'WS 2' : pm.location}
-                              {pm.isOverdue ? ' · Lewat Jatuh Tempo' : ''}
+                              {pm.isOverdue ? ' · Overdue' : ''}
                             </div>
                           </div>
                         </div>
@@ -232,7 +232,7 @@ export const EvmsPortfolioTable: React.FC<EvmsPortfolioTableProps> = ({
                         </span>
                         {pm.isEstimatedBac && (
                           <span className="block text-[10px] font-sans text-base-muted">
-                            {pm.bacSource === 'bom_auto' ? 'Estimasi BOM' : 'Estimasi'}
+                            {pm.bacSource === 'bom_auto' ? 'BOM Estimate' : 'Estimate'}
                           </span>
                         )}
                       </td>
@@ -289,7 +289,7 @@ export const EvmsPortfolioTable: React.FC<EvmsPortfolioTableProps> = ({
                               type="button"
                               onClick={() => onEditBac(rawProj)}
                               className="p-1.5 rounded-lg border border-base-border hover:bg-base-surface3 text-base-muted hover:text-base-text transition-colors cursor-pointer"
-                              title="Atur Anggaran BAC Proyek"
+                              title="Set Project BAC Budget"
                             >
                               <Pencil className="w-3.5 h-3.5" />
                             </button>
@@ -299,7 +299,7 @@ export const EvmsPortfolioTable: React.FC<EvmsPortfolioTableProps> = ({
                               type="button"
                               onClick={() => openSpotlight(pm.projectId)}
                               className="p-1.5 rounded-lg border border-base-border hover:bg-base-surface3 text-base-muted hover:text-base-accent transition-colors cursor-pointer"
-                              title="Buka Detail Proyek (Spotlight)"
+                              title="Open Project Details (Spotlight)"
                             >
                               <ExternalLink className="w-3.5 h-3.5" />
                             </button>
@@ -314,13 +314,13 @@ export const EvmsPortfolioTable: React.FC<EvmsPortfolioTableProps> = ({
                         <td colSpan={12} className="p-0">
                           <div className="px-6 py-3 border-y border-base-border">
                             <div className="text-[11px] font-condensed font-bold uppercase tracking-wider text-base-muted mb-2">
-                              Rincian EVMS Assembly ({pm.assemblies.length})
+                              Assembly EVMS Breakdown ({pm.assemblies.length})
                             </div>
                             <table className="w-full text-left border-collapse text-xs">
                               <thead>
                                 <tr className="text-[10px] font-condensed font-bold uppercase tracking-wider text-base-muted border-b border-base-border">
-                                  <th className="py-1.5 pr-3">Nama Assembly</th>
-                                  <th className="py-1.5 px-2 text-center">Fisik / Plan</th>
+                                  <th className="py-1.5 pr-3">Assembly Name</th>
+                                  <th className="py-1.5 px-2 text-center">Actual / Plan</th>
                                   <th className="py-1.5 px-2 text-right">BAC</th>
                                   <th className="py-1.5 px-2 text-right">PV</th>
                                   <th className="py-1.5 px-2 text-right">EV</th>

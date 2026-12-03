@@ -127,7 +127,7 @@ export function AppMobileMenu({
             type="button"
             onClick={() => window.dispatchEvent(new CustomEvent('open-global-search'))}
             className="p-1.5 rounded-lg hover:bg-base-surface2 text-base-muted hover:text-base-accent transition-colors cursor-pointer"
-            title="Cari Proyek, Material, Menu (⌘K)"
+            title="Search Projects, Materials, Menus (⌘K)"
             aria-label="Global Search"
           >
             <Search className="h-4.5 w-4.5" />

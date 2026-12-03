@@ -662,7 +662,7 @@ export const GanttGrid: React.FC<GanttGridProps> = ({
       case 'dur':
         return { width: colDurWidth, title: 'Duration (Days)', label: 'Duration', align: 'center' };
       case 'baseDur':
-        return { width: colBaseDurWidth, title: 'Baseline Duration (Target Rencana Hari)', label: 'Base Dur', align: 'center', className: 'text-slate-500 font-mono font-bold' };
+        return { width: colBaseDurWidth, title: 'Baseline Duration (Planned Target Days)', label: 'Base Dur', align: 'center', className: 'text-slate-500 font-mono font-bold' };
       case 'totalFloat':
         return { width: colTotalFloatWidth, title: 'Total Float / Slack (Days)', label: 'Total Float', align: 'center', className: 'font-mono font-bold' };
       case 'freeFloat':
@@ -692,9 +692,9 @@ export const GanttGrid: React.FC<GanttGridProps> = ({
       case 'finish':
         return { width: colFinishWidth, title: 'Finish Date', label: 'Finish', align: 'center' };
       case 'baseStart':
-        return { width: colBaseStartWidth, title: 'Baseline Start Date (Jadwal Target Rencana)', label: 'Base Start', align: 'center', className: 'text-slate-500' };
+        return { width: colBaseStartWidth, title: 'Baseline Start Date (Planned Target Schedule)', label: 'Base Start', align: 'center', className: 'text-slate-500' };
       case 'baseFinish':
-        return { width: colBaseFinishWidth, title: 'Baseline Finish Date (Jadwal Target Rencana)', label: 'Base Finish', align: 'center', className: 'text-slate-500' };
+        return { width: colBaseFinishWidth, title: 'Baseline Finish Date (Planned Target Schedule)', label: 'Base Finish', align: 'center', className: 'text-slate-500' };
       case 'pred':
         return { width: colPredWidth, title: 'Predecessors', label: 'Pred', align: 'center' };
       case 'pct':
@@ -764,7 +764,7 @@ export const GanttGrid: React.FC<GanttGridProps> = ({
         } ${
           isTarget && dragOverSide === 'right' ? 'border-r-2 border-r-base-accent bg-base-accent/15' : ''
         }`}
-        title={`${conf.title} (Klik dan Drag untuk memindahkan urutan kolom)`}
+        title={`${conf.title} (Click and drag to reorder columns)`}
       >
         <span className="truncate flex-1 font-bold">{conf.label}</span>
         <GripVertical className="h-2.5 w-2.5 opacity-25 group-hover:opacity-100 text-base-muted shrink-0 ml-0.5" />
@@ -806,7 +806,7 @@ export const GanttGrid: React.FC<GanttGridProps> = ({
               width: `${colNameWidth}px`,
               paddingLeft: `${row.level === 1 ? 16 : row.level === 2 ? 22 : 4}px`
             }}
-            title={row.start ? `${row.name} — Double-klik untuk fokus ke bar di timeline` : row.name}
+            title={row.start ? `${row.name} — Double-click to focus bar on timeline` : row.name}
           >
             {row.type === 'project' && (
               <button
@@ -847,7 +847,7 @@ export const GanttGrid: React.FC<GanttGridProps> = ({
                   e.stopPropagation();
                   onToggleTaskSelect(row.id, e.shiftKey);
                 }}
-                title="Pilih task untuk edit massal (Shift+Klik untuk pilih rentang)"
+                title="Select task for bulk edit (Shift+Click to select range)"
                 className={`h-3.5 w-3.5 mr-1.5 rounded accent-[#9b1c2e] border-base-border cursor-pointer shrink-0 transition-opacity ${
                   isTaskChecked || hasAnySelected
                     ? 'opacity-100'
@@ -895,7 +895,7 @@ export const GanttGrid: React.FC<GanttGridProps> = ({
                     onQuickAddTask(row);
                   }}
                   className="opacity-0 group-hover:opacity-100 focus:opacity-100 p-1 rounded text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/15 transition-all cursor-pointer shrink-0"
-                  title="Tambah Task / Milestone baru di Assembly ini"
+                  title="Add new Task / Milestone in this Assembly"
                 >
                   <Plus className="h-3 w-3" />
                 </button>
@@ -908,7 +908,7 @@ export const GanttGrid: React.FC<GanttGridProps> = ({
                     onScrollToBar(row.id, { center: true });
                   }}
                   className="opacity-0 group-hover:opacity-100 focus:opacity-100 p-1 rounded text-base-muted hover:text-base-accent hover:bg-base-accent/15 transition-all cursor-pointer shrink-0"
-                  title="Fokus ke bar di timeline"
+                  title="Focus on timeline bar"
                 >
                   <LocateFixed className="h-3 w-3" />
                 </button>
@@ -947,7 +947,7 @@ export const GanttGrid: React.FC<GanttGridProps> = ({
             className={`shrink-0 text-center text-xs font-mono text-base-text font-bold flex items-center justify-center h-full px-1 relative group ${
               canEditOd ? 'cursor-pointer hover:bg-base-accent-dim/40' : ''
             }`}
-            title={canEditOd ? 'Klik untuk ubah Original Duration (hari) • Enter: baris berikut • Tab: kolom berikut' : undefined}
+            title={canEditOd ? 'Click to edit Original Duration (days) • Enter: next row • Tab: next column' : undefined}
           >
             {isEditingOd && onSaveDuration ? (
               <input
@@ -1073,7 +1073,7 @@ export const GanttGrid: React.FC<GanttGridProps> = ({
             className={`shrink-0 text-center text-xs font-mono text-base-text font-bold flex items-center justify-center h-full px-1 relative group ${
               canEditDur ? 'cursor-pointer hover:bg-base-accent-dim/40' : ''
             }`}
-            title={canEditDur ? 'Klik untuk ubah durasi (hari) • Enter: baris berikut • Tab: kolom berikut' : undefined}
+            title={canEditDur ? 'Click to edit duration (days) • Enter: next row • Tab: next column' : undefined}
           >
             {isEditingDur && onSaveDuration ? (
               <input
@@ -1124,7 +1124,7 @@ export const GanttGrid: React.FC<GanttGridProps> = ({
             key={`cell-${colId}-${row.id}`}
             style={{ width: `${colBaseDurWidth}px` }}
             className="shrink-0 text-center text-xs font-mono text-slate-700 dark:text-slate-300 font-bold flex items-center justify-center h-full bg-slate-500/5"
-            title={row.baselineDuration !== undefined ? `Baseline Duration: ${row.baselineDuration} days` : 'Belum di-set baseline'}
+            title={row.baselineDuration !== undefined ? `Baseline Duration: ${row.baselineDuration} days` : 'Baseline not set'}
           >
             {row.baselineDuration !== undefined
               ? (row.isMilestone ? '0d' : `${row.baselineDuration}d`)
@@ -1461,7 +1461,7 @@ export const GanttGrid: React.FC<GanttGridProps> = ({
                 onClose={() => setEditingCell(null)}
               />
             ) : (
-              <div className="flex items-center justify-center gap-1 w-full px-0.5 select-none" title={hasStart ? `Start: ${row.start} (Klik untuk ubah atau hapus tanggal)` : 'Klik untuk tentukan tanggal mulai aktual'}>
+              <div className="flex items-center justify-center gap-1 w-full px-0.5 select-none" title={hasStart ? `Start: ${row.start} (Click to change or clear date)` : 'Click to set actual start date'}>
                 <span className={`truncate flex-1 font-mono text-xs ${hasStart ? 'text-base-text font-bold' : 'text-slate-400 dark:text-slate-500 font-normal'}`}>
                   {hasStart ? row.start : '—'}
                 </span>
@@ -1510,7 +1510,7 @@ export const GanttGrid: React.FC<GanttGridProps> = ({
                 onClose={() => setEditingCell(null)}
               />
             ) : (
-              <div className="flex items-center justify-center gap-1 w-full px-0.5 select-none" title={hasFinish ? `Finish: ${row.finish} (Klik untuk ubah atau hapus tanggal)` : 'Klik untuk tentukan tanggal selesai aktual'}>
+              <div className="flex items-center justify-center gap-1 w-full px-0.5 select-none" title={hasFinish ? `Finish: ${row.finish} (Click to change or clear date)` : 'Click to set actual finish date'}>
                 <span className={`truncate flex-1 font-mono text-xs ${hasFinish ? 'text-base-text font-bold' : 'text-slate-400 dark:text-slate-500 font-normal'}`}>
                   {hasFinish ? row.finish : '—'}
                 </span>
@@ -1560,7 +1560,7 @@ export const GanttGrid: React.FC<GanttGridProps> = ({
                 onClose={() => setEditingBaselineCell && setEditingBaselineCell(null)}
               />
             ) : (
-              <div className="flex items-center justify-center gap-1 w-full px-0.5 select-none" title={hasBaseStart ? `Baseline Start: ${row.baselineStart} (Klik untuk ubah atau hapus)` : 'Belum di-set baseline start'}>
+              <div className="flex items-center justify-center gap-1 w-full px-0.5 select-none" title={hasBaseStart ? `Baseline Start: ${row.baselineStart} (Click to change or clear)` : 'Baseline start not set'}>
                 <span className={`truncate flex-1 font-mono text-xs ${hasBaseStart ? 'text-slate-700 dark:text-slate-300 font-bold' : 'text-slate-400 dark:text-slate-500 font-normal'}`}>
                   {hasBaseStart ? row.baselineStart : '—'}
                 </span>
@@ -1610,7 +1610,7 @@ export const GanttGrid: React.FC<GanttGridProps> = ({
                 onClose={() => setEditingBaselineCell && setEditingBaselineCell(null)}
               />
             ) : (
-              <div className="flex items-center justify-center gap-1 w-full px-0.5 select-none" title={hasBaseFinish ? `Baseline Finish: ${row.baselineFinish} (Klik untuk ubah atau hapus)` : 'Belum di-set baseline finish'}>
+              <div className="flex items-center justify-center gap-1 w-full px-0.5 select-none" title={hasBaseFinish ? `Baseline Finish: ${row.baselineFinish} (Click to change or clear)` : 'Baseline finish not set'}>
                 <span className={`truncate flex-1 font-mono text-xs ${hasBaseFinish ? 'text-slate-700 dark:text-slate-300 font-bold' : 'text-slate-400 dark:text-slate-500 font-normal'}`}>
                   {hasBaseFinish ? row.baselineFinish : '—'}
                 </span>
@@ -1743,7 +1743,7 @@ export const GanttGrid: React.FC<GanttGridProps> = ({
           <div
             key={`cell-${colId}-${row.id}`}
             style={{ width: `${colPctWidth}px` }}
-            title={row.level === 2 && onUpdateProject ? `Klik untuk update progress (${Math.round(row.pct)}%)` : `${Math.round(row.pct)}% complete`}
+            title={row.level === 2 && onUpdateProject ? `Click to update progress (${Math.round(row.pct)}%)` : `${Math.round(row.pct)}% complete`}
             className={`shrink-0 text-center font-mono text-[10px] h-full flex items-center justify-center transition-all duration-300 relative group
               ${flashingCellId === row.id
                 ? 'bg-base-green-dim'
@@ -1902,7 +1902,7 @@ export const GanttGrid: React.FC<GanttGridProps> = ({
                   ? 'bg-amber-600 text-white border-amber-600 shadow-xs'
                   : 'text-amber-600 dark:text-amber-400 hover:text-white hover:bg-amber-600 border-amber-500/40 bg-amber-500/10'
               }`}
-              title="Aktifkan Kolom Standar Primavera P6 (Act ID, WBS, OD, RD, Total Float, Dates)"
+              title="Activate Primavera P6 Standard Columns (Act ID, WBS, OD, RD, Total Float, Dates)"
             >
               Primavera P6
             </button>
@@ -1917,7 +1917,7 @@ export const GanttGrid: React.FC<GanttGridProps> = ({
                   ? 'bg-base-accent text-white border-base-accent shadow-xs'
                   : 'text-base-muted hover:text-base-text border-base-border bg-base-surface'
               }`}
-              title="Tampilan Kolom Minimalis"
+              title="Minimalist Column Layout"
             >
               Standard
             </button>
@@ -1925,7 +1925,7 @@ export const GanttGrid: React.FC<GanttGridProps> = ({
               type="button"
               onClick={handleResetColumnOrder}
               className="text-[10.5px] font-sans font-semibold text-base-muted hover:text-base-accent px-2 py-0.5 rounded-md border border-base-border/60 hover:border-base-accent/50 bg-base-surface transition-colors cursor-pointer flex items-center gap-1"
-              title="Kembalikan susunan kolom ke default"
+              title="Reset column order to default"
             >
               <RotateCcw className="h-3 w-3" />
               <span>Reset</span>
@@ -1939,19 +1939,19 @@ export const GanttGrid: React.FC<GanttGridProps> = ({
                     ? 'bg-[#9b1c2e]/15 text-[#9b1c2e] dark:text-[#f87171] border-[#9b1c2e]/40 font-bold'
                     : 'text-base-muted hover:text-base-text border-base-border/60 bg-base-surface'
                 }`}
-                title="Pilih semua task yang tampil untuk edit massal (Bulk Action)"
+                title="Select all visible tasks for bulk edit"
               >
                 <CheckSquare className="h-3 w-3" />
                 <span>
                   {selectedTaskIds && selectedTaskIds.size > 0
-                    ? `${selectedTaskIds.size} dipilih`
-                    : 'Pilih Task'}
+                    ? `${selectedTaskIds.size} selected`
+                    : 'Select Tasks'}
                 </span>
               </button>
             )}
           </div>
           <div className="flex items-center gap-1.5 text-[10px] text-base-muted font-normal lowercase">
-            <span className="hidden sm:inline">drag header untuk geser kolom</span>
+            <span className="hidden sm:inline">drag header to reorder columns</span>
             <Layers className="h-3.5 w-3.5 text-base-muted/70" />
           </div>
         </div>

@@ -92,7 +92,7 @@ export function GanttPage({
       {availableMonths.length > 0 && (
         <div className="flex items-center gap-2 shrink-0">
           <label htmlFor="month-select" className="text-xs font-condensed font-bold text-base-muted uppercase tracking-wider shrink-0">
-            Target Bulan:
+            Target Month:
           </label>
           <div className="relative shrink-0">
             <select
@@ -101,11 +101,11 @@ export function GanttPage({
               onChange={(e) => setSelectedMonth(e.target.value)}
               className="appearance-none bg-base-surface2 hover:bg-base-surface3 border border-base-border rounded-lg pl-3 pr-8 py-1.5 text-xs font-bold text-base-text font-condensed uppercase tracking-wide cursor-pointer focus:outline-none focus:ring-1 focus:ring-base-accent transition-all min-w-[200px]"
             >
-              <option value="ALL">SEMUA PROYEK (ALL)</option>
+              <option value="ALL">ALL PROJECTS</option>
               {availableMonths.map((m) => {
                 const [yr, mo] = m.split('-').map(Number);
                 const date = new Date(yr, mo - 1, 1);
-                const label = date.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' }).toUpperCase();
+                const label = date.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }).toUpperCase();
                 return (
                   <option key={m} value={m}>
                     {label}
@@ -127,10 +127,10 @@ export function GanttPage({
           onChange={(e) => setIncludeCompleted(e.target.checked)}
           className="h-3.5 w-3.5 rounded border-base-border text-base-accent cursor-pointer"
         />
-        Tampilkan Proyek Selesai
+        Show Completed Projects
         {!includeCompleted && hiddenCompletedCount > 0 && (
           <span className="px-1.5 py-0.5 rounded-full bg-base-surface2 text-base-muted2 text-[10px] normal-case font-mono">
-            {hiddenCompletedCount} disembunyikan
+            {hiddenCompletedCount} hidden
           </span>
         )}
       </label>
@@ -144,12 +144,12 @@ export function GanttPage({
           <div className="flex items-center flex-wrap gap-3 sm:gap-4">
             <h1 className="font-condensed font-extrabold text-2xl tracking-tight text-base-text flex items-center gap-2 shrink-0">
               <BarChart2 className="h-6 w-6 text-base-accent shrink-0" />
-              <span>Jadwal Gantt Chart</span>
+              <span>Gantt Chart Schedule</span>
             </h1>
             <div className="sm:ml-2">{filterControls}</div>
           </div>
           <p className="text-xs text-base-muted font-sans">
-            Analisis, pantau, dan koordinasikan task assembly, dependensi, serta milestone kritis secara real-time.
+            Analyze, monitor, and coordinate assembly tasks, dependencies, and critical milestones in real time.
           </p>
         </div>
       )}
@@ -160,7 +160,7 @@ export function GanttPage({
           <div className="flex items-center justify-start flex-wrap gap-x-4 gap-y-2 pb-1.5 border-b border-base-border/60">
             {filterControls}
             <span className="text-[11px] font-mono text-base-muted tabular-nums shrink-0 sm:border-l sm:border-base-border sm:pl-3">
-              {projectsInMonth.length} proyek ditampilkan
+              {projectsInMonth.length} {projectsInMonth.length === 1 ? 'project' : 'projects'} shown
             </span>
           </div>
         )}

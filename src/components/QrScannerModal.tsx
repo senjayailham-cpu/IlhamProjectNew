@@ -97,7 +97,7 @@ export default function QrScannerModal({
   const handleSuccess = (proj: Project) => {
     setScannedFeedback(proj.name);
     stopCamera();
-    showToast(`Proyek ditemukan: ${proj.name} (WO: ${proj.client || 'N/A'})`, 'success');
+    showToast(`Project found: ${proj.name} (WO: ${proj.client || 'N/A'})`, 'success');
     setTimeout(() => {
       onSelectProject(proj.id);
       onClose();
@@ -111,7 +111,7 @@ export default function QrScannerModal({
     setIsCameraStarting(true);
 
     if (typeof window === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
-      setCameraError('Browser ini tidak mendukung akses kamera langsung. Gunakan input manual di bawah.');
+      setCameraError('This browser does not support direct camera access. Please use manual input below.');
       setIsCameraStarting(false);
       setMode('manual');
       return;
@@ -154,7 +154,7 @@ export default function QrScannerModal({
                   if (resolved) {
                     handleSuccess(resolved);
                   } else {
-                    showToast(`QR terdeteksi namun ID tidak cocok dengan proyek: ${detectedVal}`, 'warning');
+                    showToast(`QR detected but ID does not match any project: ${detectedVal}`, 'warning');
                   }
                 }
               }
@@ -168,8 +168,8 @@ export default function QrScannerModal({
       setIsCameraStarting(false);
       const isPermissionDenied = err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError';
       const msg = isPermissionDenied
-        ? 'Izin kamera ditolak. Silakan izinkan akses kamera di browser Anda, atau gunakan input manual.'
-        : 'Tidak dapat mengaktifkan kamera (mungkin dibatasi oleh iframe sandbox). Gunakan input manual di bawah.';
+        ? 'Camera permission denied. Please allow camera access in your browser, or use manual input.'
+        : 'Unable to activate camera (may be restricted by iframe sandbox). Please use manual input below.';
       setCameraError(msg);
     }
   };
@@ -212,7 +212,7 @@ export default function QrScannerModal({
     if (matched) {
       handleSuccess(matched);
     } else {
-      showToast(`Proyek dengan WO atau ID "${manualInput}" tidak ditemukan`, 'warning');
+      showToast(`Project with WO or ID "${manualInput}" not found`, 'warning');
     }
   };
 
@@ -238,10 +238,10 @@ export default function QrScannerModal({
             </div>
             <div>
               <h3 className="font-condensed font-black text-lg text-base-text uppercase tracking-wide">
-                Scan QR Proyek
+                Scan Project QR
               </h3>
               <p className="text-xs text-base-muted">
-                Buka panel aksi interaktif di Shop Floor
+                Open interactive action panel on Shop Floor
               </p>
             </div>
           </div>
@@ -249,7 +249,7 @@ export default function QrScannerModal({
           <button
             onClick={onClose}
             className="p-1.5 rounded-lg text-base-muted hover:text-base-text hover:bg-base-surface3 transition cursor-pointer"
-            aria-label="Tutup"
+            aria-label="Close"
           >
             <X className="w-5 h-5" />
           </button>
@@ -267,7 +267,7 @@ export default function QrScannerModal({
             }`}
           >
             <Camera className="w-4 h-4" />
-            <span>Kamera Scanner</span>
+            <span>Camera Scanner</span>
           </button>
           <button
             type="button"
@@ -279,7 +279,7 @@ export default function QrScannerModal({
             }`}
           >
             <Keyboard className="w-4 h-4" />
-            <span>Input WO / ID Manual</span>
+            <span>Manual WO / ID Input</span>
           </button>
         </div>
 
@@ -302,7 +302,7 @@ export default function QrScannerModal({
                       onClick={() => setMode('manual')}
                       className="px-4 py-2 bg-base-accent text-white font-condensed font-bold uppercase tracking-wider text-xs rounded-xl shadow-md hover:bg-base-accent/90 transition cursor-pointer"
                     >
-                      Beralih ke Input Manual
+                      Switch to Manual Input
                     </button>
                   </div>
                 ) : (
@@ -332,7 +332,7 @@ export default function QrScannerModal({
                     {isCameraStarting && (
                       <div className="absolute inset-0 bg-black/70 flex flex-col items-center justify-center gap-2 text-white text-xs font-condensed uppercase tracking-wider">
                         <RefreshCw className="w-6 h-6 animate-spin text-base-accent" />
-                        <span>Menghubungkan Kamera...</span>
+                        <span>Connecting Camera...</span>
                       </div>
                     )}
                   </>
@@ -342,7 +342,7 @@ export default function QrScannerModal({
                   <div className="absolute inset-0 bg-emerald-950/90 text-emerald-400 flex flex-col items-center justify-center p-4 text-center animate-in fade-in">
                     <CheckCircle2 className="w-12 h-12 mb-2" />
                     <span className="font-condensed font-black text-lg uppercase tracking-wide">
-                      QR Berhasil Terdeteksi!
+                      QR Detected Successfully!
                     </span>
                     <span className="text-sm font-medium">{scannedFeedback}</span>
                   </div>
@@ -351,26 +351,26 @@ export default function QrScannerModal({
 
               {/* Instructions and Quick Fallback Toggle */}
               <div className="flex items-center justify-between text-xs text-base-muted">
-                <span>Arahkan kamera ke QR code pada drawing / unit fabrikasi</span>
+                <span>Point camera at the QR code on a drawing / fabrication unit</span>
                 <button
                   type="button"
                   onClick={startCamera}
                   className="flex items-center gap-1 text-base-accent font-bold hover:underline cursor-pointer"
                 >
                   <RefreshCw className="w-3.5 h-3.5" />
-                  <span>Restart Kamera</span>
+                  <span>Restart Camera</span>
                 </button>
               </div>
 
               {/* Quick Input Box under Camera */}
               <div className="pt-2 border-t border-base-border space-y-2">
                 <span className="text-[11px] font-condensed font-bold uppercase tracking-wider text-base-muted">
-                  Atau masukkan WO / ID secara langsung:
+                  Or enter WO / ID directly:
                 </span>
                 <div className="flex gap-2">
                   <input
                     type="text"
-                    placeholder="Ketik WO (mis. WO-001) atau ID..."
+                    placeholder="Type WO (e.g. WO-001) or ID..."
                     value={manualInput}
                     onChange={(e) => setManualInput(e.target.value)}
                     onKeyDown={(e) => {
@@ -384,7 +384,7 @@ export default function QrScannerModal({
                     disabled={!manualInput.trim()}
                     className="px-4 py-2 bg-base-accent disabled:opacity-50 text-white font-condensed font-bold text-xs uppercase tracking-wider rounded-xl transition cursor-pointer flex items-center gap-1.5 shrink-0"
                   >
-                    <span>Buka</span>
+                    <span>Open</span>
                     <ArrowRight className="w-3.5 h-3.5" />
                   </button>
                 </div>
@@ -397,7 +397,7 @@ export default function QrScannerModal({
               {/* Form Input Manual */}
               <form onSubmit={handleManualSubmit} className="space-y-2">
                 <label className="block text-xs font-condensed font-bold uppercase tracking-wider text-base-text">
-                  Masukkan No WO / Project ID / Paste Link QR
+                  Enter WO No. / Project ID / Paste QR Link
                 </label>
                 <div className="flex gap-2">
                   <div className="relative flex-1">
@@ -405,7 +405,7 @@ export default function QrScannerModal({
                     <input
                       type="text"
                       autoFocus
-                      placeholder="Contoh: WO-001, PRJ-102, atau paste URL QR..."
+                      placeholder="Example: WO-001, PRJ-102, or paste QR URL..."
                       value={manualInput}
                       onChange={(e) => setManualInput(e.target.value)}
                       className="w-full bg-base-surface border border-base-border rounded-xl pl-9 pr-3 py-2.5 text-sm text-base-text placeholder-base-muted/50 focus:outline-hidden focus:border-base-accent font-mono font-medium"
@@ -416,7 +416,7 @@ export default function QrScannerModal({
                     disabled={!manualInput.trim()}
                     className="px-5 py-2.5 bg-base-accent hover:bg-base-accent/90 disabled:opacity-50 text-white font-condensed font-bold text-xs uppercase tracking-wider rounded-xl transition cursor-pointer flex items-center gap-1.5 shadow-sm shrink-0"
                   >
-                    <span>Buka</span>
+                    <span>Open</span>
                     <ArrowRight className="w-4 h-4" />
                   </button>
                 </div>
@@ -425,14 +425,14 @@ export default function QrScannerModal({
               {/* Suggestions / Quick Pick */}
               <div className="space-y-2 pt-2">
                 <div className="text-[11px] font-condensed font-bold uppercase tracking-wider text-base-muted flex items-center justify-between">
-                  <span>Pilih Langsung dari Proyek Aktif:</span>
-                  <span className="font-mono text-[10px]">{filteredSuggestions.length} proyek</span>
+                  <span>Pick Directly from Active Projects:</span>
+                  <span className="font-mono text-[10px]">{filteredSuggestions.length} projects</span>
                 </div>
 
                 <div className="space-y-1.5 max-h-56 overflow-y-auto pr-1">
                   {filteredSuggestions.length === 0 ? (
                     <div className="p-4 text-center text-xs text-base-muted italic bg-base-surface border border-base-border rounded-xl">
-                      Tidak ada proyek yang cocok dengan kata kunci "{manualInput}".
+                      No projects match "{manualInput}".
                     </div>
                   ) : (
                     filteredSuggestions.map((p) => (
@@ -451,7 +451,7 @@ export default function QrScannerModal({
                             </span>
                           </div>
                           <div className="text-[11px] text-base-muted truncate mt-0.5">
-                            {p.customer ? `Cust: ${p.customer}` : 'Fabrikasi'} • Status: {p.status}
+                            {p.customer ? `Cust: ${p.customer}` : 'Fabrication'} • Status: {p.status}
                           </div>
                         </div>
 

@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
+import { createPortal } from 'react-dom';
 import {
   format,
   parseISO,
@@ -13,7 +14,7 @@ import {
   isBefore,
   isAfter
 } from 'date-fns';
-import { id as idLocale } from 'date-fns/locale';
+import { enUS } from 'date-fns/locale';
 import { Calendar, ChevronLeft, ChevronRight, X, Clock, Check } from 'lucide-react';
 
 export interface DatePickerProps {
@@ -35,17 +36,17 @@ export interface DatePickerProps {
   id?: string;
 }
 
-const MONTH_NAMES_ID = [
-  'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
-  'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
+const MONTH_NAMES_EN = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December'
 ];
 
-const DAY_LABELS = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
+const DAY_LABELS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 export const DatePicker: React.FC<DatePickerProps> = ({
   value,
   onChange,
-  placeholder = 'Pilih Tanggal...',
+  placeholder = 'Select Date...',
   label,
   helperText,
   error,
@@ -62,7 +63,14 @@ export const DatePicker: React.FC<DatePickerProps> = ({
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLDivElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
+  const [popoverCoords, setPopoverCoords] = useState<{
+    top?: number;
+    bottom?: number;
+    left: number;
+    width: number;
+  } | null>(null);
 
   // Parse valid Date object from ISO string
   const selectedDate = useMemo(() => {
@@ -86,14 +94,48 @@ export const DatePicker: React.FC<DatePickerProps> = ({
     }
   }, [selectedDate]);
 
+  // Compute portal coordinates when opened
+  useEffect(() => {
+    if (!isOpen) {
+      setPopoverCoords(null);
+      return;
+    }
+
+    const updateCoords = () => {
+      if (!triggerRef.current) return;
+      const rect = triggerRef.current.getBoundingClientRect();
+      const popoverW = Math.min(320, window.innerWidth - 16);
+      const estimatedH = 340;
+      const spaceBelow = window.innerHeight - rect.bottom;
+      const openUp = spaceBelow < estimatedH && rect.top > estimatedH;
+      const rawLeft = align === 'right' ? rect.right - popoverW : rect.left;
+      const left = Math.max(8, Math.min(rawLeft, window.innerWidth - popoverW - 8));
+      setPopoverCoords(
+        openUp
+          ? { bottom: window.innerHeight - rect.top + 6, left, width: popoverW }
+          : { top: rect.bottom + 6, left, width: popoverW }
+      );
+    };
+
+    updateCoords();
+    window.addEventListener('resize', updateCoords);
+    window.addEventListener('scroll', updateCoords, true);
+    return () => {
+      window.removeEventListener('resize', updateCoords);
+      window.removeEventListener('scroll', updateCoords, true);
+    };
+  }, [isOpen, align]);
+
   // Handle click outside to close popover
   useEffect(() => {
     if (!isOpen) return;
 
     const handleClickOutside = (e: MouseEvent | TouchEvent) => {
+      const target = e.target as Node;
       if (
         containerRef.current &&
-        !containerRef.current.contains(e.target as Node)
+        !containerRef.current.contains(target) &&
+        (!popoverRef.current || !popoverRef.current.contains(target))
       ) {
         setIsOpen(false);
       }
@@ -213,7 +255,7 @@ export const DatePicker: React.FC<DatePickerProps> = ({
   const formattedText = useMemo(() => {
     if (!selectedDate) return '';
     try {
-      return format(selectedDate, 'EEEE, d MMMM yyyy', { locale: idLocale });
+      return format(selectedDate, 'EEEE, MMMM d, yyyy', { locale: enUS });
     } catch {
       return value || '';
     }
@@ -222,7 +264,7 @@ export const DatePicker: React.FC<DatePickerProps> = ({
   const shortFormattedText = useMemo(() => {
     if (!selectedDate) return '';
     try {
-      return format(selectedDate, 'd MMM yyyy', { locale: idLocale });
+      return format(selectedDate, 'MMM d, yyyy', { locale: enUS });
     } catch {
       return value || '';
     }
@@ -243,7 +285,7 @@ export const DatePicker: React.FC<DatePickerProps> = ({
       {label && (
         <label
           htmlFor={id}
-          className="text-xs font-condensed font-extrabold uppercase tracking-wider text-base-muted2 block select-none"
+          className="text-[11px] font-semibold uppercase tracking-wider text-base-muted2 block select-none"
         >
           {label}
           {required && <span className="text-red-500 ml-1 font-bold">*</span>}
@@ -252,11 +294,13 @@ export const DatePicker: React.FC<DatePickerProps> = ({
 
       {/* Trigger Box */}
       <div
+        ref={triggerRef}
         id={id}
         tabIndex={disabled ? -1 : 0}
         role="button"
         aria-haspopup="dialog"
         aria-expanded={isOpen}
+        title={selectedDate ? `${formattedText} (${value})` : placeholder}
         onClick={() => {
           if (!disabled) setIsOpen(!isOpen);
         }}
@@ -267,31 +311,26 @@ export const DatePicker: React.FC<DatePickerProps> = ({
             setIsOpen(!isOpen);
           }
         }}
-        className={`group relative flex items-center justify-between gap-2 px-3 py-2 bg-base-surface border rounded-xl transition-all select-none ${
+        className={`group relative flex items-center justify-between gap-2 min-h-[42px] px-3 py-2 bg-base-surface border rounded-xl transition-all select-none ${
           disabled
             ? 'opacity-60 cursor-not-allowed bg-base-surface2 border-base-border'
             : isOpen
             ? 'border-base-accent ring-2 ring-base-accent/20 cursor-pointer shadow-sm'
-            : 'border-base-border hover:border-base-accent/60 cursor-pointer hover:shadow-xs'
+            : 'border-base-border2 hover:border-base-accent/60 cursor-pointer'
         } ${error ? 'border-red-500 ring-1 ring-red-500/20' : ''} ${inputClassName}`}
       >
-        <div className="flex items-center gap-2.5 min-w-0 flex-1">
+        <div className="flex items-center gap-2 min-w-0 flex-1">
           <Calendar
             className={`h-4 w-4 shrink-0 transition-colors ${
               selectedDate ? 'text-base-accent' : 'text-base-muted'
             }`}
           />
           {selectedDate ? (
-            <div className="flex items-baseline gap-2 min-w-0">
-              <span className="text-xs sm:text-sm font-semibold text-base-text truncate capitalize">
-                {shortFormattedText}
-              </span>
-              <span className="hidden sm:inline-block font-mono text-[10px] text-base-muted bg-base-surface2 border border-base-border px-1.5 py-0.2 rounded font-bold">
-                {value}
-              </span>
-            </div>
+            <span className="text-xs sm:text-sm font-medium text-base-text whitespace-nowrap truncate">
+              {shortFormattedText}
+            </span>
           ) : (
-            <span className="text-xs sm:text-sm text-base-muted italic truncate">
+            <span className="text-xs sm:text-sm text-base-muted truncate">
               {placeholder}
             </span>
           )}
@@ -304,7 +343,7 @@ export const DatePicker: React.FC<DatePickerProps> = ({
               type="button"
               onClick={handleClear}
               className="p-1 rounded-lg text-base-muted hover:text-red-500 hover:bg-red-500/10 transition-colors cursor-pointer"
-              title="Kosongkan tanggal"
+              title="Clear date"
             >
               <X className="h-3.5 w-3.5" />
             </button>
@@ -317,13 +356,18 @@ export const DatePicker: React.FC<DatePickerProps> = ({
       )}
       {error && <span className="text-[10px] text-red-500 font-bold">{error}</span>}
 
-      {/* Floating Calendar Overlay */}
-      {isOpen && (
+      {/* Floating Calendar Overlay (Portaled to prevent modal clipping) */}
+      {isOpen && popoverCoords && typeof document !== 'undefined' && createPortal(
         <div
           ref={popoverRef}
-          className={`absolute top-full mt-1.5 z-[100] ${
-            align === 'right' ? 'right-0' : 'left-0'
-          } w-[310px] sm:w-[330px] bg-base-surface border-2 border-base-accent/70 dark:border-base-accent rounded-2xl shadow-2xl p-3 flex flex-col gap-2.5 text-left animate-in fade-in zoom-in-95 duration-100 select-none text-base-text`}
+          style={{
+            position: 'fixed',
+            top: popoverCoords.top,
+            bottom: popoverCoords.bottom,
+            left: popoverCoords.left,
+            width: popoverCoords.width,
+          }}
+          className="z-[200] bg-base-surface border border-base-border2 rounded-2xl shadow-modal p-3 flex flex-col gap-2.5 text-left select-none text-base-text"
           onClick={(e) => e.stopPropagation()}
         >
           {/* Calendar Header with Navigation & Dropdowns */}
@@ -332,19 +376,19 @@ export const DatePicker: React.FC<DatePickerProps> = ({
               type="button"
               onClick={() => navMonth(-1)}
               className="p-1 rounded-lg hover:bg-base-surface2 text-base-muted hover:text-base-text transition-colors cursor-pointer shrink-0"
-              title="Bulan Sebelumnya"
+              title="Previous Month"
             >
               <ChevronLeft className="h-4 w-4" />
             </button>
 
             <div className="flex items-center gap-1.5 flex-1 justify-center min-w-0">
-              {/* Bulan Select */}
+              {/* Month Select */}
               <select
                 value={viewMonth}
                 onChange={(e) => setViewMonth(parseInt(e.target.value, 10))}
                 className="bg-base-surface2 hover:bg-base-surface3 border border-base-border focus:border-base-accent rounded-lg px-2 py-1 text-xs font-bold text-base-text outline-none cursor-pointer transition-colors"
               >
-                {MONTH_NAMES_ID.map((mName, idx) => (
+                {MONTH_NAMES_EN.map((mName, idx) => (
                   <option key={`m-${idx + 1}`} value={idx + 1} className="bg-base-surface text-base-text font-bold">
                     {mName}
                   </option>
@@ -369,7 +413,7 @@ export const DatePicker: React.FC<DatePickerProps> = ({
               type="button"
               onClick={() => navMonth(1)}
               className="p-1 rounded-lg hover:bg-base-surface2 text-base-muted hover:text-base-text transition-colors cursor-pointer shrink-0"
-              title="Bulan Berikutnya"
+              title="Next Month"
             >
               <ChevronRight className="h-4 w-4" />
             </button>
@@ -408,8 +452,8 @@ export const DatePicker: React.FC<DatePickerProps> = ({
                   disabled={cell.isDisabled}
                   onClick={() => handleSelectDate(cell.dateStr)}
                   className={`h-7 rounded-lg flex items-center justify-center transition-all cursor-pointer relative ${cellStyle}`}
-                  title={`${cell.date.getDate()} ${MONTH_NAMES_ID[cell.date.getMonth()]} ${cell.date.getFullYear()}${
-                    isToday ? ' (Hari Ini)' : ''
+                  title={`${cell.date.getDate()} ${MONTH_NAMES_EN[cell.date.getMonth()]} ${cell.date.getFullYear()}${
+                    isToday ? ' (Today)' : ''
                   }`}
                 >
                   <span>{cell.date.getDate()}</span>
@@ -429,35 +473,35 @@ export const DatePicker: React.FC<DatePickerProps> = ({
                 onClick={() => applyPreset(today)}
                 className="px-2 py-0.5 text-[10px] font-condensed font-bold uppercase rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-600 hover:text-white border border-emerald-500/30 transition-all cursor-pointer"
               >
-                Hari Ini
+                Today
               </button>
               <button
                 type="button"
                 onClick={() => applyPreset(addDays(today, 1))}
                 className="px-2 py-0.5 text-[10px] font-condensed font-bold uppercase rounded-lg bg-base-surface2 hover:bg-base-surface3 text-base-text border border-base-border transition-all cursor-pointer"
               >
-                Besok
+                Tomorrow
               </button>
               <button
                 type="button"
                 onClick={() => applyPreset(addDays(today, 7))}
                 className="px-2 py-0.5 text-[10px] font-condensed font-bold uppercase rounded-lg bg-base-surface2 hover:bg-base-surface3 text-base-text border border-base-border transition-all cursor-pointer"
               >
-                +1 Mgg
+                +1 Wk
               </button>
               <button
                 type="button"
                 onClick={() => applyPreset(addDays(today, 14))}
                 className="px-2 py-0.5 text-[10px] font-condensed font-bold uppercase rounded-lg bg-base-surface2 hover:bg-base-surface3 text-base-text border border-base-border transition-all cursor-pointer"
               >
-                +2 Mgg
+                +2 Wks
               </button>
               <button
                 type="button"
                 onClick={() => applyPreset(addDays(today, 30))}
                 className="px-2 py-0.5 text-[10px] font-condensed font-bold uppercase rounded-lg bg-base-surface2 hover:bg-base-surface3 text-base-text border border-base-border transition-all cursor-pointer"
               >
-                +1 Bln
+                +1 Mo
               </button>
               {allowClear && selectedDate && (
                 <button
@@ -465,12 +509,13 @@ export const DatePicker: React.FC<DatePickerProps> = ({
                   onClick={handleClear}
                   className="ml-auto px-2 py-0.5 text-[10px] font-condensed font-bold uppercase rounded-lg text-red-500 hover:bg-red-500/10 hover:underline transition-all cursor-pointer"
                 >
-                  Kosongkan
+                  Clear
                 </button>
               )}
             </div>
           )}
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );

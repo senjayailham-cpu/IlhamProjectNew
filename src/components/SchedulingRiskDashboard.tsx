@@ -442,7 +442,7 @@ export default function SchedulingRiskDashboard({
             </h1>
           </div>
           <p className="text-xs text-base-muted font-normal">
-            Pantau beban kerja vendor, botol leher submittal/inspeksi, kategori penyebab delay, dan selisih varians deadline aktivitas.
+            Monitor vendor workload, submittal/inspection bottlenecks, delay cause categories, and activity deadline variance.
           </p>
         </div>
 
@@ -455,7 +455,7 @@ export default function SchedulingRiskDashboard({
                 In-Progress Tasks
               </span>
               <span className="text-sm font-mono font-extrabold text-blue-700 dark:text-blue-300">
-                {totalInProgressTasks} aktivitas
+                {totalInProgressTasks} tasks
               </span>
             </div>
           </div>
@@ -467,7 +467,7 @@ export default function SchedulingRiskDashboard({
                 Delayed Tasks
               </span>
               <span className="text-sm font-mono font-extrabold text-amber-700 dark:text-amber-300">
-                {totalDelayedTasks} aktivitas
+                {totalDelayedTasks} tasks
               </span>
             </div>
           </div>
@@ -479,7 +479,7 @@ export default function SchedulingRiskDashboard({
                 Overdue Submittals
               </span>
               <span className="text-sm font-mono font-extrabold text-rose-700 dark:text-rose-300">
-                {totalOverdueSubmittals} berkas
+                {totalOverdueSubmittals} items
               </span>
             </div>
           </div>
@@ -559,7 +559,7 @@ export default function SchedulingRiskDashboard({
           </div>
 
           <div className="pt-3 border-t border-base-border/50 text-[10px] text-base-muted flex justify-between items-center">
-            <span>Visualisasi distribusi beban kerja per kontraktor / vendor</span>
+            <span>Workload distribution across contractors &amp; vendors</span>
             <span className="font-mono font-bold text-indigo-500">Active Tasks</span>
           </div>
         </div>
@@ -638,7 +638,7 @@ export default function SchedulingRiskDashboard({
           </div>
 
           <div className="pt-3 border-t border-base-border/50 text-[10px] text-base-muted flex justify-between items-center">
-            <span>Proxy status berkas RFI/Submittal & QC Overdue</span>
+            <span>RFI/Submittal document status &amp; overdue QC summary</span>
             <span className="font-mono font-bold text-rose-500">QC Status</span>
           </div>
         </div>
@@ -681,7 +681,7 @@ export default function SchedulingRiskDashboard({
                         return (
                           <div className="bg-base-surface border border-base-border p-2 rounded-lg shadow-lg text-xs font-mono">
                             <span style={{ color: data.color }} className="font-bold">{data.name}: </span>
-                            <span className="font-bold text-base-text">{data.value} isu</span>
+                            <span className="font-bold text-base-text">{data.value} issues</span>
                           </div>
                         );
                       }
@@ -715,7 +715,7 @@ export default function SchedulingRiskDashboard({
           </div>
 
           <div className="pt-3 border-t border-base-border/50 text-[10px] text-base-muted flex justify-between items-center">
-            <span>Kategori hambatan dari Laporan Masalah / Problem Center</span>
+            <span>Delay categories reported via Problem Center</span>
             <span className="font-mono font-bold text-amber-500">Delay Causes</span>
           </div>
         </div>
@@ -733,7 +733,7 @@ export default function SchedulingRiskDashboard({
               Detail Scheduling & Deadline Variance Table
             </h2>
             <p className="text-xs text-base-muted">
-              Rincian selisih deadline (baseline vs finish actual), penanggung jawab vendor, serta status progres aktivitas.
+              Deadline variance breakdown (baseline vs. actual finish), assigned vendor, and activity progress status.
             </p>
           </div>
 
@@ -743,7 +743,7 @@ export default function SchedulingRiskDashboard({
               <Search className="w-3.5 h-3.5 text-base-muted absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
-                placeholder="Cari aktivitas, company, PIC..."
+                placeholder="Search activity, company, PIC..."
                 value={tableSearch}
                 onChange={(e) => setTableSearch(e.target.value)}
                 className="w-full bg-base-bg border border-base-border rounded-xl pl-8 pr-3 py-1.5 text-xs outline-none focus:border-base-accent transition-colors text-base-text"
@@ -756,7 +756,7 @@ export default function SchedulingRiskDashboard({
               onChange={(e) => setSelectedCompanyFilter(e.target.value)}
               className="bg-base-bg border border-base-border rounded-xl px-2.5 py-1.5 text-xs text-base-text outline-none cursor-pointer"
             >
-              <option value="ALL">Semua Vendor</option>
+              <option value="ALL">All Vendors</option>
               {uniqueCompanies.map(c => (
                 <option key={c} value={c}>{c}</option>
               ))}
@@ -769,7 +769,7 @@ export default function SchedulingRiskDashboard({
               onChange={(e) => setSelectedStatusFilter(e.target.value)}
               className="bg-base-bg border border-base-border rounded-xl px-2.5 py-1.5 text-xs text-base-text outline-none cursor-pointer"
             >
-              <option value="ALL">Semua Status</option>
+              <option value="ALL">All Statuses</option>
               <option value="IN_PROGRESS">In Progress Only</option>
               <option value="DELAYED">Delayed Variance (&gt;0d)</option>
               <option value="OVERDUE">Overdue Tasks</option>
@@ -780,7 +780,7 @@ export default function SchedulingRiskDashboard({
             <button
               onClick={() => setSortOrder(prev => prev === 'asc' ? 'desc' : 'asc')}
               className="p-1.5 border border-base-border rounded-xl bg-base-bg hover:bg-base-surface2 text-base-muted hover:text-base-text transition-colors cursor-pointer"
-              title={`Urutan: ${sortOrder === 'asc' ? 'Ascending' : 'Descending'}`}
+              title={`Sort Order: ${sortOrder === 'asc' ? 'Ascending' : 'Descending'}`}
             >
               <ArrowUpDown className="w-4 h-4" />
             </button>
@@ -792,7 +792,7 @@ export default function SchedulingRiskDashboard({
           <table className="w-full text-left text-xs border-collapse">
             <thead>
               <tr className="bg-base-bg/80 border-b border-base-border text-base-muted font-condensed font-extrabold uppercase text-[10px] tracking-wider select-none">
-                <th className="py-2.5 px-3">Nama Aktivitas</th>
+                <th className="py-2.5 px-3">Activity Name</th>
                 <th 
                   className="py-2.5 px-3 text-center cursor-pointer hover:text-base-text transition-colors"
                   onClick={() => setSortBy('pct')}
@@ -822,7 +822,7 @@ export default function SchedulingRiskDashboard({
               {filteredAndSortedTasks.length === 0 ? (
                 <tr>
                   <td colSpan={8} className="py-8 text-center text-base-muted text-xs">
-                    Tidak ada aktivitas yang memenuhi kriteria pencarian / filter.
+                    No activities match your current search or filter criteria.
                   </td>
                 </tr>
               ) : (
@@ -917,9 +917,9 @@ export default function SchedulingRiskDashboard({
 
         {/* Footer info */}
         <div className="flex flex-col sm:flex-row items-center justify-between text-xs text-base-muted gap-2 pt-1">
-          <span>Menampilkan <strong className="text-base-text font-mono">{filteredAndSortedTasks.length}</strong> dari <strong className="text-base-text font-mono">{allFlattenedTasks.length}</strong> total aktivitas</span>
+          <span>Showing <strong className="text-base-text font-mono">{filteredAndSortedTasks.length}</strong> of <strong className="text-base-text font-mono">{allFlattenedTasks.length}</strong> total activities</span>
           <div className="flex items-center gap-3 text-[10px]">
-            <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-rose-500"></span> Delay &gt; 0 Hari</span>
+            <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-rose-500"></span> Delay &gt; 0 Days</span>
             <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-emerald-500"></span> Ahead of Schedule</span>
             <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-base-border"></span> On Time</span>
           </div>

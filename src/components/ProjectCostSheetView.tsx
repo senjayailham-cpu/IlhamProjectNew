@@ -160,15 +160,15 @@ export function ProjectCostSheetView({
           <div className="flex items-center justify-between text-base-muted font-condensed font-bold uppercase tracking-wider text-[11px]">
             <span className="flex items-center gap-1.5">
               <DollarSign className="h-4 w-4 text-blue-500" />
-              <span>Total Plafon Anggaran (BAC)</span>
+              <span>Total Budget Ceiling (BAC)</span>
             </span>
-            <span className="text-[10px] font-mono text-base-muted">{enterpriseTotals.projectCount} Proyek</span>
+            <span className="text-[10px] font-mono text-base-muted">{enterpriseTotals.projectCount} Projects</span>
           </div>
           <div className="mt-2 text-2xl font-mono font-black text-base-text">
             {fmt(enterpriseTotals.totalBudget)}
           </div>
           <div className="text-[11px] text-base-muted mt-1">
-            Total alokasi pagu biaya seluruh proyek
+            Total budget ceiling allocated across all projects
           </div>
         </div>
 
@@ -177,15 +177,15 @@ export function ProjectCostSheetView({
           <div className="flex items-center justify-between text-base-muted font-condensed font-bold uppercase tracking-wider text-[11px]">
             <span className="flex items-center gap-1.5">
               <Users className="h-4 w-4 text-indigo-500" />
-              <span>Realisasi Tenaga Kerja (DLC)</span>
+              <span>Actual Labor Cost (DLC)</span>
             </span>
-            <span className="text-[10px] font-mono text-indigo-500 font-bold">{enterpriseTotals.totalLaborHours} Jam</span>
+            <span className="text-[10px] font-mono text-indigo-500 font-bold">{enterpriseTotals.totalLaborHours} Hours</span>
           </div>
           <div className="mt-2 text-2xl font-mono font-black text-indigo-600 dark:text-indigo-400">
             {fmt(enterpriseTotals.totalLaborCost)}
           </div>
           <div className="text-[11px] text-base-muted mt-1">
-            Terekam presisi dari jam timesheet karyawan
+            Accurately tracked from employee timesheet hours
           </div>
         </div>
 
@@ -194,7 +194,7 @@ export function ProjectCostSheetView({
           <div className="flex items-center justify-between text-base-muted font-condensed font-bold uppercase tracking-wider text-[11px]">
             <span className="flex items-center gap-1.5">
               <Flame className="h-4 w-4 text-amber-500" />
-              <span>Kawat Las & Consumables</span>
+              <span>Welding Wire & Consumables</span>
             </span>
             <span className="text-[10px] font-mono text-amber-500 font-bold">{enterpriseTotals.totalWireKg} kg wire</span>
           </div>
@@ -202,7 +202,7 @@ export function ProjectCostSheetView({
             {fmt(enterpriseTotals.totalConsumableCost)}
           </div>
           <div className="text-[11px] text-base-muted mt-1">
-            Wire: {fmtCompact(enterpriseTotals.totalWireCost)} + Consumables gudang
+            Wire: {fmtCompact(enterpriseTotals.totalWireCost)} + Warehouse consumables
           </div>
         </div>
 
@@ -219,7 +219,7 @@ export function ProjectCostSheetView({
               ) : (
                 <CheckCircle2 className="h-4 w-4 text-emerald-500" />
               )}
-              <span>Total Pengeluaran (AC)</span>
+              <span>Total Actual Cost (AC)</span>
             </span>
             <span className={`px-2 py-0.5 rounded text-[10px] font-mono font-black ${
               enterpriseTotals.totalVariance < 0 ? 'bg-red-500 text-white' : 'bg-emerald-500 text-white'
@@ -234,7 +234,7 @@ export function ProjectCostSheetView({
             enterpriseTotals.totalVariance < 0 ? 'text-red-500' : 'text-emerald-600 dark:text-emerald-400'
           }`}>
             {enterpriseTotals.totalVariance < 0 ? <TrendingUp className="h-3.5 w-3.5" /> : <TrendingDown className="h-3.5 w-3.5" />}
-            <span>Net Variance: {enterpriseTotals.totalVariance < 0 ? `-${fmt(Math.abs(enterpriseTotals.totalVariance))}` : `+${fmt(enterpriseTotals.totalVariance)} (Hemat)`}</span>
+            <span>Net Variance: {enterpriseTotals.totalVariance < 0 ? `-${fmt(Math.abs(enterpriseTotals.totalVariance))}` : `+${fmt(enterpriseTotals.totalVariance)} (Savings)`}</span>
           </div>
         </div>
       </div>
@@ -247,7 +247,7 @@ export function ProjectCostSheetView({
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Cari Proyek, Klien, atau GA Number..."
+            placeholder="Search Project, Client, or GA Number..."
             className="w-full pl-9 pr-3 py-1.5 bg-base-surface2 border border-base-border rounded-xl text-xs text-base-text outline-none focus:ring-1 focus:ring-base-accent"
           />
         </div>
@@ -267,7 +267,7 @@ export function ProjectCostSheetView({
                 : 'text-base-muted hover:text-base-text hover:bg-base-surface2'
             }`}
           >
-            Semua ({projectSummaries.length})
+            All ({projectSummaries.length})
           </button>
           <button
             onClick={() => setStatusFilter('in-progress')}
@@ -277,7 +277,7 @@ export function ProjectCostSheetView({
                 : 'text-base-muted hover:text-base-text hover:bg-base-surface2'
             }`}
           >
-            Sedang Berjalan
+            In Progress
           </button>
           <button
             onClick={() => setStatusFilter('over-budget')}
@@ -300,7 +300,7 @@ export function ProjectCostSheetView({
                 : 'text-emerald-500 hover:bg-emerald-500/10'
             }`}
           >
-            Hemat / Aman
+            Under Budget
           </button>
         </div>
       </div>
@@ -312,22 +312,22 @@ export function ProjectCostSheetView({
           <table className="w-full text-left border-collapse text-xs">
             <thead>
               <tr className="bg-base-surface2 border-b border-base-border text-base-muted font-bold font-condensed uppercase tracking-wider text-[10px]">
-                <th className="py-3 px-4">Proyek & Klien</th>
+                <th className="py-3 px-4">Project & Client</th>
                 <th className="py-3 px-4">GA Number</th>
-                <th className="py-3 px-4 text-right">Plafon Anggaran (BAC)</th>
-                <th className="py-3 px-4 text-right">Biaya Labor (DLC)</th>
-                <th className="py-3 px-4 text-right">Kawat Las & Consumable</th>
-                <th className="py-3 px-4 text-right">Total Aktual (AC)</th>
+                <th className="py-3 px-4 text-right">Budget Ceiling (BAC)</th>
+                <th className="py-3 px-4 text-right">Labor Cost (DLC)</th>
+                <th className="py-3 px-4 text-right">Welding Wire & Consumable</th>
+                <th className="py-3 px-4 text-right">Total Actual (AC)</th>
                 <th className="py-3 px-4 text-right">Cost Variance (CV)</th>
                 <th className="py-3 px-4 text-center w-32">Burn Rate %</th>
-                <th className="py-3 px-4 text-center">Rincian</th>
+                <th className="py-3 px-4 text-center">Details</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-base-border font-medium">
               {filteredList.length === 0 ? (
                 <tr>
                   <td colSpan={9} className="py-12 px-4 text-center text-base-muted italic">
-                    Tidak ada proyek yang sesuai dengan kriteria filter biaya.
+                    No projects match the selected cost filter criteria.
                   </td>
                 </tr>
               ) : (
@@ -379,7 +379,7 @@ export function ProjectCostSheetView({
                               type="button"
                               onClick={() => handleSaveBudget(project)}
                               className="p-1 bg-emerald-600 text-white rounded hover:bg-emerald-500 cursor-pointer"
-                              title="Simpan"
+                              title="Save"
                             >
                               <Save className="h-3 w-3" />
                             </button>
@@ -387,7 +387,7 @@ export function ProjectCostSheetView({
                               type="button"
                               onClick={() => setEditingBudgetId(null)}
                               className="p-1 bg-base-surface2 text-base-muted rounded hover:text-base-text cursor-pointer"
-                              title="Batal"
+                              title="Cancel"
                             >
                               <X className="h-3 w-3" />
                             </button>
@@ -400,7 +400,7 @@ export function ProjectCostSheetView({
                                 type="button"
                                 onClick={() => handleStartEditBudget(project, summary.budgetCost)}
                                 className="opacity-0 group-hover:opacity-100 p-0.5 text-base-muted hover:text-base-accent transition cursor-pointer"
-                                title="Edit Anggaran"
+                                title="Edit Budget"
                               >
                                 <Edit3 className="h-3 w-3" />
                               </button>
@@ -415,7 +415,7 @@ export function ProjectCostSheetView({
                           {fmt(summary.totalLaborCost)}
                         </div>
                         <div className="text-[10px] text-base-muted font-normal">
-                          {summary.totalLaborHours} jam
+                          {summary.totalLaborHours} hrs
                         </div>
                       </td>
 
@@ -492,7 +492,7 @@ export function ProjectCostSheetView({
                           onClick={() => onOpenSpotlight(project.id)}
                           className="px-2.5 py-1 bg-base-surface2 hover:bg-base-accent hover:text-black border border-base-border rounded-lg text-[10px] font-condensed font-bold uppercase tracking-wider transition-colors cursor-pointer inline-flex items-center gap-1 shadow-2xs"
                         >
-                          <span>Rincian</span>
+                          <span>Details</span>
                           <ChevronRight className="h-3 w-3" />
                         </button>
                       </td>

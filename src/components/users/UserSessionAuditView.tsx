@@ -107,7 +107,7 @@ export default function UserSessionAuditView({ currentUser, users }: UserSession
     if (!ts) return '-';
     try {
       const d = new Date(ts);
-      return d.toLocaleString('id-ID', {
+      return d.toLocaleString('en-US', {
         day: '2-digit',
         month: 'short',
         year: 'numeric',
@@ -124,12 +124,12 @@ export default function UserSessionAuditView({ currentUser, users }: UserSession
     try {
       const diffMs = Date.now() - new Date(ts).getTime();
       const diffMins = Math.floor(diffMs / 60000);
-      if (diffMins < 1) return 'Baru saja';
-      if (diffMins < 60) return `${diffMins} mnt lalu`;
+      if (diffMins < 1) return 'Just now';
+      if (diffMins < 60) return `${diffMins} min ago`;
       const diffHours = Math.floor(diffMins / 60);
-      if (diffHours < 24) return `${diffHours} jam lalu`;
+      if (diffHours < 24) return `${diffHours} hr ago`;
       const diffDays = Math.floor(diffHours / 24);
-      return `${diffDays} hari lalu`;
+      return `${diffDays} day${diffDays === 1 ? '' : 's'} ago`;
     } catch {
       return '';
     }
@@ -172,12 +172,12 @@ export default function UserSessionAuditView({ currentUser, users }: UserSession
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5">
         <div className="bg-base-surface border border-base-border rounded-xl p-4 shadow-sm flex items-center justify-between">
           <div>
-            <div className="text-xxs font-condensed uppercase font-bold text-base-muted tracking-wider">User Sedang Online</div>
+            <div className="text-xxs font-condensed uppercase font-bold text-base-muted tracking-wider">Users Currently Online</div>
             <div className="text-2xl font-black font-condensed text-emerald-500 mt-1 flex items-center gap-1.5">
               <span>{kpis.activeCount}</span>
               <span className="inline-block w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
             </div>
-            <div className="text-[10px] text-base-muted mt-0.5">Sesi aktif saat ini</div>
+            <div className="text-[10px] text-base-muted mt-0.5">Active sessions right now</div>
           </div>
           <div className="p-3 bg-emerald-500/10 rounded-xl text-emerald-500">
             <Activity className="w-6 h-6" />
@@ -186,11 +186,11 @@ export default function UserSessionAuditView({ currentUser, users }: UserSession
 
         <div className="bg-base-surface border border-base-border rounded-xl p-4 shadow-sm flex items-center justify-between">
           <div>
-            <div className="text-xxs font-condensed uppercase font-bold text-base-muted tracking-wider">Total Sesi Hari Ini</div>
+            <div className="text-xxs font-condensed uppercase font-bold text-base-muted tracking-wider">Total Sessions Today</div>
             <div className="text-2xl font-black font-condensed text-base-text mt-1">
               {kpis.todaySessions}
             </div>
-            <div className="text-[10px] text-base-muted mt-0.5">Catatan login {todayStr}</div>
+            <div className="text-[10px] text-base-muted mt-0.5">Login records on {todayStr}</div>
           </div>
           <div className="p-3 bg-sky-500/10 rounded-xl text-sky-500">
             <Calendar className="w-6 h-6" />
@@ -199,11 +199,11 @@ export default function UserSessionAuditView({ currentUser, users }: UserSession
 
         <div className="bg-base-surface border border-base-border rounded-xl p-4 shadow-sm flex items-center justify-between">
           <div>
-            <div className="text-xxs font-condensed uppercase font-bold text-base-muted tracking-wider">User Unik Terdaftar</div>
+            <div className="text-xxs font-condensed uppercase font-bold text-base-muted tracking-wider">Unique Users Logged</div>
             <div className="text-2xl font-black font-condensed text-base-text mt-1">
               {kpis.uniqueUsersCount}
             </div>
-            <div className="text-[10px] text-base-muted mt-0.5">Dari {users.length} total akun</div>
+            <div className="text-[10px] text-base-muted mt-0.5">Out of {users.length} total accounts</div>
           </div>
           <div className="p-3 bg-indigo-500/10 rounded-xl text-indigo-500">
             <Users className="w-6 h-6" />
@@ -212,11 +212,11 @@ export default function UserSessionAuditView({ currentUser, users }: UserSession
 
         <div className="bg-base-surface border border-base-border rounded-xl p-4 shadow-sm flex items-center justify-between">
           <div>
-            <div className="text-xxs font-condensed uppercase font-bold text-base-muted tracking-wider">Rata-rata Durasi Sesi</div>
+            <div className="text-xxs font-condensed uppercase font-bold text-base-muted tracking-wider">Avg Session Duration</div>
             <div className="text-2xl font-black font-condensed text-base-text mt-1">
-              {kpis.avgDuration > 0 ? `${kpis.avgDuration} mnt` : '-'}
+              {kpis.avgDuration > 0 ? `${kpis.avgDuration} min` : '-'}
             </div>
-            <div className="text-[10px] text-base-muted mt-0.5">Waktu aktif per sesi</div>
+            <div className="text-[10px] text-base-muted mt-0.5">Active time per session</div>
           </div>
           <div className="p-3 bg-amber-500/10 rounded-xl text-amber-500">
             <Clock className="w-6 h-6" />
@@ -232,7 +232,7 @@ export default function UserSessionAuditView({ currentUser, users }: UserSession
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-base-muted" />
             <input
               type="text"
-              placeholder="Cari nama pengguna, ID user, atau perangkat..."
+              placeholder="Search user name, user ID, or device..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="w-full pl-9 pr-3 py-1.5 text-xs bg-base-surface2 border border-base-border rounded-lg text-base-text placeholder:text-base-muted focus:outline-none focus:border-base-accent"
@@ -253,7 +253,7 @@ export default function UserSessionAuditView({ currentUser, users }: UserSession
             onChange={(e) => setRoleFilter(e.target.value)}
             className="px-2.5 py-1.5 text-xs bg-base-surface2 border border-base-border rounded-lg text-base-text focus:outline-none focus:border-base-accent font-condensed uppercase font-semibold"
           >
-            <option value="all">Semua Role</option>
+            <option value="all">All Roles</option>
             <option value="admin">Admin</option>
             <option value="manager">Manager</option>
             <option value="coordinator">Coordinator</option>
@@ -270,8 +270,8 @@ export default function UserSessionAuditView({ currentUser, users }: UserSession
             onChange={(e) => setStatusFilter(e.target.value)}
             className="px-2.5 py-1.5 text-xs bg-base-surface2 border border-base-border rounded-lg text-base-text focus:outline-none focus:border-base-accent font-condensed uppercase font-semibold"
           >
-            <option value="all">Semua Status</option>
-            <option value="active">● Sedang Online (Aktif)</option>
+            <option value="all">All Statuses</option>
+            <option value="active">● Online (Active)</option>
             <option value="logged_out">Logged Out</option>
           </select>
 
@@ -281,10 +281,10 @@ export default function UserSessionAuditView({ currentUser, users }: UserSession
             onChange={(e) => setDateFilter(e.target.value as any)}
             className="px-2.5 py-1.5 text-xs bg-base-surface2 border border-base-border rounded-lg text-base-text focus:outline-none focus:border-base-accent font-condensed uppercase font-semibold"
           >
-            <option value="all">Semua Tanggal</option>
-            <option value="today">Hari Ini</option>
-            <option value="7days">7 Hari Terakhir</option>
-            <option value="30days">30 Hari Terakhir</option>
+            <option value="all">All Dates</option>
+            <option value="today">Today</option>
+            <option value="7days">Last 7 Days</option>
+            <option value="30days">Last 30 Days</option>
           </select>
         </div>
 
@@ -294,7 +294,7 @@ export default function UserSessionAuditView({ currentUser, users }: UserSession
             onClick={() => exportSessionsToCSV(filteredSessions)}
             disabled={filteredSessions.length === 0}
             className="px-3 py-1.5 bg-base-surface2 hover:bg-base-surface3 border border-base-border text-base-text font-condensed font-bold text-xs uppercase tracking-wider rounded-lg transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-            title="Download audit catatan login & logout format CSV"
+            title="Download login & logout audit log as CSV"
           >
             <Download className="w-3.5 h-3.5 text-base-accent" />
             <span>Export CSV</span>
@@ -308,7 +308,7 @@ export default function UserSessionAuditView({ currentUser, users }: UserSession
           <div className="flex items-center gap-2">
             <History className="w-4 h-4 text-[#9b1c2e]" />
             <h3 className="text-xs font-condensed font-extrabold uppercase tracking-wider text-base-text">
-              Riwayat Sesi Login & Logout ({filteredSessions.length} Rekaman)
+              Login &amp; Logout Session History ({filteredSessions.length} Records)
             </h3>
           </div>
           <span className="text-[10px] text-base-muted font-mono flex items-center gap-1">
@@ -320,9 +320,9 @@ export default function UserSessionAuditView({ currentUser, users }: UserSession
         {filteredSessions.length === 0 ? (
           <div className="py-16 text-center text-base-muted flex flex-col items-center justify-center gap-2">
             <History className="w-10 h-10 text-base-border animate-pulse" />
-            <div className="text-xs font-bold uppercase font-condensed tracking-wider">Tidak Ada Catatan Sesi</div>
+            <div className="text-xs font-bold uppercase font-condensed tracking-wider">No Session Records Found</div>
             <p className="text-xxs text-base-muted/80 max-w-sm">
-              Tidak ada riwayat login/logout yang sesuai dengan filter pencarian yang dipilih.
+              No login/logout history matches the selected search filters.
             </p>
           </div>
         ) : (
@@ -330,14 +330,14 @@ export default function UserSessionAuditView({ currentUser, users }: UserSession
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="border-b border-base-border bg-base-surface/50 text-[11px] font-condensed uppercase font-bold text-base-muted tracking-wider">
-                  <th className="py-2.5 px-3.5">Pengguna / User</th>
+                  <th className="py-2.5 px-3.5">User</th>
                   <th className="py-2.5 px-3">Role</th>
                   <th className="py-2.5 px-3">Status</th>
-                  <th className="py-2.5 px-3">Waktu Login</th>
-                  <th className="py-2.5 px-3">Waktu Logout</th>
-                  <th className="py-2.5 px-3">Durasi</th>
-                  <th className="py-2.5 px-3">Perangkat / Client</th>
-                  <th className="py-2.5 px-3 text-right">Aksi</th>
+                  <th className="py-2.5 px-3">Login Time</th>
+                  <th className="py-2.5 px-3">Logout Time</th>
+                  <th className="py-2.5 px-3">Duration</th>
+                  <th className="py-2.5 px-3">Device / Client</th>
+                  <th className="py-2.5 px-3 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-base-border/50">
@@ -361,198 +361,198 @@ export default function UserSessionAuditView({ currentUser, users }: UserSession
                           <div>
                             <div className="font-bold text-base-text font-condensed text-xs flex items-center gap-1.5">
                               {sess.userName}
-                              {currentUser && currentUser.id === sess.userId && (
-                                <span className="text-[9px] font-condensed uppercase px-1 py-0.2 rounded bg-sky-500/10 text-sky-500 border border-sky-500/20">
-                                  Anda
-                                </span>
-                              )}
-                            </div>
-                            <div className="text-[10px] text-base-muted font-mono">
-                              ID: {sess.userId}
+                                {currentUser && currentUser.id === sess.userId && (
+                                  <span className="text-[9px] font-condensed uppercase px-1 py-0.2 rounded bg-sky-500/10 text-sky-500 border border-sky-500/20">
+                                    You
+                                  </span>
+                                )}
+                              </div>
+                              <div className="text-[10px] text-base-muted font-mono">
+                                ID: {sess.userId}
+                              </div>
                             </div>
                           </div>
-                        </div>
-                      </td>
+                        </td>
 
-                      {/* Role */}
-                      <td className="py-3 px-3">
-                        {getRoleBadge(sess.userRole)}
-                      </td>
+                        {/* Role */}
+                        <td className="py-3 px-3">
+                          {getRoleBadge(sess.userRole)}
+                        </td>
 
-                      {/* Status */}
-                      <td className="py-3 px-3">
-                        {isOnline ? (
-                          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xxs font-condensed font-extrabold uppercase bg-emerald-500/10 text-emerald-500 border border-emerald-500/30 animate-pulse">
-                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                            ONLINE / AKTIF
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xxs font-condensed font-bold uppercase bg-base-surface3 text-base-muted border border-base-border">
-                            LOGGED OUT
-                          </span>
-                        )}
-                      </td>
-
-                      {/* Login Timestamp */}
-                      <td className="py-3 px-3">
-                        <div className="font-mono text-xs text-base-text">
-                          {formatTimestamp(sess.loginTs)}
-                        </div>
-                        <div className="text-[10px] text-base-muted">
-                          {formatRelativeTime(sess.loginTs)}
-                        </div>
-                      </td>
-
-                      {/* Logout Timestamp */}
-                      <td className="py-3 px-3">
-                        {sess.logoutTs ? (
-                          <>
-                            <div className="font-mono text-xs text-base-text">
-                              {formatTimestamp(sess.logoutTs)}
-                            </div>
-                            <div className="text-[10px] text-base-muted">
-                              {formatRelativeTime(sess.logoutTs)}
-                            </div>
-                          </>
-                        ) : (
-                          <span className="text-[11px] text-emerald-500 italic font-mono flex items-center gap-1">
-                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                            Sesi Berjalan...
-                          </span>
-                        )}
-                      </td>
-
-                      {/* Duration */}
-                      <td className="py-3 px-3 font-mono text-xs">
-                        {isOnline ? (
-                          <span className="text-emerald-500 font-bold">Sedang Aktif</span>
-                        ) : sess.durationMinutes !== null && sess.durationMinutes !== undefined ? (
-                          <span className="text-base-text font-medium">
-                            {sess.durationMinutes >= 60 
-                              ? `${Math.floor(sess.durationMinutes / 60)}j ${sess.durationMinutes % 60}m` 
-                              : `${sess.durationMinutes} mnt`}
-                          </span>
-                        ) : (
-                          <span className="text-base-muted">-</span>
-                        )}
-                      </td>
-
-                      {/* Device / Client */}
-                      <td className="py-3 px-3">
-                        <div className="flex items-center gap-1.5 text-xs text-base-muted">
-                          {getDeviceIcon(sess.deviceInfo)}
-                          <span className="truncate max-w-[150px]" title={sess.deviceInfo}>
-                            {sess.deviceInfo || 'Web Portal'}
-                          </span>
-                        </div>
-                      </td>
-
-                      {/* Actions */}
-                      <td className="py-3 px-3 text-right">
-                        <div className="flex items-center justify-end gap-1.5">
-                          <button
-                            onClick={() => setSelectedSessionForDetail(sess)}
-                            className="p-1 text-base-muted hover:text-base-accent hover:bg-base-surface3 rounded transition-colors cursor-pointer"
-                            title="Lihat Detail Sesi"
-                          >
-                            <Eye className="w-3.5 h-3.5" />
-                          </button>
-                          {currentUser?.role === 'admin' && (
-                            <button
-                              onClick={() => deleteSessionLog(sess.id)}
-                              className="p-1 text-base-muted hover:text-red-500 hover:bg-red-500/10 rounded transition-colors cursor-pointer"
-                              title="Hapus Catatan Ini"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
+                        {/* Status */}
+                        <td className="py-3 px-3">
+                          {isOnline ? (
+                            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xxs font-condensed font-extrabold uppercase bg-emerald-500/10 text-emerald-500 border border-emerald-500/30 animate-pulse">
+                              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                              ONLINE / ACTIVE
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xxs font-condensed font-bold uppercase bg-base-surface3 text-base-muted border border-base-border">
+                              LOGGED OUT
+                            </span>
                           )}
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
+                        </td>
 
-      {/* DETAIL MODAL */}
-      {selectedSessionForDetail && (
-        <div className="fixed inset-0 flex items-center justify-center p-4 bg-black/60 backdrop-blur-[2px] z-50 animate-fade-in">
-          <div className="bg-base-surface border border-base-border shadow-modal rounded-xl w-full max-w-md overflow-hidden p-6 space-y-4 text-left">
-            <div className="flex items-center justify-between pb-3 border-b border-base-border">
-              <div className="flex items-center gap-2">
-                <Shield className="w-5 h-5 text-base-accent" />
-                <h4 className="text-sm font-bold text-base-text uppercase font-condensed tracking-wider">
-                  Detail Audit Sesi Pengguna
-                </h4>
-              </div>
-              <button
-                onClick={() => setSelectedSessionForDetail(null)}
-                className="p-1 text-base-muted hover:text-base-text rounded transition-colors"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
+                        {/* Login Timestamp */}
+                        <td className="py-3 px-3">
+                          <div className="font-mono text-xs text-base-text">
+                            {formatTimestamp(sess.loginTs)}
+                          </div>
+                          <div className="text-[10px] text-base-muted">
+                            {formatRelativeTime(sess.loginTs)}
+                          </div>
+                        </td>
 
-            <div className="space-y-2.5 text-xs">
-              <div className="flex justify-between py-1.5 border-b border-base-border/50">
-                <span className="text-base-muted">Nama Pengguna:</span>
-                <span className="font-bold text-base-text">{selectedSessionForDetail.userName}</span>
-              </div>
-              <div className="flex justify-between py-1.5 border-b border-base-border/50">
-                <span className="text-base-muted">User ID:</span>
-                <span className="font-mono text-base-text">{selectedSessionForDetail.userId}</span>
-              </div>
-              <div className="flex justify-between py-1.5 border-b border-base-border/50">
-                <span className="text-base-muted">Role / Akses:</span>
-                <span>{getRoleBadge(selectedSessionForDetail.userRole)}</span>
-              </div>
-              <div className="flex justify-between py-1.5 border-b border-base-border/50">
-                <span className="text-base-muted">Status Sesi:</span>
-                <span className={selectedSessionForDetail.status === 'active' ? 'text-emerald-500 font-bold' : 'text-base-muted'}>
-                  {selectedSessionForDetail.status === 'active' ? '● AKTIF / ONLINE' : 'LOGGED OUT'}
-                </span>
-              </div>
-              <div className="flex justify-between py-1.5 border-b border-base-border/50">
-                <span className="text-base-muted">Waktu Login:</span>
-                <span className="font-mono text-base-text">{formatTimestamp(selectedSessionForDetail.loginTs)}</span>
-              </div>
-              <div className="flex justify-between py-1.5 border-b border-base-border/50">
-                <span className="text-base-muted">Waktu Logout:</span>
-                <span className="font-mono text-base-text">
-                  {selectedSessionForDetail.logoutTs ? formatTimestamp(selectedSessionForDetail.logoutTs) : 'Sesi masih aktif'}
-                </span>
-              </div>
-              <div className="flex justify-between py-1.5 border-b border-base-border/50">
-                <span className="text-base-muted">Durasi Total:</span>
-                <span className="font-bold text-base-text">
-                  {selectedSessionForDetail.durationMinutes 
-                    ? `${selectedSessionForDetail.durationMinutes} Menit` 
-                    : (selectedSessionForDetail.status === 'active' ? 'Sedang Berlangsung' : '-')}
-                </span>
-              </div>
-              <div className="flex justify-between py-1.5 border-b border-base-border/50">
-                <span className="text-base-muted">Perangkat / Browser:</span>
-                <span className="text-base-text">{selectedSessionForDetail.deviceInfo || 'Web Browser'}</span>
-              </div>
-              <div className="flex flex-col py-1.5 border-b border-base-border/50">
-                <span className="text-base-muted mb-1">Session ID Hash:</span>
-                <span className="font-mono text-[10px] text-base-muted break-all bg-base-surface2 p-1.5 rounded">
-                  {selectedSessionForDetail.sessionId || selectedSessionForDetail.id}
-                </span>
-              </div>
-            </div>
+                        {/* Logout Timestamp */}
+                        <td className="py-3 px-3">
+                          {sess.logoutTs ? (
+                            <>
+                              <div className="font-mono text-xs text-base-text">
+                                {formatTimestamp(sess.logoutTs)}
+                              </div>
+                              <div className="text-[10px] text-base-muted">
+                                {formatRelativeTime(sess.logoutTs)}
+                              </div>
+                            </>
+                          ) : (
+                            <span className="text-[11px] text-emerald-500 italic font-mono flex items-center gap-1">
+                              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                              Session Ongoing...
+                            </span>
+                          )}
+                        </td>
 
-            <div className="pt-2 flex justify-end">
-              <button
-                onClick={() => setSelectedSessionForDetail(null)}
-                className="px-4 py-2 bg-base-surface2 hover:bg-base-surface3 border border-base-border text-base-text font-condensed font-bold uppercase tracking-wider rounded-lg text-xs transition-colors cursor-pointer"
-              >
-                Tutup
-              </button>
+                        {/* Duration */}
+                        <td className="py-3 px-3 font-mono text-xs">
+                          {isOnline ? (
+                            <span className="text-emerald-500 font-bold">Active Now</span>
+                          ) : sess.durationMinutes !== null && sess.durationMinutes !== undefined ? (
+                            <span className="text-base-text font-medium">
+                              {sess.durationMinutes >= 60 
+                                ? `${Math.floor(sess.durationMinutes / 60)}h ${sess.durationMinutes % 60}m` 
+                                : `${sess.durationMinutes} min`}
+                            </span>
+                          ) : (
+                            <span className="text-base-muted">-</span>
+                          )}
+                        </td>
+
+                        {/* Device / Client */}
+                        <td className="py-3 px-3">
+                          <div className="flex items-center gap-1.5 text-xs text-base-muted">
+                            {getDeviceIcon(sess.deviceInfo)}
+                            <span className="truncate max-w-[150px]" title={sess.deviceInfo}>
+                              {sess.deviceInfo || 'Web Portal'}
+                            </span>
+                          </div>
+                        </td>
+
+                        {/* Actions */}
+                        <td className="py-3 px-3 text-right">
+                          <div className="flex items-center justify-end gap-1.5">
+                            <button
+                              onClick={() => setSelectedSessionForDetail(sess)}
+                              className="p-1 text-base-muted hover:text-base-accent hover:bg-base-surface3 rounded transition-colors cursor-pointer"
+                              title="View Session Details"
+                            >
+                              <Eye className="w-3.5 h-3.5" />
+                            </button>
+                            {currentUser?.role === 'admin' && (
+                              <button
+                                onClick={() => deleteSessionLog(sess.id)}
+                                className="p-1 text-base-muted hover:text-red-500 hover:bg-red-500/10 rounded transition-colors cursor-pointer"
+                                title="Delete Record"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             </div>
+          )}
+        </div>
+
+        {/* DETAIL MODAL */}
+        {selectedSessionForDetail && (
+          <div className="fixed inset-0 flex items-center justify-center p-4 bg-black/60 backdrop-blur-[2px] z-50 animate-fade-in">
+            <div className="bg-base-surface border border-base-border shadow-modal rounded-xl w-full max-w-md overflow-hidden p-6 space-y-4 text-left">
+              <div className="flex items-center justify-between pb-3 border-b border-base-border">
+                <div className="flex items-center gap-2">
+                  <Shield className="w-5 h-5 text-base-accent" />
+                  <h4 className="text-sm font-bold text-base-text uppercase font-condensed tracking-wider">
+                    User Session Audit Details
+                  </h4>
+                </div>
+                <button
+                  onClick={() => setSelectedSessionForDetail(null)}
+                  className="p-1 text-base-muted hover:text-base-text rounded transition-colors"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="space-y-2.5 text-xs">
+                <div className="flex justify-between py-1.5 border-b border-base-border/50">
+                  <span className="text-base-muted">User Name:</span>
+                  <span className="font-bold text-base-text">{selectedSessionForDetail.userName}</span>
+                </div>
+                <div className="flex justify-between py-1.5 border-b border-base-border/50">
+                  <span className="text-base-muted">User ID:</span>
+                  <span className="font-mono text-base-text">{selectedSessionForDetail.userId}</span>
+                </div>
+                <div className="flex justify-between py-1.5 border-b border-base-border/50">
+                  <span className="text-base-muted">Role / Access:</span>
+                  <span>{getRoleBadge(selectedSessionForDetail.userRole)}</span>
+                </div>
+                <div className="flex justify-between py-1.5 border-b border-base-border/50">
+                  <span className="text-base-muted">Session Status:</span>
+                  <span className={selectedSessionForDetail.status === 'active' ? 'text-emerald-500 font-bold' : 'text-base-muted'}>
+                    {selectedSessionForDetail.status === 'active' ? '● ACTIVE / ONLINE' : 'LOGGED OUT'}
+                  </span>
+                </div>
+                <div className="flex justify-between py-1.5 border-b border-base-border/50">
+                  <span className="text-base-muted">Login Time:</span>
+                  <span className="font-mono text-base-text">{formatTimestamp(selectedSessionForDetail.loginTs)}</span>
+                </div>
+                <div className="flex justify-between py-1.5 border-b border-base-border/50">
+                  <span className="text-base-muted">Logout Time:</span>
+                  <span className="font-mono text-base-text">
+                    {selectedSessionForDetail.logoutTs ? formatTimestamp(selectedSessionForDetail.logoutTs) : 'Session still active'}
+                  </span>
+                </div>
+                <div className="flex justify-between py-1.5 border-b border-base-border/50">
+                  <span className="text-base-muted">Total Duration:</span>
+                  <span className="font-bold text-base-text">
+                    {selectedSessionForDetail.durationMinutes 
+                      ? `${selectedSessionForDetail.durationMinutes} Minutes` 
+                      : (selectedSessionForDetail.status === 'active' ? 'In Progress' : '-')}
+                  </span>
+                </div>
+                <div className="flex justify-between py-1.5 border-b border-base-border/50">
+                  <span className="text-base-muted">Device / Browser:</span>
+                  <span className="text-base-text">{selectedSessionForDetail.deviceInfo || 'Web Browser'}</span>
+                </div>
+                <div className="flex flex-col py-1.5 border-b border-base-border/50">
+                  <span className="text-base-muted mb-1">Session ID Hash:</span>
+                  <span className="font-mono text-[10px] text-base-muted break-all bg-base-surface2 p-1.5 rounded">
+                    {selectedSessionForDetail.sessionId || selectedSessionForDetail.id}
+                  </span>
+                </div>
+              </div>
+
+              <div className="pt-2 flex justify-end">
+                <button
+                  onClick={() => setSelectedSessionForDetail(null)}
+                  className="px-4 py-2 bg-base-surface2 hover:bg-base-surface3 border border-base-border text-base-text font-condensed font-bold uppercase tracking-wider rounded-lg text-xs transition-colors cursor-pointer"
+                >
+                  Close
+                </button>
+              </div>
           </div>
         </div>
       )}

@@ -200,7 +200,7 @@ describe('quickOrderUtils', () => {
     expect(payload.items[1].isWire).toBeUndefined();
   });
 
-  it('defaults safely to Stok Umum Workshop and currentUser when project/employee omitted', () => {
+  it('defaults safely to General Workshop Stock and currentUser when project/employee omitted', () => {
     const payload = buildQuickOrderPayload({
       cart: [
         {
@@ -221,7 +221,7 @@ describe('quickOrderUtils', () => {
     });
 
     expect(payload.projectId).toBe('');
-    expect(payload.projectName).toBe('Stok Umum Workshop');
+    expect(payload.projectName).toBe('General Workshop Stock');
     expect(payload.forEmployeeId).toBe('u1');
     expect(payload.forEmployeeName).toBe('Budi Foreman');
   });

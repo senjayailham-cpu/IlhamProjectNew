@@ -120,21 +120,21 @@ function mapCategoryToGroup(
 } {
   switch (category) {
     case 'Wire':
-      return { group: 'wire', label: 'Kawat Las' };
+      return { group: 'wire', label: 'Welding Wire' };
     case 'Welding Consumable':
-      return { group: 'welding_consumable', label: 'Consumable Las' };
+      return { group: 'welding_consumable', label: 'Welding Consumable' };
     case 'PPE':
       return { group: 'ppe', label: 'PPE / Safety' };
     case 'Paint & Chemical':
-      return { group: 'paint_chemical', label: 'Cat & Kimia' };
+      return { group: 'paint_chemical', label: 'Paint & Chemical' };
     case 'Tools & Equipment':
       return { group: 'tools_other', label: 'Tools & Equipment' };
     case 'Other':
     default:
       if ((category as string) === 'Raw Material') {
-        return { group: 'project_material', label: 'Material Gudang' };
+        return { group: 'project_material', label: 'Warehouse Material' };
       }
-      return { group: 'tools_other', label: 'Lainnya' };
+      return { group: 'tools_other', label: 'Other' };
   }
 }
 
@@ -146,7 +146,7 @@ export function createVirtualWireItem(): UnifiedCatalogItem {
     partNumber: 'WIRE-STD-1.2',
     category: 'Wire',
     categoryGroup: 'wire',
-    categoryLabel: 'Kawat Las',
+    categoryLabel: 'Welding Wire',
     unit: 'kg',
     currentStock: 1000,
     minStock: 20,
@@ -154,7 +154,7 @@ export function createVirtualWireItem(): UnifiedCatalogItem {
     location: 'Workshop Wire Rack',
     isWire: true,
     stockStatus: 'ok',
-    notes: 'Standar kawat las workshop',
+    notes: 'Standard workshop welding wire',
   };
 }
 
@@ -227,7 +227,7 @@ export function buildUnifiedCatalog(
         partNumber: mp.partNo,
         category: 'Project Material',
         categoryGroup: 'project_material',
-        categoryLabel: 'Part Proyek',
+        categoryLabel: 'Project Part',
         unit: normalizeUnit(mp.unit),
         currentStock: 0,
         minStock: 0,
@@ -365,7 +365,7 @@ export function buildProjectNeedsSuggestions(
     suggestions.push({
       catalogItem: mpItem,
       suggestedQty: needed,
-      reason: `Material Processing (${mp.partNo || mp.thickness || mp.material || 'Part Proyek'})`,
+      reason: `Material Processing (${mp.partNo || mp.thickness || mp.material || 'Project Part'})`,
       sourceType: 'material_processing',
       matchedInWarehouse: false,
     });
@@ -409,7 +409,7 @@ export function buildProjectNeedsSuggestions(
         suggestions.push({
           catalogItem: matchedWarehouse,
           suggestedQty: remainingNeed,
-          reason: `BOM ${bom.name} • Stok ${matchedWarehouse.currentStock} ${matchedWarehouse.unit}`,
+          reason: `BOM ${bom.name} • Stock ${matchedWarehouse.currentStock} ${matchedWarehouse.unit}`,
           sourceType: 'bom',
           matchedInWarehouse: true,
         });
@@ -522,7 +522,7 @@ export function validateCartForMode(
       issues.push({
         materialId: line.materialId,
         materialName: line.materialName,
-        reason: 'Jumlah order harus lebih dari 0.',
+        reason: 'Order quantity must be greater than 0.',
         availableStock: line.currentStock,
         requestedQty: line.qty,
       });
@@ -534,7 +534,7 @@ export function validateCartForMode(
         issues.push({
           materialId: line.materialId,
           materialName: line.materialName,
-          reason: 'Part proyek (non-stok gudang) hanya bisa dipesan lewat Ajukan Order / MR.',
+          reason: 'Project parts (non-warehouse stock) can only be ordered via Submit Order / MR.',
           availableStock: 0,
           requestedQty: line.qty,
         });
@@ -551,7 +551,7 @@ export function validateCartForMode(
         issues.push({
           materialId: line.materialId,
           materialName: line.materialName,
-          reason: 'Stok gudang habis (0) — gunakan mode Ajukan Order / MR untuk restock.',
+          reason: 'Warehouse stock is out (0) — use Submit Order / MR mode to restock.',
           availableStock: liveStock,
           requestedQty: line.qty,
         });
@@ -559,7 +559,7 @@ export function validateCartForMode(
         issues.push({
           materialId: line.materialId,
           materialName: line.materialName,
-          reason: `Melebihi stok tersedia (${liveStock} ${line.unit}).`,
+          reason: `Exceeds available stock (${liveStock} ${line.unit}).`,
           availableStock: liveStock,
           requestedQty: line.qty,
         });

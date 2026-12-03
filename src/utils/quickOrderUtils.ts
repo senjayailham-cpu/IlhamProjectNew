@@ -100,7 +100,7 @@ export function buildQuickOrderCatalog(
       unit: 'kg',
       currentStock: 0,
       minStock: 0,
-      location: 'Gudang Consumable',
+      location: 'Consumable Warehouse',
       isWire: true,
       isOutOfStock: false,
       isLowStock: false,
@@ -115,7 +115,7 @@ export function buildQuickOrderCatalog(
         catalog.push({
           id: `mp_${mp.id}`,
           name: mp.materialName,
-          category: 'Material Proyek (BOM)',
+          category: 'Project Material (BOM)',
           group: 'material',
           unit: (mp.unit as MaterialUnit) || 'pcs',
           currentStock: mp.qty || 1,
@@ -222,7 +222,7 @@ export function buildQuickOrderPayload(params: {
 
   return {
     projectId: project?.id || '',
-    projectName: project?.name || 'Stok Umum Workshop',
+    projectName: project?.name || 'General Workshop Stock',
     ...(assembly
       ? {
           assemblyId: assembly.id,

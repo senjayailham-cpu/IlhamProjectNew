@@ -57,10 +57,10 @@ export default function ShiftHandoverSection({ currentUser }: ShiftHandoverSecti
 
   // Quick preset templates for shop floor coordinators
   const QUICK_TEMPLATES = [
-    { label: '🔥 Prioritas WO', text: 'Mohon prioritaskan perakitan dan pengelasan Work Order ' },
-    { label: '⚠️ Kendala Mesin / Tool', text: 'Perhatian: Mesin / peralatan sedang dalam pengecekan, harap ' },
-    { label: '📦 Menunggu Material / QC', text: 'Menunggu approval QC inspeksi / kedatangan material untuk ' },
-    { label: '✅ Progress Selesai', text: 'Shift sebelumnya telah menyelesaikan 100% target untuk ' }
+    { label: '🔥 Priority WO', text: 'Please prioritize assembly and welding for Work Order ' },
+    { label: '⚠️ Machine / Tool Issue', text: 'Attention: Machine / equipment is under inspection, please ' },
+    { label: '📦 Waiting Material / QC', text: 'Awaiting QC inspection approval / material arrival for ' },
+    { label: '✅ Progress Completed', text: 'Previous shift has completed 100% of the target for ' }
   ];
 
   // Sort notes chronologically (newest first)
@@ -91,7 +91,7 @@ export default function ShiftHandoverSection({ currentUser }: ShiftHandoverSecti
       setFormTargetShift('Night Shift');
       setFormPriority('important');
       setFormStation('');
-      setFormAuthor(currentUser?.name || 'Coordinator Lapangan');
+      setFormAuthor(currentUser?.name || 'Field Coordinator');
     }
     setIsComposeOpen(true);
   };
@@ -106,7 +106,7 @@ export default function ShiftHandoverSection({ currentUser }: ShiftHandoverSecti
         targetShift: formTargetShift,
         priority: formPriority,
         station: formStation.trim(),
-        authorName: formAuthor.trim() || currentUser?.name || 'Coordinator Lapangan'
+        authorName: formAuthor.trim() || currentUser?.name || 'Field Coordinator'
       });
     } else {
       pinNote({
@@ -114,7 +114,7 @@ export default function ShiftHandoverSection({ currentUser }: ShiftHandoverSecti
         targetShift: formTargetShift,
         priority: formPriority,
         station: formStation.trim(),
-        authorName: formAuthor.trim() || currentUser?.name || 'Coordinator Lapangan',
+        authorName: formAuthor.trim() || currentUser?.name || 'Field Coordinator',
         authorRole: currentUser?.role || 'coordinator'
       });
     }
@@ -122,7 +122,7 @@ export default function ShiftHandoverSection({ currentUser }: ShiftHandoverSecti
     setIsComposeOpen(false);
   };
 
-  const currentUserName = currentUser?.name || 'Staff Lapangan';
+  const currentUserName = currentUser?.name || 'Field Staff';
 
   // Helper for priority badge colors
   const getPriorityClasses = (priority: 'normal' | 'important' | 'urgent') => {
@@ -140,7 +140,7 @@ export default function ShiftHandoverSection({ currentUser }: ShiftHandoverSecti
   const formatFullTimestamp = (isoString: string) => {
     try {
       const date = new Date(isoString);
-      return date.toLocaleString('id-ID', { 
+      return date.toLocaleString('en-US', { 
         day: 'numeric', 
         month: 'short', 
         year: 'numeric',
@@ -161,11 +161,11 @@ export default function ShiftHandoverSection({ currentUser }: ShiftHandoverSecti
       const diffHours = Math.floor(diffMins / 60);
       const diffDays = Math.floor(diffHours / 24);
 
-      if (diffMins < 1) return 'Baru saja';
-      if (diffMins < 60) return `${diffMins} mnt lalu`;
-      if (diffHours < 24) return `${diffHours} jam lalu`;
-      if (diffDays === 1) return 'Kemarin';
-      return `${diffDays} hari lalu`;
+      if (diffMins < 1) return 'Just now';
+      if (diffMins < 60) return `${diffMins}m ago`;
+      if (diffHours < 24) return `${diffHours}h ago`;
+      if (diffDays === 1) return 'Yesterday';
+      return `${diffDays}d ago`;
     } catch {
       return '';
     }
@@ -192,7 +192,7 @@ export default function ShiftHandoverSection({ currentUser }: ShiftHandoverSecti
               )}
             </div>
             <p className="text-xs text-base-muted mt-0.5">
-              Komunikasi instruksi kerja, status station & kendala antar shift untuk koordinasi berkelanjutan
+              Communicate work instructions, station status &amp; issues across shifts for continuous coordination
             </p>
           </div>
         </div>
@@ -204,10 +204,10 @@ export default function ShiftHandoverSection({ currentUser }: ShiftHandoverSecti
               type="button"
               onClick={() => setIsHistoryModalOpen(true)}
               className="px-3 py-1.5 bg-base-surface2 hover:bg-base-surface3 border border-base-border text-base-muted hover:text-base-text rounded-lg text-xs font-condensed font-bold uppercase tracking-wider transition-colors flex items-center gap-1.5 cursor-pointer"
-              title="Lihat seluruh arsip catatan shift"
+              title="View full shift note archive"
             >
               <History className="h-3.5 w-3.5" />
-              <span>Semua Arsip ({notes.length})</span>
+              <span>All Archive ({notes.length})</span>
             </button>
           )}
 
@@ -217,7 +217,7 @@ export default function ShiftHandoverSection({ currentUser }: ShiftHandoverSecti
             className="px-3.5 py-1.5 bg-amber-500 hover:bg-amber-400 text-black font-condensed font-black rounded-lg text-xs uppercase tracking-wider transition-all flex items-center gap-1.5 shadow-sm active:scale-95 cursor-pointer"
           >
             <Plus className="h-4 w-4" />
-            <span>Pin Catatan Baru</span>
+            <span>Pin New Note</span>
           </button>
         </div>
       </div>
@@ -236,7 +236,7 @@ export default function ShiftHandoverSection({ currentUser }: ShiftHandoverSecti
             <div className="flex items-center gap-2 flex-wrap">
               <span className="px-2 py-0.5 rounded bg-amber-500 text-black font-condensed font-black text-[11px] uppercase tracking-wider flex items-center gap-1">
                 <Pin className="h-3 w-3 fill-current" />
-                PIN UTAMA
+                MAIN PIN
               </span>
 
               {/* Target Shift Badge */}
@@ -292,16 +292,16 @@ export default function ShiftHandoverSection({ currentUser }: ShiftHandoverSecti
                     ? 'bg-emerald-500/15 text-emerald-500 border border-emerald-500/30 cursor-default'
                     : 'bg-base-surface hover:bg-emerald-500 hover:text-white border border-base-border text-base-text shadow-xs active:scale-95'
                 }`}
-                title={pinnedNote.acknowledgedBy?.includes(currentUserName) ? 'Anda sudah mengonfirmasi membaca catatan ini' : 'Klik untuk konfirmasi bahwa Anda telah membaca catatan ini'}
+                title={pinnedNote.acknowledgedBy?.includes(currentUserName) ? 'You have already confirmed reading this note' : 'Click to confirm you have read this note'}
               >
                 <CheckCircle2 className="h-4 w-4" />
-                <span>{pinnedNote.acknowledgedBy?.includes(currentUserName) ? 'Sudah Dibaca ✓' : 'Konfirmasi Sudah Baca'}</span>
+                <span>{pinnedNote.acknowledgedBy?.includes(currentUserName) ? 'Read ✓' : 'Confirm Read'}</span>
               </button>
 
               {pinnedNote.acknowledgedBy && pinnedNote.acknowledgedBy.length > 0 && (
                 <div className="text-xs text-base-muted flex items-center gap-1">
                   <UserCheck className="h-3.5 w-3.5 text-emerald-500" />
-                  <span>Dibaca oleh:</span>
+                  <span>Read by:</span>
                   <span className="font-semibold text-base-text truncate max-w-[200px] sm:max-w-[320px]">
                     {pinnedNote.acknowledgedBy.join(', ')}
                   </span>
@@ -315,7 +315,7 @@ export default function ShiftHandoverSection({ currentUser }: ShiftHandoverSecti
                 type="button"
                 onClick={() => handleOpenCompose(pinnedNote)}
                 className="px-2.5 py-1 text-xs text-base-muted hover:text-base-text hover:bg-base-surface rounded font-condensed font-bold uppercase tracking-wider transition-colors flex items-center gap-1 cursor-pointer"
-                title="Edit isi catatan"
+                title="Edit note content"
               >
                 <Edit3 className="h-3.5 w-3.5" />
                 <span>Edit</span>
@@ -324,26 +324,26 @@ export default function ShiftHandoverSection({ currentUser }: ShiftHandoverSecti
                 type="button"
                 onClick={() => unpinNote(pinnedNote.id)}
                 className="px-2.5 py-1 text-xs text-base-muted hover:text-base-red hover:bg-base-surface rounded font-condensed font-bold uppercase tracking-wider transition-colors flex items-center gap-1 cursor-pointer"
-                title="Lepas pin dari tampilan utama"
+                title="Unpin from main view"
               >
                 <X className="h-3.5 w-3.5" />
-                <span>Lepas Pin</span>
+                <span>Unpin</span>
               </button>
             </div>
           </div>
         </div>
       )}
 
-      {/* 3. Section: Riwayat 5 Catatan Shift Terakhir (Multi-Shift History) */}
+      {/* 3. Section: Last 5 Shift Notes History (Multi-Shift History) */}
       <div className="bg-base-surface2/60 border border-base-border rounded-xl p-4 sm:p-5 space-y-4">
         {/* Section Header & Filters */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-3 border-b border-base-border/70">
           <div className="flex items-center gap-2">
             <Layers className="h-4.5 w-4.5 text-base-accent" />
             <h4 className="font-condensed font-black text-sm uppercase tracking-wider text-base-text flex items-center gap-2">
-              <span>Riwayat 5 Catatan Shift Terakhir</span>
+              <span>Last 5 Shift Notes History</span>
               <span className="px-2 py-0.2 rounded-full bg-base-surface border border-base-border text-base-muted font-mono text-[11px]">
-                {last5Notes.length} Catatan
+                {last5Notes.length} Notes
               </span>
             </h4>
           </div>
@@ -360,7 +360,7 @@ export default function ShiftHandoverSection({ currentUser }: ShiftHandoverSecti
                     : 'text-base-muted hover:text-base-text'
                 }`}
               >
-                Semua
+                All
               </button>
               <button
                 type="button"
@@ -391,7 +391,7 @@ export default function ShiftHandoverSection({ currentUser }: ShiftHandoverSecti
               type="button"
               onClick={() => setIsHistorySectionExpanded(!isHistorySectionExpanded)}
               className="p-1 text-base-muted hover:text-base-text hover:bg-base-surface rounded-lg transition-colors cursor-pointer"
-              title={isHistorySectionExpanded ? 'Sembunyikan log' : 'Tampilkan log'}
+              title={isHistorySectionExpanded ? 'Hide log' : 'Show log'}
             >
               {isHistorySectionExpanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
             </button>
@@ -403,7 +403,7 @@ export default function ShiftHandoverSection({ currentUser }: ShiftHandoverSecti
           <div className="space-y-3">
             {last5Notes.length === 0 ? (
               <div className="text-center py-6 text-base-muted text-xs bg-base-surface rounded-lg border border-base-border border-dashed">
-                Tidak ada catatan handover untuk filter ini.
+                No handover notes found for this filter.
               </div>
             ) : (
               last5Notes.map((note, index) => {
@@ -485,10 +485,10 @@ export default function ShiftHandoverSection({ currentUser }: ShiftHandoverSecti
                         {note.acknowledgedBy && note.acknowledgedBy.length > 0 ? (
                           <div className="text-[11px] text-emerald-500 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded flex items-center gap-1">
                             <CheckCircle2 className="h-3 w-3" />
-                            <span>Dibaca oleh: <strong className="font-semibold">{note.acknowledgedBy.join(', ')}</strong></span>
+                            <span>Read by: <strong className="font-semibold">{note.acknowledgedBy.join(', ')}</strong></span>
                           </div>
                         ) : (
-                          <span className="text-[11px] text-base-muted italic">Belum ada konfirmasi baca</span>
+                          <span className="text-[11px] text-base-muted italic">Not yet acknowledged</span>
                         )}
                       </div>
 
@@ -503,10 +503,10 @@ export default function ShiftHandoverSection({ currentUser }: ShiftHandoverSecti
                               ? 'text-emerald-500 bg-emerald-500/10 cursor-default'
                               : 'text-base-muted hover:text-base-text hover:bg-base-surface2 border border-base-border'
                           }`}
-                          title="Tandai telah dibaca"
+                          title="Mark as read"
                         >
                           <CheckCircle2 className="h-3.5 w-3.5" />
-                          <span>{isAcked ? 'Dibaca ✓' : 'Baca'}</span>
+                          <span>{isAcked ? 'Read ✓' : 'Read'}</span>
                         </button>
 
                         <button
@@ -517,7 +517,7 @@ export default function ShiftHandoverSection({ currentUser }: ShiftHandoverSecti
                               ? 'bg-amber-500 text-black' 
                               : 'text-base-muted hover:text-amber-500 hover:bg-base-surface2 border border-base-border'
                           }`}
-                          title={note.isPinned ? 'Lepas Pin' : 'Pin catatan ini ke paling atas'}
+                          title={note.isPinned ? 'Unpin' : 'Pin this note to the top'}
                         >
                           <Pin className="h-3.5 w-3.5" />
                           <span>{note.isPinned ? 'Pinned' : 'Pin'}</span>
@@ -527,7 +527,7 @@ export default function ShiftHandoverSection({ currentUser }: ShiftHandoverSecti
                           type="button"
                           onClick={() => handleOpenCompose(note)}
                           className="p-1 text-base-muted hover:text-base-text hover:bg-base-surface2 rounded text-xs transition-colors cursor-pointer"
-                          title="Edit Catatan"
+                          title="Edit Note"
                         >
                           <Edit3 className="h-3.5 w-3.5" />
                         </button>
@@ -537,7 +537,7 @@ export default function ShiftHandoverSection({ currentUser }: ShiftHandoverSecti
                             type="button"
                             onClick={() => setNoteToDelete(note)}
                             className="p-1 text-base-muted hover:text-base-red hover:bg-base-surface2 rounded text-xs transition-colors cursor-pointer"
-                            title="Hapus Catatan"
+                            title="Delete Note"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
@@ -561,7 +561,7 @@ export default function ShiftHandoverSection({ currentUser }: ShiftHandoverSecti
               <div className="flex items-center gap-2">
                 <Pin className="h-5 w-5 text-amber-500" />
                 <h3 className="font-condensed font-black uppercase text-lg text-base-text">
-                  {editingNote ? 'Edit Catatan Shift Handover' : 'Pin Catatan Shift Handover Baru'}
+                  {editingNote ? 'Edit Shift Handover Note' : 'Pin New Shift Handover Note'}
                 </h3>
               </div>
               <button
@@ -578,7 +578,7 @@ export default function ShiftHandoverSection({ currentUser }: ShiftHandoverSecti
               <div className="space-y-1.5">
                 <label className="text-[10px] font-condensed font-bold uppercase tracking-wider text-base-muted flex items-center gap-1">
                   <Sparkles className="h-3 w-3 text-amber-500" />
-                  Template Cepat:
+                  Quick Templates:
                 </label>
                 <div className="flex flex-wrap gap-1.5">
                   {QUICK_TEMPLATES.map((tmpl, idx) => (
@@ -597,13 +597,13 @@ export default function ShiftHandoverSection({ currentUser }: ShiftHandoverSecti
               {/* Note Content Textarea */}
               <div className="space-y-1">
                 <label className="text-[10px] font-condensed font-bold uppercase tracking-wider text-base-muted">
-                  Isi Catatan / Status Handover <span className="text-red-500">*</span>
+                  Handover Note / Status <span className="text-red-500">*</span>
                 </label>
                 <textarea
                   rows={4}
                   value={formText}
                   onChange={(e) => setFormText(e.target.value)}
-                  placeholder="Contoh: Mesin Cutting 1 pisau tumpul, shift berikutnya mohon ganti spare cutter di tool room. Lanjutkan pengelasan WO-102 section C..."
+                  placeholder="Example: Cutting Machine 1 blade is dull, next shift please replace spare cutter from tool room. Continue welding WO-102 section C..."
                   className="w-full p-3 bg-base-bg text-base-text rounded-xl border border-base-border focus:border-amber-500 outline-none text-xs leading-relaxed resize-y"
                   required
                   autoFocus
@@ -623,7 +623,7 @@ export default function ShiftHandoverSection({ currentUser }: ShiftHandoverSecti
                   >
                     <option value="Night Shift">Night Shift</option>
                     <option value="Day Shift">Day Shift</option>
-                    <option value="Next Shift (All)">Next Shift (Semua)</option>
+                    <option value="Next Shift (All)">Next Shift (All)</option>
                     <option value="Shift 1">Shift 1</option>
                     <option value="Shift 2">Shift 2</option>
                   </select>
@@ -631,16 +631,16 @@ export default function ShiftHandoverSection({ currentUser }: ShiftHandoverSecti
 
                 <div className="space-y-1">
                   <label className="text-[10px] font-condensed font-bold uppercase tracking-wider text-base-muted">
-                    Tingkat Prioritas
+                    Priority Level
                   </label>
                   <select
                     value={formPriority}
                     onChange={(e) => setFormPriority(e.target.value as any)}
                     className="w-full px-3 py-2 bg-base-bg text-base-text rounded-lg border border-base-border focus:border-amber-500 outline-none font-semibold cursor-pointer"
                   >
-                    <option value="normal">Normal (Informasi Rutin)</option>
-                    <option value="important">Important (Perhatian Khusus)</option>
-                    <option value="urgent">Urgent (Kritis / Perlu Tindakan Segera)</option>
+                    <option value="normal">Normal (Routine Info)</option>
+                    <option value="important">Important (Special Attention)</option>
+                    <option value="urgent">Urgent (Critical / Immediate Action)</option>
                   </select>
                 </div>
               </div>
@@ -649,26 +649,26 @@ export default function ShiftHandoverSection({ currentUser }: ShiftHandoverSecti
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1">
                   <label className="text-[10px] font-condensed font-bold uppercase tracking-wider text-base-muted">
-                    Lokasi / Station (Opsional)
+                    Location / Station (Optional)
                   </label>
                   <input
                     type="text"
                     value={formStation}
                     onChange={(e) => setFormStation(e.target.value)}
-                    placeholder="Contoh: Workshop 1 - Bay 2"
+                    placeholder="Example: Workshop 1 - Bay 2"
                     className="w-full px-3 py-2 bg-base-bg text-base-text rounded-lg border border-base-border focus:border-amber-500 outline-none"
                   />
                 </div>
 
                 <div className="space-y-1">
                   <label className="text-[10px] font-condensed font-bold uppercase tracking-wider text-base-muted">
-                    Nama Pembuat
+                    Author Name
                   </label>
                   <input
                     type="text"
                     value={formAuthor}
                     onChange={(e) => setFormAuthor(e.target.value)}
-                    placeholder="Nama Koordinator"
+                    placeholder="Coordinator Name"
                     className="w-full px-3 py-2 bg-base-bg text-base-text rounded-lg border border-base-border focus:border-amber-500 outline-none font-semibold"
                   />
                 </div>
@@ -681,7 +681,7 @@ export default function ShiftHandoverSection({ currentUser }: ShiftHandoverSecti
                   onClick={() => setIsComposeOpen(false)}
                   className="px-4 py-2 border border-base-border text-base-muted hover:text-base-text rounded-lg font-condensed font-bold uppercase tracking-wider cursor-pointer"
                 >
-                  Batal
+                  Cancel
                 </button>
                 <button
                   type="submit"
@@ -689,7 +689,7 @@ export default function ShiftHandoverSection({ currentUser }: ShiftHandoverSecti
                   className="px-5 py-2 bg-amber-500 hover:bg-amber-400 text-black font-condensed font-black text-xs uppercase tracking-wider rounded-lg transition-all flex items-center gap-1.5 shadow-sm active:scale-95 disabled:opacity-50 cursor-pointer"
                 >
                   <Pin className="h-4 w-4" />
-                  <span>{editingNote ? 'Simpan Perubahan' : 'Pin Catatan ke Shop Floor'}</span>
+                  <span>{editingNote ? 'Save Changes' : 'Pin Note to Shop Floor'}</span>
                 </button>
               </div>
             </form>
@@ -706,7 +706,7 @@ export default function ShiftHandoverSection({ currentUser }: ShiftHandoverSecti
               <div className="flex items-center gap-2">
                 <History className="h-5 w-5 text-base-accent" />
                 <h3 className="font-condensed font-black uppercase text-lg text-base-text">
-                  Seluruh Riwayat Catatan Shift Handover ({notes.length})
+                  Full Shift Handover Notes History ({notes.length})
                 </h3>
               </div>
               <button
@@ -721,7 +721,7 @@ export default function ShiftHandoverSection({ currentUser }: ShiftHandoverSecti
             <div className="p-4 overflow-y-auto flex-1 divide-y divide-base-border/50 space-y-3">
               {sortedNotes.length === 0 ? (
                 <div className="text-center py-8 text-base-muted text-xs">
-                  Belum ada riwayat catatan shift handover.
+                  No shift handover history yet.
                 </div>
               ) : (
                 sortedNotes.map((note) => (
@@ -758,7 +758,7 @@ export default function ShiftHandoverSection({ currentUser }: ShiftHandoverSecti
                               ? 'bg-amber-500/20 text-amber-500 hover:bg-amber-500/30' 
                               : 'text-base-muted hover:text-amber-500 hover:bg-base-surface2'
                           }`}
-                          title={note.isPinned ? 'Lepas Pin' : 'Jadikan Pinned Note'}
+                          title={note.isPinned ? 'Unpin' : 'Set as Pinned Note'}
                         >
                           <Pin className="h-3.5 w-3.5" />
                         </button>
@@ -769,7 +769,7 @@ export default function ShiftHandoverSection({ currentUser }: ShiftHandoverSecti
                             handleOpenCompose(note);
                           }}
                           className="p-1.5 text-base-muted hover:text-base-text hover:bg-base-surface2 rounded text-xs transition-colors cursor-pointer"
-                          title="Edit Catatan"
+                          title="Edit Note"
                         >
                           <Edit3 className="h-3.5 w-3.5" />
                         </button>
@@ -778,7 +778,7 @@ export default function ShiftHandoverSection({ currentUser }: ShiftHandoverSecti
                             type="button"
                             onClick={() => setNoteToDelete(note)}
                             className="p-1.5 text-base-muted hover:text-base-red hover:bg-base-surface2 rounded text-xs transition-colors cursor-pointer"
-                            title="Hapus Catatan"
+                            title="Delete Note"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
@@ -792,7 +792,7 @@ export default function ShiftHandoverSection({ currentUser }: ShiftHandoverSecti
 
                     <div className="flex items-center justify-between text-[11px] text-base-muted pt-1">
                       <div>
-                        Dibuat oleh: <span className="font-semibold text-base-muted2">{note.authorName}</span>
+                        Created by: <span className="font-semibold text-base-muted2">{note.authorName}</span>
                       </div>
                       <div className="font-mono">
                         {formatFullTimestamp(note.createdAt)} ({formatRelativeTime(note.createdAt)})
@@ -802,7 +802,7 @@ export default function ShiftHandoverSection({ currentUser }: ShiftHandoverSecti
                     {note.acknowledgedBy && note.acknowledgedBy.length > 0 && (
                       <div className="text-[10px] text-emerald-500 bg-emerald-500/10 px-2 py-1 rounded flex items-center gap-1">
                         <CheckCircle2 className="h-3 w-3" />
-                        <span>Dibaca oleh: {note.acknowledgedBy.join(', ')}</span>
+                        <span>Read by: {note.acknowledgedBy.join(', ')}</span>
                       </div>
                     )}
                   </div>
@@ -813,13 +813,13 @@ export default function ShiftHandoverSection({ currentUser }: ShiftHandoverSecti
             {/* Modal Footer */}
             <div className="px-5 py-3 border-t border-base-border flex items-center justify-between bg-base-surface2 flex-shrink-0 text-xs">
               <span className="text-base-muted font-mono text-[11px]">
-                Tersimpan di storage browser
+                Saved in browser storage
               </span>
               <button
                 onClick={() => setIsHistoryModalOpen(false)}
                 className="px-4 py-1.5 bg-base-surface border border-base-border text-base-text hover:bg-base-surface3 rounded-lg font-condensed font-bold uppercase tracking-wider cursor-pointer"
               >
-                Tutup
+                Close
               </button>
             </div>
           </div>
@@ -827,9 +827,9 @@ export default function ShiftHandoverSection({ currentUser }: ShiftHandoverSecti
       )}
       <ConfirmDialog
         isOpen={Boolean(noteToDelete)}
-        title="Hapus Catatan Shift Handover"
-        message={`Hapus catatan handover untuk "${noteToDelete?.targetShift || ''}"? Catatan yang sudah dihapus tidak dapat dikembalikan.`}
-        confirmLabel="Ya, Hapus"
+        title="Delete Shift Handover Note"
+        message={`Delete handover note for "${noteToDelete?.targetShift || ''}"? Deleted notes cannot be recovered.`}
+        confirmLabel="Yes, Delete"
         tone="danger"
         onCancel={() => setNoteToDelete(null)}
         onConfirm={() => {

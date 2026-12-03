@@ -814,7 +814,7 @@ export default function GanttView({
     });
 
     if (items.length === 0) {
-      setToastMsg('Smart Schedule: Semua ketergantungan task sudah selaras tanpa konflik tumpang tindih.');
+      setToastMsg('Smart Schedule: All task dependencies are already aligned with no overlapping conflicts.');
       setTimeout(() => {
         setToastMsg(null);
       }, 4000);
@@ -839,7 +839,7 @@ export default function GanttView({
     });
     setCascadedTaskIds(new Set(smartSchedulePreview.shiftedIds));
     setToastMsg(
-      `Smart Schedule: ${smartSchedulePreview.totalShiftedCount} task berhasil disesuaikan secara otomatis.`
+      `Smart Schedule: ${smartSchedulePreview.totalShiftedCount} tasks adjusted automatically.`
     );
     setSmartSchedulePreview(null);
     setTimeout(() => {
@@ -903,7 +903,7 @@ export default function GanttView({
     setShowCriticalPath(true);
 
     setToastMsg(
-      `Primavera P6 Schedule (F9) Sukses: Data Date ${dataDateStr} | ${overallCriticalCount} Aktivitas Kritis (TF: 0d) | ${overallShiftedCount} Jadwal Terupdate.`
+      `Primavera P6 Schedule (F9) Complete: Data Date ${dataDateStr} | ${overallCriticalCount} Critical Activities (TF: 0d) | ${overallShiftedCount} Schedules Updated.`
     );
     setTimeout(() => setToastMsg(null), 5000);
   };
@@ -1042,7 +1042,7 @@ export default function GanttView({
       link.click();
     } catch (error) {
       console.error('Error exporting PNG:', error);
-      setToastMsg('Export PNG gagal. Silakan coba lagi.');
+      setToastMsg('PNG export failed. Please try again.');
     } finally {
       restoreCssRules();
       setIsExporting(false);
@@ -1163,7 +1163,7 @@ export default function GanttView({
       doc.save(`gantt_${downloadName || 'project'}_${date}.pdf`);
     } catch (error) {
       console.error('Error exporting PDF:', error);
-      setToastMsg('Export PDF gagal. Silakan coba lagi.');
+      setToastMsg('PDF export failed. Please try again.');
     } finally {
       restoreCssRules();
       setIsExporting(false);
@@ -1174,7 +1174,7 @@ export default function GanttView({
     setIsExportDropdownOpen(false);
     const exportRows = rows.length > 0 ? rows : fullTreeRows;
     if (exportRows.length === 0) {
-      setToastMsg('Tidak ada data aktivitas untuk diekspor.');
+      setToastMsg('No activity data available to export.');
       return;
     }
 
@@ -1249,7 +1249,7 @@ export default function GanttView({
     link.download = `schedule_${downloadName || 'project'}_${new Date().toISOString().slice(0, 10)}.csv`;
     link.click();
     URL.revokeObjectURL(url);
-    setToastMsg(`Berhasil mengekspor ${exportRows.length} baris ke CSV (Excel).`);
+    setToastMsg(`Exported ${exportRows.length} rows to CSV (Excel).`);
   };
 
   useEffect(() => {
@@ -2141,7 +2141,7 @@ export default function GanttView({
     savePredecessorsDirect(targetRow.id, nextDeps);
 
     const srcRow = rows.find(r => r.id === sourceRowId);
-    setToastMsg(`Relasi dependensi dihapus: ${srcRow?.wbs || 'Task'} → ${targetRow.wbs}`);
+    setToastMsg(`Dependency link removed: ${srcRow?.wbs || 'Task'} → ${targetRow.wbs}`);
     setTimeout(() => setToastMsg(null), 3000);
   };
 
@@ -2474,7 +2474,7 @@ export default function GanttView({
     };
 
     onUpdateProject(updated);
-    setToastMsg(`Baseline berhasil dikunci untuk "${targetProj.name}": ${updated.baselineStart || '—'} → ${updated.baselineFinish || '—'}`);
+    setToastMsg(`Baseline locked for "${targetProj.name}": ${updated.baselineStart || '—'} → ${updated.baselineFinish || '—'}`);
     setTimeout(() => setToastMsg(null), 4000);
   };
 
@@ -2490,9 +2490,9 @@ export default function GanttView({
     if (hasExistingBaseline && !bypassConfirm) {
       setBaselineConfirm({
         isOpen: true,
-        title: 'Timpa Baseline Proyek?',
-        message: `Proyek "${targetProj.name}" sudah memiliki Baseline (${targetProj.baselineStart || '—'} s/d ${targetProj.baselineFinish || '—'}). Re-baseline dengan jadwal aktual saat ini?`,
-        confirmLabel: 'Ya, Perbarui Baseline',
+        title: 'Overwrite Project Baseline?',
+        message: `Project "${targetProj.name}" already has a Baseline (${targetProj.baselineStart || '—'} to ${targetProj.baselineFinish || '—'}). Re-baseline using the current actual schedule?`,
+        confirmLabel: 'Yes, Update Baseline',
         tone: 'primary',
         onConfirm: () => {
           applyBaselineForProject(targetProj);
@@ -2509,9 +2509,9 @@ export default function GanttView({
     if (!onUpdateProject || projectsList.length === 0) return;
     setBaselineConfirm({
       isOpen: true,
-      title: `Kunci Baseline (${projectsList.length} Proyek)`,
-      message: `Jadwal rencana baseline untuk seluruh ${projectsList.length} proyek yang ditampilkan akan disalin dari tanggal aktual saat ini.`,
-      confirmLabel: 'Kunci Semua Baseline',
+      title: `Lock Baseline (${projectsList.length} Projects)`,
+      message: `Baseline target dates for all ${projectsList.length} displayed projects will be copied from the current actual schedule.`,
+      confirmLabel: 'Lock All Baselines',
       tone: 'primary',
       onConfirm: () => {
         projectsList.forEach(p => applyBaselineForProject(p));
@@ -2585,7 +2585,7 @@ export default function GanttView({
     updated.baselineFinish = pMaxBase || undefined;
 
     onUpdateProject(updated);
-    setToastMsg(`Baseline diperbarui: ${newVal || 'Dikosongkan'}`);
+    setToastMsg(`Baseline updated: ${newVal || 'Cleared'}`);
     setTimeout(() => setToastMsg(null), 3000);
   };
 
@@ -2594,9 +2594,9 @@ export default function GanttView({
     if (!onUpdateProject) return;
     setBaselineConfirm({
       isOpen: true,
-      title: 'Reset Baseline Proyek?',
-      message: `Hapus seluruh jadwal baseline untuk proyek "${targetProj.name}"? Anda dapat mengatur ulang dari awal setelah direset.`,
-      confirmLabel: 'Ya, Reset Baseline',
+      title: 'Reset Project Baseline?',
+      message: `Clear all baseline schedule dates for project "${targetProj.name}"? You can set a new baseline after resetting.`,
+      confirmLabel: 'Yes, Reset Baseline',
       tone: 'danger',
       onConfirm: () => {
         const updatedAssemblies = (targetProj.assemblies || []).map(asm => ({
@@ -2618,14 +2618,14 @@ export default function GanttView({
         };
 
         onUpdateProject(updated);
-        setToastMsg(`Baseline proyek "${targetProj.name}" berhasil direset.`);
+        setToastMsg(`Baseline reset for project "${targetProj.name}".`);
         setTimeout(() => setToastMsg(null), 3000);
         setBaselineConfirm(null);
       }
     });
   };
 
-  // Shift Baseline by X Days (geser serentak)
+  // Shift Baseline by X Days (shift together)
   const shiftBaselineForProject = (targetProj: Project, days: number) => {
     if (!onUpdateProject || days === 0) return;
 
@@ -2662,7 +2662,7 @@ export default function GanttView({
     };
 
     onUpdateProject(updated);
-    setToastMsg(`Baseline digeser ${days > 0 ? `+${days}` : days} hari untuk "${targetProj.name}".`);
+    setToastMsg(`Baseline shifted ${days > 0 ? `+${days}` : days} days for "${targetProj.name}".`);
     setTimeout(() => setToastMsg(null), 3000);
   };
 
@@ -2816,7 +2816,7 @@ export default function GanttView({
 
     onUpdateProjectRaw(lastEntry.before);
 
-    setToastMsg('Undo: Perubahan terakhir dibatalkan (Ctrl+Z)');
+    setToastMsg('Undo: Last change reverted (Ctrl+Z)');
   };
 
   const handleRedo = () => {
@@ -2830,7 +2830,7 @@ export default function GanttView({
 
     onUpdateProjectRaw(nextEntry.after);
 
-    setToastMsg('Redo: Perubahan diterapkan kembali (Ctrl+Y)');
+    setToastMsg('Redo: Change reapplied (Ctrl+Y)');
   };
 
   useEffect(() => {
@@ -3111,7 +3111,7 @@ export default function GanttView({
   const scrollToToday = () => {
     if (!rightScrollRef.current) return;
     if (!isTodayInTimeline) {
-      setToastMsg('Hari ini berada di luar rentang timeline yang ditampilkan.');
+      setToastMsg('Today is outside the currently displayed timeline range.');
       return;
     }
     const scrollTo = Math.max(0, todayX - (rightScrollRef.current.clientWidth / 2));
@@ -3145,7 +3145,7 @@ export default function GanttView({
     const coords = rowBarCoordsCache.get(rowId);
     if (!coords) {
       if (!opts?.onlyIfOffscreen) {
-        setToastMsg('Task ini belum memiliki tanggal pada timeline.');
+        setToastMsg('This task does not have timeline dates yet.');
       }
       return;
     }
@@ -3770,7 +3770,7 @@ export default function GanttView({
       handleSetShowSCurve(false);
       setShowAnalysisToolbar(true);
       localStorage.setItem('gantt_showAnalysisToolbar', 'true');
-      setToastMsg('Preset Standar diterapkan.');
+      setToastMsg('Standard preset applied.');
     } else if (presetId === 'delay-review') {
       setActiveTab('gantt');
       setStatusFilter('overdue');
@@ -3779,7 +3779,7 @@ export default function GanttView({
       handleSetShowBaseline(true);
       setShowAnalysisToolbar(true);
       localStorage.setItem('gantt_showAnalysisToolbar', 'true');
-      setToastMsg('Preset Review Delay: Fokus task terlambat + Critical Path + Baseline.');
+      setToastMsg('Delay Review preset: Overdue tasks + Critical Path + Baseline.');
     } else if (presetId === 'weekly-meeting') {
       setActiveTab('lookahead');
       setLookaheadWeeks(2);
@@ -3787,7 +3787,7 @@ export default function GanttView({
       handleSetShowResourceLoad(true);
       setShowAnalysisToolbar(true);
       localStorage.setItem('gantt_showAnalysisToolbar', 'true');
-      setToastMsg('Preset Rapat Mingguan: Lookahead 2 minggu + Beban Resource aktif.');
+      setToastMsg('Weekly Meeting preset: 2-Week Lookahead + Resource Load active.');
     } else if (presetId === 'compact') {
       setActiveTab('gantt');
       setStatusFilter('all');
@@ -3801,7 +3801,7 @@ export default function GanttView({
       handleSetShowResourceLoad(false);
       setShowAnalysisToolbar(false);
       localStorage.setItem('gantt_showAnalysisToolbar', 'false');
-      setToastMsg('Preset Ringkas: Area bar & tabel dimaksimalkan.');
+      setToastMsg('Compact preset: Maximized bar & grid workspace.');
     }
     setTimeout(() => setToastMsg(null), 3500);
   };
@@ -3916,7 +3916,7 @@ export default function GanttView({
     }
 
     if (totalChanged > 0) {
-      setToastMsg(`Bulk Edit: ${totalChanged} task digeser ${deltaDays > 0 ? `+${deltaDays}` : deltaDays} hari.`);
+      setToastMsg(`Bulk Edit: ${totalChanged} tasks shifted by ${deltaDays > 0 ? `+${deltaDays}` : deltaDays} days.`);
       setTimeout(() => setToastMsg(null), 3500);
     }
   };
@@ -3952,7 +3952,7 @@ export default function GanttView({
 
     if (totalChanged > 0) {
       const label = WORKFLOW_STATUS_CONFIG[statusKey]?.label || statusKey;
-      setToastMsg(`Bulk Edit: Status ${totalChanged} task diubah menjadi "${label}".`);
+      setToastMsg(`Bulk Edit: Updated status of ${totalChanged} tasks to "${label}".`);
       setTimeout(() => setToastMsg(null), 3500);
     }
   };
@@ -3980,7 +3980,7 @@ export default function GanttView({
 
     if (totalChanged > 0) {
       setBulkPicInput('');
-      setToastMsg(`Bulk Edit: ${totalChanged} task ditugaskan ke ${trimmed}.`);
+      setToastMsg(`Bulk Edit: ${totalChanged} tasks assigned to ${trimmed}.`);
       setTimeout(() => setToastMsg(null), 3500);
     }
   };
@@ -4004,7 +4004,7 @@ export default function GanttView({
     setQuickAddTarget({
       projectId,
       assemblyId: asmRow.id,
-      projectName: parentProj?.name || 'Proyek',
+      projectName: parentProj?.name || 'Project',
       assemblyName: asmRow.name,
     });
   };
@@ -4061,7 +4061,7 @@ export default function GanttView({
     const asmName = quickAddTarget.assemblyName;
     setQuickAddTarget(null);
     setSelectedRowId(newId);
-    setToastMsg(`Task "${addedName}" ditambahkan ke ${asmName}.`);
+    setToastMsg(`Task "${addedName}" added to ${asmName}.`);
     setTimeout(() => setToastMsg(null), 3500);
     setTimeout(() => {
       scrollToRowOnTimeline(newId, { center: true });
@@ -4158,7 +4158,7 @@ export default function GanttView({
                   className="bg-transparent text-xs font-mono font-bold text-amber-700 dark:text-amber-300 outline-none cursor-pointer"
                 >
                   {[1, 2, 3, 4, 5, 6].map(w => (
-                    <option key={w} value={w} className="bg-base-surface text-base-text">{w} minggu</option>
+                    <option key={w} value={w} className="bg-base-surface text-base-text">{w} week{w > 1 ? 's' : ''}</option>
                   ))}
                 </select>
               </div>
@@ -4169,10 +4169,10 @@ export default function GanttView({
               type="button"
               onClick={scrollToToday}
               className="flex items-center gap-1.5 px-2.5 rounded-lg border border-base-border hover:bg-base-surface transition-all cursor-pointer font-bold uppercase tracking-wider text-[10px] font-condensed text-base-muted2 hover:text-base-text bg-base-surface/60 h-[32px] whitespace-nowrap shrink-0"
-              title={`Gulir ke tanggal hari ini (${todayFormattedShort})`}
+              title={`Scroll to today (${todayFormattedShort})`}
             >
               <Calendar className="h-3.5 w-3.5 text-base-red shrink-0" />
-              <span>Hari Ini</span>
+              <span>Today</span>
               <span className="hidden xl:inline text-[9px] text-base-muted font-mono font-normal lowercase">({todayFormattedShort})</span>
             </button>
 
@@ -4185,7 +4185,7 @@ export default function GanttView({
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Cari task / WBS..."
+                  placeholder="Search task / WBS..."
                   className="pl-8 pr-2.5 py-1 text-xs bg-base-surface border border-base-border rounded-lg outline-none focus:border-base-accent w-[140px] sm:w-[165px] h-[32px] font-medium"
                 />
               </div>
@@ -4194,23 +4194,23 @@ export default function GanttView({
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value as any)}
                 className="px-2 py-1 text-xs bg-base-surface border border-base-border rounded-lg outline-none focus:border-base-accent h-[32px] cursor-pointer font-medium text-base-muted2 focus:text-base-text shrink-0"
-                title="Filter status task"
+                title="Filter task status"
               >
-                <option value="all">Semua Status</option>
+                <option value="all">All Statuses</option>
                 <option value="on-track">On Track</option>
-                <option value="overdue">Terlambat</option>
-                <option value="done">Selesai</option>
-                <option value="not-started">Belum Mulai</option>
+                <option value="overdue">Overdue</option>
+                <option value="done">Completed</option>
+                <option value="not-started">Not Started</option>
               </select>
 
               <select
                 value={picFilter}
                 onChange={(e) => setPicFilter(e.target.value)}
                 className="px-2 py-1 text-xs bg-base-surface border border-base-border rounded-lg outline-none focus:border-base-accent h-[32px] cursor-pointer font-medium text-base-muted2 focus:text-base-text max-w-[140px] shrink-0"
-                title="Filter cepat per PIC / Operator"
+                title="Quick filter by PIC / Operator"
               >
-                <option value="ALL">Semua PIC</option>
-                <option value="__UNASSIGNED__">Belum Ada PIC</option>
+                <option value="ALL">All PICs</option>
+                <option value="__UNASSIGNED__">Unassigned PIC</option>
                 {availablePics.map((pic) => (
                   <option key={pic} value={pic}>
                     {pic}
@@ -4227,7 +4227,7 @@ export default function GanttView({
                     setPicFilter('ALL');
                   }}
                   className="px-2 text-[11px] hover:text-base-red transition-all flex items-center justify-center bg-base-surface border border-base-border rounded-lg h-[32px] cursor-pointer font-bold gap-1 text-base-muted2 whitespace-nowrap shrink-0"
-                  title="Reset filter pencarian, status & PIC"
+                  title="Reset search, status & PIC filters"
                 >
                   <X className="h-3 w-3 shrink-0" />
                   <span>Reset</span>
@@ -4246,7 +4246,7 @@ export default function GanttView({
                     setCustomPixelsPerDay(null);
                     setZoomMode(mode as any);
                   }}
-                  title={`Zoom ${mode} (atau Ctrl + Scroll pada area timeline)`}
+                  title={`Zoom ${mode} (or Ctrl + Scroll on timeline)`}
                   className={`relative z-10 px-2 py-1 rounded-md font-condensed font-extrabold uppercase text-[10px] tracking-wider whitespace-nowrap transition-colors duration-200 cursor-pointer shrink-0 ${
                     zoomMode === mode && customPixelsPerDay === null ? 'text-white' : 'text-base-muted hover:text-base-text'
                   }`}
@@ -4265,7 +4265,7 @@ export default function GanttView({
               <button
                 type="button"
                 onClick={handleZoomToFit}
-                title="Zoom to Fit seluruh durasi proyek ke layar"
+                title="Zoom to Fit entire project duration"
                 className={`relative z-10 px-2 py-1 rounded-md font-condensed font-extrabold uppercase text-[10px] tracking-wider whitespace-nowrap transition-colors duration-200 cursor-pointer shrink-0 flex items-center gap-1 ${
                   customPixelsPerDay !== null
                     ? 'bg-base-accent text-white shadow-xs'
@@ -4283,7 +4283,7 @@ export default function GanttView({
                 type="button"
                 onClick={expandAllAssemblies}
                 className="px-2 py-1 rounded-md font-condensed font-bold uppercase transition-all cursor-pointer text-[10px] tracking-wider text-base-muted hover:text-base-text flex items-center gap-1 whitespace-nowrap shrink-0"
-                title="Buka Semua Proyek & Task"
+                title="Expand All Projects & Tasks"
               >
                 <Maximize2 className="h-3 w-3 shrink-0" />
                 <span>Expand</span>
@@ -4293,7 +4293,7 @@ export default function GanttView({
                 type="button"
                 onClick={collapseAllAssemblies}
                 className="px-2 py-1 rounded-md font-condensed font-bold uppercase transition-all cursor-pointer text-[10px] tracking-wider text-base-muted hover:text-base-text flex items-center gap-1 whitespace-nowrap shrink-0"
-                title="Tutup Semua Task (Ringkas Proyek)"
+                title="Collapse All Tasks"
               >
                 <Minimize2 className="h-3 w-3 shrink-0" />
                 <span>Collapse</span>
@@ -4321,32 +4321,32 @@ export default function GanttView({
                     ? 'bg-base-accent/15 border-base-accent/50 text-base-accent'
                     : 'bg-base-surface border-base-border text-base-text hover:bg-base-surface2 hover:border-base-accent/50'
                 }`}
-                title="Terapkan preset tampilan Gantt dalam 1 klik"
+                title="Apply a Gantt view preset in 1 click"
               >
                 <Bookmark className="h-3.5 w-3.5 shrink-0" />
                 <span>
                   {activePresetId === 'delay-review'
-                    ? 'Review Delay'
+                    ? 'Delay Review'
                     : activePresetId === 'weekly-meeting'
-                      ? 'Rapat Mingguan'
+                      ? 'Weekly Meeting'
                       : activePresetId === 'compact'
-                        ? 'Ringkas'
+                        ? 'Compact'
                         : activePresetId === 'standard'
-                          ? 'Standar'
-                          : 'Preset'}
+                          ? 'Standard'
+                          : 'Presets'}
                 </span>
                 <ChevronDown className="h-3 w-3 shrink-0" />
               </button>
               {isPresetDropdownOpen && (
                 <div className={`absolute ${presetAlignRight ? 'right-0' : 'left-0'} top-full mt-1.5 w-60 bg-base-surface border border-base-border rounded-xl shadow-xl p-1.5 z-[160] space-y-1 font-sans`}>
                   <div className="px-2 py-1 text-[10px] font-condensed font-extrabold uppercase tracking-widest text-base-muted border-b border-base-border/60">
-                    Preset Tampilan Cepat
+                    Quick View Presets
                   </div>
                   {([
-                    { id: 'standard', label: 'Standar', desc: 'Tampilan kerja default + baseline' },
-                    { id: 'delay-review', label: 'Review Delay', desc: 'Task terlambat + Critical Path' },
-                    { id: 'weekly-meeting', label: 'Rapat Mingguan', desc: 'Lookahead 2 minggu + Resource' },
-                    { id: 'compact', label: 'Ringkas', desc: 'Sembunyikan panel analisis & layer' },
+                    { id: 'standard', label: 'Standard', desc: 'Default workspace + baseline' },
+                    { id: 'delay-review', label: 'Delay Review', desc: 'Overdue tasks + Critical Path' },
+                    { id: 'weekly-meeting', label: 'Weekly Meeting', desc: '2-week Lookahead + Resources' },
+                    { id: 'compact', label: 'Compact', desc: 'Hide analysis bar & extra layers' },
                   ] as const).map((preset) => (
                     <button
                       key={preset.id}
@@ -4378,7 +4378,7 @@ export default function GanttView({
                   ? 'bg-[#9b1c2e] text-white border-[#9b1c2e] shadow-xs'
                   : 'bg-base-surface border-base-border text-base-text hover:bg-base-surface2 hover:border-base-accent/50'
               }`}
-              title="Buka panel View & Filter lengkap"
+              title="Open full View & Filter drawer"
             >
               <Filter className="h-3.5 w-3.5 shrink-0" />
               <span>View & Filter</span>
@@ -4399,10 +4399,10 @@ export default function GanttView({
                   ? 'bg-base-surface2 border-base-accent/50 text-base-text'
                   : 'bg-base-surface border-base-border text-base-muted2 hover:text-base-text hover:border-base-accent/40'
               }`}
-              title={showAnalysisToolbar ? 'Sembunyikan baris alat jadwal & analisis agar area chart lebih luas' : 'Tampilkan baris alat jadwal & analisis'}
+              title={showAnalysisToolbar ? 'Hide scheduling & analysis toolbar for more chart space' : 'Show scheduling & analysis toolbar'}
             >
               <SlidersHorizontal className="h-3.5 w-3.5 text-base-accent shrink-0" />
-              <span>Alat Analisis</span>
+              <span>Analysis Tools</span>
               {!showAnalysisToolbar && activeLayerCount > 0 && (
                 <span className="px-1.5 py-0.2 rounded-full bg-base-accent text-white text-[9px] font-mono tabular-nums">
                   {activeLayerCount}
@@ -4466,17 +4466,17 @@ export default function GanttView({
                   ? 'text-white bg-base-accent hover:bg-base-accent/90 border-base-accent'
                   : 'text-base-text hover:text-white bg-base-surface hover:bg-base-accent border-base-border hover:border-base-accent'
               }`}
-              title={isFullscreen ? 'Keluar dari mode Layar Penuh' : 'Perbesar ke mode Layar Penuh'}
+              title={isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}
             >
               {isFullscreen ? (
                 <>
                   <Minimize2 className="h-3.5 w-3.5 shrink-0" />
-                  <span>Keluar</span>
+                  <span>Exit</span>
                 </>
               ) : (
                 <>
                   <Maximize2 className="h-3.5 w-3.5 shrink-0" />
-                  <span>Layar Penuh</span>
+                  <span>Fullscreen</span>
                 </>
               )}
             </button>
@@ -4487,7 +4487,7 @@ export default function GanttView({
                 onClick={onClose}
                 className="px-2.5 text-[10px] font-condensed font-bold uppercase tracking-wider text-base-muted hover:text-base-red transition-colors rounded-lg cursor-pointer whitespace-nowrap shrink-0 border border-base-border hover:bg-base-surface bg-base-surface/40 h-[32px]"
               >
-                Tutup
+                Close
               </button>
             )}
           </div>
@@ -4508,7 +4508,7 @@ export default function GanttView({
                       ? 'hover:bg-base-surface2 text-base-text active:scale-95'
                       : 'text-base-muted/40 cursor-not-allowed opacity-50'
                   }`}
-                  title={historyStack.length > 0 ? 'Undo aksi Gantt terakhir (Ctrl + Z)' : 'Tidak ada aksi untuk Undo'}
+                  title={historyStack.length > 0 ? 'Undo last Gantt action (Ctrl + Z)' : 'No action to Undo'}
                 >
                   <Undo2 className="h-3.5 w-3.5 shrink-0" />
                   <span>Undo</span>
@@ -4523,7 +4523,7 @@ export default function GanttView({
                       ? 'hover:bg-base-surface2 text-base-text active:scale-95'
                       : 'text-base-muted/40 cursor-not-allowed opacity-50'
                   }`}
-                  title={redoStack.length > 0 ? 'Redo aksi Gantt (Ctrl + Y)' : 'Tidak ada aksi untuk Redo'}
+                  title={redoStack.length > 0 ? 'Redo Gantt action (Ctrl + Y)' : 'No action to Redo'}
                 >
                   <Redo2 className="h-3.5 w-3.5 shrink-0" />
                   <span>Redo</span>
@@ -4535,7 +4535,7 @@ export default function GanttView({
                   type="button"
                   onClick={handleSmartSchedule}
                   className="flex items-center gap-1 px-2 h-[28px] rounded-md bg-amber-500/15 hover:bg-amber-500/25 text-amber-600 dark:text-amber-400 border border-amber-500/35 transition-all cursor-pointer font-extrabold uppercase tracking-wider text-[10px] font-condensed whitespace-nowrap shrink-0 active:scale-95"
-                  title="Smart Schedule: Geser otomatis task dependen yang tumpang tindih dengan pratinjau"
+                  title="Smart Schedule: Automatically align overlapping dependent tasks with impact preview"
                 >
                   <Sparkles className="h-3 w-3 text-amber-500 shrink-0" />
                   <span>Smart Schedule</span>
@@ -4545,10 +4545,10 @@ export default function GanttView({
                   type="button"
                   onClick={handleRunP6Schedule}
                   className="flex items-center gap-1 px-2 h-[28px] rounded-md bg-sky-500/10 hover:bg-sky-500/20 text-sky-700 dark:text-sky-300 border border-sky-500/35 transition-all cursor-pointer font-extrabold uppercase tracking-wider text-[10px] font-condensed whitespace-nowrap shrink-0 active:scale-95"
-                  title="Hitung ulang jaringan CPM & Critical Path (Shortcut: F9)"
+                  title="Recalculate CPM network & Critical Path (Shortcut: F9)"
                 >
                   <Play className="h-3 w-3 fill-current shrink-0" />
-                  <span>Hitung CPM (F9)</span>
+                  <span>Run CPM (F9)</span>
                 </button>
 
                 <div className="w-[1px] h-4 bg-base-border mx-0.5 shrink-0" />
@@ -4557,8 +4557,8 @@ export default function GanttView({
                   type="button"
                   onClick={() => handleSetAutoSchedule(!autoSchedule)}
                   title={autoSchedule
-                    ? 'Auto-Shift AKTIF — menggeser task otomatis menggeser task penerusnya'
-                    : 'Auto-Shift NONAKTIF — hanya task yang digeser yang berpindah'}
+                    ? 'Auto-Shift ON — shifting a task automatically cascades to successor tasks'
+                    : 'Auto-Shift OFF — only the dragged task moves'}
                   className={`relative z-10 flex items-center gap-1 px-2 h-[28px] rounded-md font-condensed font-bold uppercase tracking-wider text-[10px] cursor-pointer transition-colors duration-200 whitespace-nowrap shrink-0 ${
                     autoSchedule ? 'text-white font-extrabold' : 'text-base-muted hover:text-base-text'
                   }`}
@@ -4584,7 +4584,7 @@ export default function GanttView({
                       ? 'bg-emerald-600 text-white shadow-xs font-black'
                       : 'text-base-muted hover:text-emerald-600'
                   }`}
-                  title="Tarik garis dependensi antar task langsung di timeline"
+                  title="Draw dependency links between tasks directly on the timeline"
                 >
                   <Link className="h-3 w-3 shrink-0" />
                   <span>{connectMode ? 'Drawing...' : 'Draw Link'}</span>
@@ -4594,7 +4594,7 @@ export default function GanttView({
 
             {/* Group B: Analysis Overlays, Baseline & Layer Menu */}
             <div className="flex flex-wrap items-center gap-1.5">
-              {/* Baseline Toggle + Atur Baseline */}
+              {/* Baseline Toggle + Manage Baseline */}
               <div className="flex items-center gap-1 shrink-0 relative" ref={baselineDropdownRef}>
                 <button
                   type="button"
@@ -4603,7 +4603,7 @@ export default function GanttView({
                     setShowBaseline(nextVal);
                     handleSetShowBaseline(nextVal);
                     if (nextVal) {
-                      setToastMsg('Baseline Aktif: Menampilkan perbandingan jadwal Rencana (Baseline) vs Aktual.');
+                      setToastMsg('Baseline Active: Comparing planned Baseline vs Actual schedule.');
                       setTimeout(() => setToastMsg(null), 3000);
                     }
                   }}
@@ -4612,7 +4612,7 @@ export default function GanttView({
                       ? 'bg-slate-700 text-white border-slate-600 shadow-xs'
                       : 'bg-base-surface border-base-border text-base-muted hover:text-base-text hover:border-slate-500/50'
                   }`}
-                  title="Tampilkan atau sembunyikan bar target jadwal Baseline"
+                  title="Show or hide Baseline schedule target bars"
                 >
                   <BookmarkCheck className={`h-3.5 w-3.5 shrink-0 ${showBaseline ? 'text-white' : 'text-slate-500'}`} />
                   <span>Baseline</span>
@@ -4635,18 +4635,18 @@ export default function GanttView({
                         setIsPresetDropdownOpen(false);
                       }}
                       className="flex items-center gap-1 px-2.5 rounded-lg border border-base-border bg-base-surface text-base-text hover:bg-base-accent/10 hover:border-base-accent/50 hover:text-base-accent transition-all cursor-pointer font-extrabold uppercase tracking-wider text-[10px] font-condensed whitespace-nowrap shrink-0 h-[30px]"
-                      title="Kelola Jadwal Target Baseline (Kunci, Ubah, Geser, atau Reset)"
+                      title="Manage Baseline Schedule (Lock, Edit, Shift, or Reset)"
                     >
                       <BookmarkPlus className="h-3.5 w-3.5 text-base-accent shrink-0" />
-                      <span>Atur Baseline</span>
+                      <span>Set Baseline</span>
                       <ChevronDown className="h-3 w-3 opacity-70 shrink-0" />
                     </button>
 
                     {showBaselineMenu && (
                       <div className={`absolute ${baselineAlignRight ? 'right-0' : 'left-0'} top-full mt-1.5 w-72 bg-base-surface border border-base-border rounded-xl shadow-xl p-2 z-[160] text-left space-y-1 animate-fade-in font-sans`}>
                         <div className="px-2 py-1 text-[10px] font-bold text-base-muted uppercase tracking-wider border-b border-base-border/50 flex items-center justify-between">
-                          <span>Menu Baseline</span>
-                          <span className="text-[9px] font-mono font-bold text-slate-500 tabular-nums">{projectsList.length} Proyek</span>
+                          <span>Baseline Menu</span>
+                          <span className="text-[9px] font-mono font-bold text-slate-500 tabular-nums">{projectsList.length} Projects</span>
                         </div>
 
                         <button
@@ -4662,15 +4662,15 @@ export default function GanttView({
                         >
                           <span className="p-1 rounded bg-base-accent/15 text-base-accent text-xs">⚙️</span>
                           <div>
-                            <div className="leading-tight font-extrabold">Buka Pengelola Baseline...</div>
-                            <div className="text-[10px] text-base-muted font-normal font-sans">Ubah, geser hari, atau reset baseline</div>
+                            <div className="leading-tight font-extrabold">Open Baseline Manager...</div>
+                            <div className="text-[10px] text-base-muted font-normal font-sans">Edit, shift days, or reset baseline</div>
                           </div>
                         </button>
 
                         <div className="border-t border-base-border/50 my-1" />
 
                         <div className="px-2 py-0.5 text-[9px] font-bold text-base-muted uppercase tracking-wider font-condensed">
-                          Aksi Cepat:
+                          Quick Actions:
                         </div>
 
                         <button
@@ -4690,14 +4690,14 @@ export default function GanttView({
                         >
                           <BookmarkPlus className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
                           <span className="truncate">
-                            {selectedProject ? `Kunci Aktual → Baseline (${selectedProject.name})` : 'Kunci Aktual → Baseline Semua'}
+                            {selectedProject ? `Lock Actual → Baseline (${selectedProject.name})` : 'Lock Actual → All Baselines'}
                           </span>
                         </button>
 
                         {projectsList.length > 1 && (
                           <div className="pt-1">
                             <div className="px-2 py-0.5 text-[9px] font-bold text-base-muted uppercase tracking-wider font-condensed">
-                              Pilih Proyek:
+                              Select Project:
                             </div>
                             <div className="max-h-36 overflow-y-auto space-y-0.5 pr-1">
                               {projectsList.map(p => (
@@ -4736,7 +4736,7 @@ export default function GanttView({
                   setShowHoursTracking(nextVal);
                   handleSetShowHoursTracking(nextVal);
                   if (nextVal) {
-                    setToastMsg(`Plan vs Actual Aktif: ${totalHoursStats.actual.toFixed(1)} jam tercatat / ${totalHoursStats.plan.toFixed(1)} jam anggaran (${totalHoursStats.burn}% terpakai).`);
+                    setToastMsg(`Plan vs Actual Active: ${totalHoursStats.actual.toFixed(1)} hrs logged / ${totalHoursStats.plan.toFixed(1)} hrs budgeted (${totalHoursStats.burn}% used).`);
                     setTimeout(() => setToastMsg(null), 3500);
                   }
                 }}
@@ -4745,10 +4745,10 @@ export default function GanttView({
                     ? 'bg-blue-600 text-white border-blue-500 shadow-xs'
                     : 'bg-base-surface border-base-border text-base-muted hover:text-blue-600 hover:border-blue-500/50'
                 }`}
-                title="Bandingkan anggaran jam kerja vs log aktual Timesheet bengkel"
+                title="Compare budgeted work hours against workshop Timesheet actuals"
               >
                 <Clock className={`h-3.5 w-3.5 shrink-0 ${showHoursTracking ? 'text-white' : 'text-blue-500'}`} />
-                <span>Plan vs Aktual</span>
+                <span>Plan vs Actual</span>
                 <span className={`text-[9px] px-1.5 py-0.2 rounded-full font-mono font-black tabular-nums ${
                   showHoursTracking ? 'bg-white/20 text-white' : 'bg-blue-500/15 text-blue-600 dark:text-blue-400 border border-blue-500/30'
                 }`}>
@@ -4763,7 +4763,7 @@ export default function GanttView({
                   const nextState = !showCriticalPath;
                   setShowCriticalPath(nextState);
                   if (nextState) {
-                    setToastMsg(`Critical Path Aktif: ${criticalPathIds.size} task kritis menentukan durasi selesai proyek.`);
+                    setToastMsg(`Critical Path Active: ${criticalPathIds.size} critical tasks determine project completion.`);
                     setTimeout(() => setToastMsg(null), 3500);
                   }
                 }}
@@ -4772,7 +4772,7 @@ export default function GanttView({
                     ? 'bg-red-600 text-white border-red-500 shadow-xs'
                     : 'bg-base-surface border-base-border text-base-muted hover:text-red-600 hover:border-red-500/50'
                 }`}
-                title="Sorot jalur kritis (Critical Path) tanpa slack yang menentukan jadwal akhir proyek"
+                title="Highlight Critical Path tasks with zero slack that drive the project finish date"
               >
                 <Flame className={`h-3.5 w-3.5 shrink-0 ${showCriticalPath ? 'text-white fill-white' : 'text-red-500'}`} />
                 <span>Critical Path</span>
@@ -4792,7 +4792,7 @@ export default function GanttView({
                     ? 'bg-indigo-600 text-white border-indigo-500 shadow-xs'
                     : 'bg-base-surface border-base-border text-base-muted hover:text-indigo-500 hover:border-indigo-500/50'
                 }`}
-                title="Tampilkan alokasi resource harian & deteksi overload bengkel"
+                title="Show daily resource allocation and detect workshop overload"
               >
                 <Users className="h-3.5 w-3.5 shrink-0" />
                 <span>Resource Load</span>
@@ -4815,16 +4815,16 @@ export default function GanttView({
                         rightScrollRef.current.scrollTop = rowIdx * 32;
                         setSelectedRowId(firstConflictingId);
                         const rowConflicts = dependencyViolationsMap.get(firstConflictingId);
-                        setToastMsg(`Konflik Jadwal pada "${rows[rowIdx].name}": ${rowConflicts?.[0]?.reason || ''}. Klik 'Smart Schedule' untuk menyelaraskan.`);
+                        setToastMsg(`Schedule conflict on "${rows[rowIdx].name}": ${rowConflicts?.[0]?.reason || ''}. Click 'Smart Schedule' to resolve.`);
                         setTimeout(() => setToastMsg(null), 6000);
                       }
                     }
                   }}
                   className="flex items-center gap-1.5 px-2.5 rounded-lg bg-red-500/15 hover:bg-red-500/25 text-red-600 dark:text-red-400 border border-red-500/50 shadow-xs transition-all cursor-pointer font-extrabold uppercase tracking-wider text-[10px] font-condensed whitespace-nowrap shrink-0 h-[30px] animate-pulse"
-                  title={`${totalDependencyConflictsCount} task memiliki bentrok dependensi jadwal. Klik untuk lompat ke konflik pertama.`}
+                  title={`${totalDependencyConflictsCount} tasks have dependency schedule conflicts. Click to jump to the first conflict.`}
                 >
                   <AlertTriangle className="h-3.5 w-3.5 text-red-500 shrink-0" />
-                  <span>{totalDependencyConflictsCount} Bentrok</span>
+                  <span>{totalDependencyConflictsCount} Conflicts</span>
                 </button>
               )}
 
@@ -4840,20 +4840,20 @@ export default function GanttView({
                     setIsPresetDropdownOpen(false);
                   }}
                   className="flex items-center gap-1.5 px-2.5 rounded-lg border border-base-border bg-base-surface hover:bg-base-surface2 transition-all cursor-pointer font-bold uppercase tracking-wider text-[10px] font-condensed text-base-muted2 hover:text-base-text h-[30px] whitespace-nowrap shrink-0"
-                  title="Atur preferensi lapisan tampilan Gantt (Panah, Progres, Kurva-S, dll)"
+                  title="Configure Gantt display layers (Arrows, Progress, S-Curve, etc.)"
                 >
                   <Layers className="h-3.5 w-3.5 shrink-0" />
-                  <span>Lapisan</span>
+                  <span>Layers</span>
                   <ChevronDown className="h-3 w-3 shrink-0" />
                 </button>
                 {isPrefsDropdownOpen && (
                   <div className={`absolute ${prefsAlignRight ? 'right-0' : 'left-0'} top-full mt-1.5 w-56 bg-base-surface border border-base-border rounded-xl shadow-xl p-3.5 z-[160] space-y-2.5 font-sans`}>
                     <div className="text-[10px] font-condensed font-extrabold uppercase tracking-widest text-base-muted pb-1 border-b border-base-border/50">
-                      Lapisan Tampilan Gantt
+                      Gantt Display Layers
                     </div>
 
                     <label className="flex items-center justify-between cursor-pointer group py-0.5">
-                      <span className="text-xs font-semibold text-base-muted2 group-hover:text-base-text transition-colors">Panah Dependensi</span>
+                      <span className="text-xs font-semibold text-base-muted2 group-hover:text-base-text transition-colors">Dependency Arrows</span>
                       <input
                         type="checkbox"
                         checked={showArrows}
@@ -4863,7 +4863,7 @@ export default function GanttView({
                     </label>
 
                     <label className="flex items-center justify-between cursor-pointer group py-0.5">
-                      <span className="text-xs font-semibold text-base-muted2 group-hover:text-base-text transition-colors">Bar Progres (%)</span>
+                      <span className="text-xs font-semibold text-base-muted2 group-hover:text-base-text transition-colors">Progress Bars (%)</span>
                       <input
                         type="checkbox"
                         checked={showProgress}
@@ -4883,7 +4883,7 @@ export default function GanttView({
                     </label>
 
                     <label className="flex items-center justify-between cursor-pointer group py-0.5">
-                      <span className="text-xs font-semibold text-base-muted2 group-hover:text-base-text transition-colors">Kurva-S (S-Curve)</span>
+                      <span className="text-xs font-semibold text-base-muted2 group-hover:text-base-text transition-colors">S-Curve</span>
                       <input
                         type="checkbox"
                         checked={showSCurve}
@@ -4893,7 +4893,7 @@ export default function GanttView({
                     </label>
 
                     <label className="flex items-center justify-between cursor-pointer group py-0.5">
-                      <span className="text-xs font-semibold text-base-muted2 group-hover:text-base-text transition-colors">Beban Resource</span>
+                      <span className="text-xs font-semibold text-base-muted2 group-hover:text-base-text transition-colors">Resource Load</span>
                       <input
                         type="checkbox"
                         checked={showResourceLoad}
@@ -4904,8 +4904,8 @@ export default function GanttView({
 
                     <label className="flex items-center justify-between cursor-pointer group py-0.5">
                       <div className="flex flex-col">
-                        <span className="text-xs font-semibold text-base-muted2 group-hover:text-base-text transition-colors">Jam Kerja Plan vs Aktual</span>
-                        <span className="text-[8.5px] text-base-muted font-mono">Integrasi Timesheet</span>
+                        <span className="text-xs font-semibold text-base-muted2 group-hover:text-base-text transition-colors">Plan vs Actual Hours</span>
+                        <span className="text-[8.5px] text-base-muted font-mono">Timesheet Integration</span>
                       </div>
                       <input
                         type="checkbox"
@@ -4917,8 +4917,8 @@ export default function GanttView({
 
                     <label className="flex items-center justify-between cursor-pointer group py-0.5">
                       <div className="flex flex-col">
-                        <span className="text-xs font-semibold text-base-muted2 group-hover:text-base-text transition-colors">Tampilkan Baseline</span>
-                        <span className="text-[8.5px] text-base-muted font-mono">Target Rencana vs Aktual</span>
+                        <span className="text-xs font-semibold text-base-muted2 group-hover:text-base-text transition-colors">Show Baseline</span>
+                        <span className="text-[8.5px] text-base-muted font-mono">Planned Target vs Actual</span>
                       </div>
                       <input
                         type="checkbox"
@@ -4940,15 +4940,15 @@ export default function GanttView({
         <div className="bg-emerald-600 text-white text-xs px-4 py-1.5 flex items-center justify-between font-medium shadow-sm animate-fade-in shrink-0 z-20 border-b border-emerald-700 rounded-lg mb-1.5">
           <div className="flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-white animate-ping shrink-0" />
-            <span className="font-bold font-condensed uppercase tracking-wider text-xs">Mode Tarik Relasi Aktif</span>
-            <span className="text-emerald-100 hidden sm:inline text-[11px]">— Seret dari titik ujung task (biru=mulai, hijau=selesai) ke task tujuan, atau klik (✕) pada garis untuk memutus relasi.</span>
+            <span className="font-bold font-condensed uppercase tracking-wider text-xs">Link Drawing Mode Active</span>
+            <span className="text-emerald-100 hidden sm:inline text-[11px]">— Drag from a task endpoint (blue=start, green=finish) to the target task, or click (✕) on a line to disconnect.</span>
           </div>
           <button
             type="button"
             onClick={() => setConnectMode(false)}
             className="px-2.5 py-0.5 bg-emerald-800 hover:bg-emerald-900 rounded font-bold text-[10px] uppercase tracking-wide transition-colors cursor-pointer shrink-0"
           >
-            Keluar (Esc)
+            Exit (Esc)
           </button>
         </div>
       )}
@@ -4959,20 +4959,20 @@ export default function GanttView({
           <div className="flex flex-wrap items-center gap-3 text-base-text">
             <span className="font-condensed font-extrabold text-base-red uppercase tracking-wider flex items-center gap-1.5 shrink-0">
               <span className="w-1.5 h-1.5 rounded-full bg-base-red animate-pulse" />
-              Ringkasan Critical Path
+              Critical Path Summary
             </span>
             <div className="hidden sm:block w-[1px] h-3 bg-base-border" />
             <div className="flex items-center gap-1 font-semibold text-base-muted2 text-[11px]">
-              <span>Task Kritis:</span>
+              <span>Critical Tasks:</span>
               <span className="font-mono font-bold text-base-red bg-base-red-dim/30 px-1.5 py-0.5 rounded text-[10px] tabular-nums">
                 {criticalPathIds.size}
               </span>
             </div>
             <div className="hidden sm:block w-[1px] h-3 bg-base-border" />
             <div className="flex items-center gap-1 font-semibold text-base-muted2 text-[11px]">
-              <span>Panjang Rantai Kritis:</span>
+              <span>Critical Chain Length:</span>
               <span className="font-mono font-extrabold text-base-text text-[11px] tabular-nums">
-                {criticalChainLength} hari
+                {criticalChainLength} days
               </span>
             </div>
           </div>
@@ -4982,7 +4982,7 @@ export default function GanttView({
               onClick={jumpToFirstCriticalTask}
               className="flex items-center gap-1 px-2.5 py-1 bg-base-red text-white font-condensed font-bold uppercase tracking-wider text-[10px] rounded hover:bg-opacity-90 cursor-pointer transition-colors shrink-0"
             >
-              <span>Lompat ke task kritis pertama</span>
+              <span>Jump to first critical task</span>
               <span>→</span>
             </button>
           )}
@@ -4994,8 +4994,8 @@ export default function GanttView({
         <div className="flex flex-wrap items-center gap-3">
           <span className="flex items-center gap-1"><span className="text-[10px]">🔴</span> Critical Path</span>
           <span className="flex items-center gap-1"><span className="text-[10px]">🔵</span> On Track</span>
-          <span className="flex items-center gap-1"><span className="text-[10px]">🟡</span> Terlambat</span>
-          <span className="flex items-center gap-1"><span className="text-[10px]">🟢</span> Selesai</span>
+          <span className="flex items-center gap-1"><span className="text-[10px]">🟡</span> Overdue</span>
+          <span className="flex items-center gap-1"><span className="text-[10px]">🟢</span> Completed</span>
           {showBaseline && (
             <span className="flex items-center gap-1.5">
               <span className="inline-block w-3.5 h-2 rounded-xs bg-slate-400/60 dark:bg-slate-500/60 border border-slate-500/80 shadow-2xs" />
@@ -5003,13 +5003,13 @@ export default function GanttView({
             </span>
           )}
           <span className="hidden xl:inline text-[10px] text-base-muted border-l border-base-border pl-2.5">
-            Tips: Klik kolom <strong className="font-mono text-base-text">% Comp</strong> untuk edit progres langsung
+            Tip: Click the <strong className="font-mono text-base-text">% Comp</strong> column to edit progress inline
           </span>
         </div>
 
         {showHoursTracking && (
           <div className="flex flex-wrap items-center gap-2.5 text-[10px] font-mono tabular-nums xl:border-l xl:border-base-border xl:pl-3">
-            <span className="text-base-muted hidden sm:inline">Jam Kerja:</span>
+            <span className="text-base-muted hidden sm:inline">Work Hours:</span>
             <span className="text-indigo-600 dark:text-indigo-400 font-bold">
               Plan {totalHoursStats.plan.toFixed(1)}h
             </span>
@@ -5034,21 +5034,21 @@ export default function GanttView({
         <div className="flex flex-wrap items-center justify-start gap-2 px-3 py-1.5 bg-base-accent/10 border border-base-accent/40 rounded-lg mb-1.5 text-xs shrink-0 animate-fade-in">
           <div className="flex items-center gap-1.5 font-condensed font-extrabold uppercase tracking-wider text-base-accent shrink-0">
             <CheckSquare className="h-3.5 w-3.5 shrink-0" />
-            <span className="tabular-nums">{selectedTaskIds.size} Task Dipilih</span>
+            <span className="tabular-nums">{selectedTaskIds.size} Tasks Selected</span>
           </div>
 
           <div className="hidden sm:block w-[1px] h-4 bg-base-accent/30 shrink-0" />
 
           {/* Quick Day Shift Buttons */}
           <div className="flex items-center gap-1 shrink-0">
-            <span className="text-[10px] font-condensed font-bold uppercase text-base-muted2 mr-0.5">Geser:</span>
+            <span className="text-[10px] font-condensed font-bold uppercase text-base-muted2 mr-0.5">Shift:</span>
             {([-7, -1, 1, 7] as const).map((delta) => (
               <button
                 key={delta}
                 type="button"
                 onClick={() => handleBulkShiftDates(delta)}
                 className="px-2 py-1 rounded border border-base-border bg-base-surface hover:bg-base-accent hover:text-white hover:border-base-accent text-[10px] font-mono font-bold transition-colors cursor-pointer whitespace-nowrap tabular-nums"
-                title={`Geser tanggal mulai & selesai ${delta > 0 ? `+${delta}` : delta} hari`}
+                title={`Shift start & finish dates by ${delta > 0 ? `+${delta}` : delta} days`}
               >
                 {delta > 0 ? `+${delta}d` : `${delta}d`}
               </button>
@@ -5059,7 +5059,7 @@ export default function GanttView({
                 value={bulkShiftDaysInput}
                 onChange={(e) => setBulkShiftDaysInput(e.target.value)}
                 className="w-12 px-1.5 py-0.5 rounded border border-base-border bg-base-surface text-[11px] font-mono font-bold text-center outline-none focus:border-base-accent"
-                title="Jumlah hari pergeseran (positif=maju, negatif=mundur)"
+                title="Number of days to shift (positive=forward, negative=backward)"
               />
               <button
                 type="button"
@@ -5069,7 +5069,7 @@ export default function GanttView({
                 }}
                 className="px-2 py-1 rounded bg-base-accent text-white hover:bg-base-accent/90 text-[10px] font-condensed font-extrabold uppercase tracking-wider cursor-pointer whitespace-nowrap"
               >
-                Terapkan
+                Apply
               </button>
             </div>
           </div>
@@ -5085,14 +5085,14 @@ export default function GanttView({
               }
             }}
             className="px-2 py-1 rounded border border-base-border bg-base-surface text-[11px] font-semibold text-base-text outline-none focus:border-base-accent cursor-pointer"
-            title="Ubah status semua task yang dipilih sekaligus"
+            title="Change status of all selected tasks at once"
           >
-            <option value="">Ubah Status Masal...</option>
-            <option value="not_started">Belum Mulai</option>
+            <option value="">Bulk Status Change...</option>
+            <option value="not_started">Not Started</option>
             <option value="on_track">On Track</option>
-            <option value="verify">Verifikasi / QC</option>
-            <option value="delayed">Terlambat</option>
-            <option value="complete">Selesai (100%)</option>
+            <option value="verify">Verify / QC</option>
+            <option value="delayed">Delayed</option>
+            <option value="complete">Completed (100%)</option>
           </select>
 
           {/* Batch PIC Assignment */}
@@ -5108,7 +5108,7 @@ export default function GanttView({
                   handleBulkAssignPic(bulkPicInput);
                 }
               }}
-              placeholder="Assign PIC masal..."
+              placeholder="Bulk assign PIC..."
               className="w-32 px-2 py-1 rounded border border-base-border bg-base-surface text-[11px] text-base-text outline-none focus:border-base-accent"
             />
             <datalist id="gantt-bulk-pics">
@@ -5132,7 +5132,7 @@ export default function GanttView({
             className="ml-auto px-2 py-1 rounded border border-base-border bg-base-surface hover:text-base-red text-[10px] font-condensed font-bold uppercase tracking-wider text-base-muted2 cursor-pointer flex items-center gap-1 whitespace-nowrap shrink-0"
           >
             <X className="h-3 w-3 shrink-0" />
-            <span>Batal Pilih</span>
+            <span>Deselect</span>
           </button>
         </div>
       )}
@@ -5254,7 +5254,7 @@ export default function GanttView({
           }`}
           onMouseDown={handleSplitterMouseDown}
           onDoubleClick={handleSplitterDoubleClick}
-          title="Geser (Drag) untuk mengubah lebar tabel | Double-click untuk Auto-Fit | Klik tombol panah untuk Ciutkan/Lebarkan"
+          title="Drag to resize table width | Double-click to Auto-Fit | Click arrow button to Collapse/Expand"
         >
           {/* Quick Collapse / Expand Toggle Button on Splitter */}
           <button
@@ -5262,7 +5262,7 @@ export default function GanttView({
             onClick={handleToggleCollapseTable}
             onMouseDown={(e) => e.stopPropagation()}
             className="absolute top-2 w-5 h-6 rounded-md bg-base-surface border border-base-border shadow-xs flex items-center justify-center text-base-muted hover:text-base-accent hover:border-base-accent transition-all cursor-pointer z-40 hover:scale-110 active:scale-95"
-            title={leftPanelWidth <= 120 ? "Lebarkan Tabel (Buka)" : "Ciutkan Tabel (Fokus ke Timeline)"}
+            title={leftPanelWidth <= 120 ? "Expand Table" : "Collapse Table (Focus on Timeline)"}
           >
             {leftPanelWidth <= 120 ? (
               <ChevronRight className="w-3.5 h-3.5" />
@@ -5407,12 +5407,12 @@ export default function GanttView({
                         const rowIdx = allRows.findIndex(r => r.id === t.taskId);
                         if (rowIdx >= 0 && rightScrollRef.current) {
                           rightScrollRef.current.scrollTop = rowIdx * 32;
-                          setToastMsg(`Melompat ke task: ${t.taskName}`);
+                          setToastMsg(`Jumped to task: ${t.taskName}`);
                           setTimeout(() => setToastMsg(null), 3000);
                         }
                       }}
                       className="p-1.5 rounded bg-base-surface2 border border-base-border/60 hover:border-indigo-500 hover:bg-indigo-500/10 cursor-pointer transition-all text-[11px] flex items-center justify-between group"
-                      title="Klik untuk lompat ke task ini pada Gantt chart di atas"
+                      title="Click to jump to this task on the Gantt chart above"
                     >
                       <div className="flex items-center gap-1.5 min-w-0 pr-2">
                         <span className="font-mono text-[10px] font-bold text-indigo-500">[{t.wbs}]</span>
@@ -5578,7 +5578,7 @@ export default function GanttView({
               type="button"
               onClick={() => setToastMsg(null)}
               className="p-0.5 rounded hover:bg-base-surface3 text-base-muted hover:text-base-text cursor-pointer shrink-0"
-              title="Tutup"
+              title="Close"
             >
               <X className="h-3.5 w-3.5" />
             </button>
@@ -5591,7 +5591,7 @@ export default function GanttView({
           data-export-hide="true"
           onClick={() => setIsFilterDrawerOpen(true)}
           className="fixed bottom-5 md:bottom-12 right-5 z-[220] flex items-center gap-2 px-3.5 py-2.5 rounded-full bg-[#9b1c2e] hover:bg-[#821524] text-white shadow-xl border border-white/15 font-condensed font-extrabold uppercase tracking-wider text-xs cursor-pointer transition-all active:scale-95 print:hidden whitespace-nowrap"
-          title="Buka panel View & Filter Gantt (Akses cepat semua kontrol di layar mana pun)"
+          title="Open Gantt View & Filter panel (Quick access to all controls on any screen size)"
         >
           <SlidersHorizontal className="h-4 w-4 shrink-0" />
           <span>View & Filter</span>
@@ -5673,7 +5673,7 @@ export default function GanttView({
                 rightScrollRef.current.scrollTop = rowIdx * 32;
                 setSelectedRowId(firstConflictingId);
                 const rowConflicts = dependencyViolationsMap.get(firstConflictingId);
-                setToastMsg(`Konflik Jadwal pada "${rows[rowIdx].name}": ${rowConflicts?.[0]?.reason || ''}. Klik 'Smart Schedule' untuk menyelaraskan.`);
+                setToastMsg(`Schedule conflict on "${rows[rowIdx].name}": ${rowConflicts?.[0]?.reason || ''}. Click 'Smart Schedule' to resolve.`);
               }
             }
           }}
@@ -5821,7 +5821,7 @@ export default function GanttView({
                           }
                           savePredecessorsDirect(tgtR.id, nextDeps);
 
-                          setToastMsg(`Relasi dibuat: ${srcR.wbs} → ${tgtR.wbs} (${pendingDepType}${pendingDepLag ? `+${pendingDepLag}` : ''})`);
+                          setToastMsg(`Link created: ${srcR.wbs} → ${tgtR.wbs} (${pendingDepType}${pendingDepLag ? `+${pendingDepLag}` : ''})`);
                           setTimeout(() => setToastMsg(null), 3000);
                         }
                       }
@@ -5829,14 +5829,14 @@ export default function GanttView({
                     }}
                     className="flex-1 bg-green-600 hover:bg-green-700 text-white py-1.5 rounded font-bold transition-colors shadow-sm cursor-pointer"
                   >
-                    {isAlreadyLinked ? 'Perbarui Relasi' : 'Tambah Relasi'}
+                    {isAlreadyLinked ? 'Update Link' : 'Add Link'}
                   </button>
                   <button
                     type="button"
                     onClick={() => setPendingConnect(null)}
                     className="px-3 bg-base-surface2 hover:bg-base-surface3 text-base-text border border-base-border py-1.5 rounded font-bold transition-all cursor-pointer"
                   >
-                    Batal
+                    Cancel
                   </button>
                 </div>
               </div>
@@ -5867,7 +5867,7 @@ export default function GanttView({
                     <Link className="h-4 w-4" />
                   </div>
                   <div>
-                    <h3 className="font-condensed font-extrabold text-sm text-base-text tracking-tight uppercase">Dependensi Task</h3>
+                    <h3 className="font-condensed font-extrabold text-sm text-base-text tracking-tight uppercase">Task Dependencies</h3>
                     <p className="text-[10px] text-base-muted font-bold font-mono">WBS {targetRow.wbs} — {targetRow.name}</p>
                   </div>
                 </div>
@@ -5886,7 +5886,7 @@ export default function GanttView({
               <div className="flex-1 overflow-y-auto p-4 space-y-5">
                 {/* Active Predecessors List */}
                 <div>
-                  <h4 className="text-[10px] uppercase font-extrabold text-base-muted tracking-wider mb-2 font-condensed">Predecessor Aktif</h4>
+                  <h4 className="text-[10px] uppercase font-extrabold text-base-muted tracking-wider mb-2 font-condensed">Active Predecessors</h4>
                   {targetRow.predecessors && targetRow.predecessors.length > 0 ? (
                     <div className="space-y-2">
                       {targetRow.predecessors.map((dep: any) => {
@@ -5905,9 +5905,9 @@ export default function GanttView({
                                 <span className="text-[11px] font-bold truncate text-base-text">{predRow.name}</span>
                               </div>
                               <div className="mt-1 text-[9px] text-base-muted font-mono">
-                                Tipe: <span className="text-base-text font-bold">{dep.type}</span>
+                                Type: <span className="text-base-text font-bold">{dep.type}</span>
                                 {dep.lag ? ` | Lag: ` : ''}
-                                {dep.lag ? <span className="text-base-text font-bold">{dep.lag}h</span> : ''}
+                                {dep.lag ? <span className="text-base-text font-bold">{dep.lag}d</span> : ''}
                               </div>
                             </div>
                             
@@ -5917,7 +5917,7 @@ export default function GanttView({
                                 handleDeletePredecessor(dep.key);
                               }}
                               className="p-1.5 text-base-muted hover:text-base-red hover:bg-base-red-dim/20 rounded-md transition-all cursor-pointer"
-                              title="Hapus relasi dependensi"
+                              title="Remove dependency link"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                             </button>
@@ -5927,7 +5927,7 @@ export default function GanttView({
                     </div>
                   ) : (
                     <div className="text-center py-4 bg-base-surface2/50 border border-dashed border-base-border rounded-lg text-[10px] text-base-muted font-bold font-condensed">
-                      Belum ada predecessor aktif untuk task ini.
+                      No active predecessors for this task yet.
                     </div>
                   )}
                 </div>
@@ -5937,14 +5937,14 @@ export default function GanttView({
 
                 {/* Search & Add Section */}
                 <div>
-                  <h4 className="text-[10px] uppercase font-extrabold text-base-muted tracking-wider mb-2 font-condensed">Hubungkan Predecessor Baru</h4>
+                  <h4 className="text-[10px] uppercase font-extrabold text-base-muted tracking-wider mb-2 font-condensed">Link New Predecessor</h4>
                   
                   {/* Search Input */}
                   <div className="relative flex items-center mb-3">
                     <Search className="absolute left-2.5 h-3.5 w-3.5 text-base-muted pointer-events-none" />
                     <input
                       type="text"
-                      placeholder="Cari task berdasarkan nama atau WBS..."
+                      placeholder="Search tasks by name or WBS..."
                       value={depPanelSearch}
                       onChange={(e) => setDepPanelSearch(e.target.value)}
                       className="w-full bg-base-surface2 border border-base-border rounded-lg pl-8 pr-3 py-1.5 text-xs outline-none focus:border-base-accent font-medium text-base-text"
@@ -5968,7 +5968,7 @@ export default function GanttView({
                     if (available.length === 0) {
                       return (
                         <div className="text-center py-4 text-[10px] text-base-muted font-bold font-condensed">
-                          Tidak ada task yang sesuai.
+                          No matching tasks found.
                         </div>
                       );
                     }
@@ -6033,13 +6033,13 @@ export default function GanttView({
                                   savePredecessorsDirect(targetRow.id, nextDeps);
                                   setDepPanelSearch('');
                                   
-                                  setToastMsg(`Predecessor ditambahkan: ${r.wbs} → ${targetRow.wbs}`);
+                                  setToastMsg(`Predecessor added: ${r.wbs} → ${targetRow.wbs}`);
                                   setTimeout(() => setToastMsg(null), 3000);
                                 }}
                                 className="ml-auto flex items-center gap-1 px-2 py-0.5 bg-base-accent text-white hover:bg-base-accent/90 transition-all rounded text-[9px] font-bold uppercase cursor-pointer"
                               >
                                 <Plus className="h-2.5 w-2.5" />
-                                <span>Hubungkan</span>
+                                <span>Link</span>
                               </button>
                             </div>
                           </div>
@@ -6065,10 +6065,10 @@ export default function GanttView({
             const baseD = parseLocalDate(currentTargetProj.baselineFinish);
             const diffDays = Math.round((actD.getTime() - baseD.getTime()) / (1000 * 60 * 60 * 24));
             if (diffDays > 0) {
-              varianceText = `+${diffDays} hari terlambat dari rencana`;
+              varianceText = `+${diffDays} days behind plan`;
               varianceClass = 'text-red-500 font-bold';
             } else if (diffDays < 0) {
-              varianceText = `${Math.abs(diffDays)} hari lebih cepat dari rencana`;
+              varianceText = `${Math.abs(diffDays)} days ahead of plan`;
               varianceClass = 'text-emerald-500 font-bold';
             }
           }
@@ -6087,10 +6087,10 @@ export default function GanttView({
                     </div>
                     <div>
                       <h3 className="text-base font-extrabold font-condensed uppercase tracking-wide">
-                        Pengelola Baseline Proyek
+                        Project Baseline Manager
                       </h3>
                       <p className="text-xs text-base-muted font-sans">
-                        Atur target jadwal komitmen rencana proyek & sub-assembly
+                        Configure target baseline schedules for projects &amp; sub-assemblies
                       </p>
                     </div>
                   </div>
@@ -6109,7 +6109,7 @@ export default function GanttView({
                   {projectsList.length > 1 && (
                     <div>
                       <label className="block text-[11px] font-bold text-base-muted uppercase tracking-wider mb-1 font-condensed">
-                        Pilih Target Proyek:
+                        Select Target Project:
                       </label>
                       <select
                         value={currentTargetProj?.id || ''}
@@ -6118,7 +6118,7 @@ export default function GanttView({
                       >
                         {projectsList.map(p => (
                           <option key={p.id} value={p.id}>
-                            {p.name} {p.baselineStart ? `(Baseline: ${p.baselineStart})` : '(Belum ada baseline)'}
+                            {p.name} {p.baselineStart ? `(Baseline: ${p.baselineStart})` : '(No baseline yet)'}
                           </option>
                         ))}
                       </select>
@@ -6130,12 +6130,12 @@ export default function GanttView({
                     <div className="p-4 rounded-xl bg-slate-500/10 border border-slate-500/20 space-y-2">
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-bold text-base-muted font-condensed uppercase tracking-wider">
-                          Status Baseline: {currentTargetProj.name}
+                          Baseline Status: {currentTargetProj.name}
                         </span>
                         <span className={`text-[10px] font-mono px-2 py-0.5 rounded-full font-bold ${
                           hasBaseline ? 'bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30' : 'bg-amber-500/20 text-amber-600 border border-amber-500/30'
                         }`}>
-                          {hasBaseline ? 'Terkunci (Active)' : 'Belum Dikunci'}
+                          {hasBaseline ? 'Locked (Active)' : 'Not Locked'}
                         </span>
                       </div>
                       
@@ -6149,7 +6149,7 @@ export default function GanttView({
                           <div className="font-extrabold text-base-text">{currentTargetProj.baselineFinish || '—'}</div>
                         </div>
                         <div className="bg-base-surface p-2 rounded-lg border border-base-border col-span-2 sm:col-span-1">
-                          <div className="text-[9px] text-base-muted uppercase font-sans font-bold">Deviasi / Variance</div>
+                          <div className="text-[9px] text-base-muted uppercase font-sans font-bold">Variance</div>
                           <div className={`text-xs ${varianceClass}`}>{varianceText}</div>
                         </div>
                       </div>
@@ -6162,10 +6162,10 @@ export default function GanttView({
                       <div>
                         <div className="text-xs font-extrabold uppercase font-condensed text-base-text flex items-center gap-1.5">
                           <BookmarkPlus className="h-4 w-4 text-emerald-500 shrink-0" />
-                          <span>1. Kunci Baseline dari Jadwal Saat Ini</span>
+                          <span>1. Lock Baseline from Current Schedule</span>
                         </div>
                         <p className="text-[11px] text-base-muted mt-0.5">
-                          Salin seluruh tanggal jadwal aktual saat ini (proyek, sub-assembly, task) menjadi target rencana Baseline baru.
+                          Copy all current actual schedule dates (project, sub-assemblies, tasks) as the new Baseline plan target.
                         </p>
                       </div>
                       <button
@@ -6177,7 +6177,7 @@ export default function GanttView({
                         }}
                         className="px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-condensed font-extrabold uppercase tracking-wider shrink-0 transition-all cursor-pointer shadow-xs active:scale-95"
                       >
-                        Kunci Sekarang
+                        Lock Now
                       </button>
                     </div>
                   </div>
@@ -6187,10 +6187,10 @@ export default function GanttView({
                     <div>
                       <div className="text-xs font-extrabold uppercase font-condensed text-base-text flex items-center gap-1.5">
                         <Clock className="h-4 w-4 text-blue-500 shrink-0" />
-                        <span>2. Geser Jadwal Baseline (+ / - Hari)</span>
+                        <span>2. Shift Baseline Schedule (+ / - Days)</span>
                       </div>
                       <p className="text-[11px] text-base-muted mt-0.5">
-                        Jika ada kesepakatan penyesuaian target atau addendum, geser seluruh tanggal baseline proyek sekaligus tanpa mengubah tanggal satu per satu.
+                        If a schedule revision or addendum is agreed, shift all baseline dates for this project together at once.
                       </p>
                     </div>
 
@@ -6202,7 +6202,7 @@ export default function GanttView({
                           onChange={(e) => setShiftDaysInput(parseInt(e.target.value, 10) || 0)}
                           className="w-16 bg-transparent text-xs font-mono font-bold text-center outline-none"
                         />
-                        <span className="text-[10px] text-base-muted font-bold">Hari</span>
+                        <span className="text-[10px] text-base-muted font-bold">Days</span>
                       </div>
 
                       <div className="flex items-center gap-1">
@@ -6211,21 +6211,21 @@ export default function GanttView({
                           onClick={() => setShiftDaysInput(-7)}
                           className="px-2 py-1 bg-base-surface2 hover:bg-base-surface3 border border-base-border rounded-lg text-[10px] font-mono font-bold cursor-pointer"
                         >
-                          -7 hr
+                          -7d
                         </button>
                         <button
                           type="button"
                           onClick={() => setShiftDaysInput(7)}
                           className="px-2 py-1 bg-base-surface2 hover:bg-base-surface3 border border-base-border rounded-lg text-[10px] font-mono font-bold cursor-pointer"
                         >
-                          +7 hr
+                          +7d
                         </button>
                         <button
                           type="button"
                           onClick={() => setShiftDaysInput(14)}
                           className="px-2 py-1 bg-base-surface2 hover:bg-base-surface3 border border-base-border rounded-lg text-[10px] font-mono font-bold cursor-pointer"
                         >
-                          +14 hr
+                          +14d
                         </button>
                       </div>
 
@@ -6238,7 +6238,7 @@ export default function GanttView({
                         }}
                         className="ml-auto px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-condensed font-extrabold uppercase tracking-wider transition-all cursor-pointer shadow-xs active:scale-95"
                       >
-                        Terapkan Pergeseran ({shiftDaysInput > 0 ? `+${shiftDaysInput}` : shiftDaysInput}d)
+                        Apply Shift ({shiftDaysInput > 0 ? `+${shiftDaysInput}` : shiftDaysInput}d)
                       </button>
                     </div>
                   </div>
@@ -6247,8 +6247,8 @@ export default function GanttView({
                   <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/25 flex items-start gap-2.5">
                     <span className="text-base shrink-0">💡</span>
                     <div className="text-[11px] leading-relaxed text-amber-900 dark:text-amber-200">
-                      <strong className="font-extrabold">Ubah Tanggal Baseline Per Baris Task:</strong><br />
-                      Anda juga bisa langsung mengklik tanggal di kolom <span className="font-mono font-bold bg-amber-500/20 px-1 py-0.5 rounded">Base Start</span> atau <span className="font-mono font-bold bg-amber-500/20 px-1 py-0.5 rounded">Base Finish</span> pada tabel di sebelah kiri untuk memilih tanggal secara manual dengan kalender interaktif!
+                      <strong className="font-extrabold">Edit Baseline Dates Per Row:</strong><br />
+                      You can also click dates directly in the <span className="font-mono font-bold bg-amber-500/20 px-1 py-0.5 rounded">Base Start</span> or <span className="font-mono font-bold bg-amber-500/20 px-1 py-0.5 rounded">Base Finish</span> columns on the left grid to pick dates interactively!
                     </div>
                   </div>
 
@@ -6256,7 +6256,7 @@ export default function GanttView({
                   {hasBaseline && currentUser?.role === 'admin' && (
                     <div className="pt-2 border-t border-base-border flex items-center justify-between">
                       <span className="text-[11px] text-base-muted">
-                        Ingin mengosongkan target jadwal baseline?
+                        Need to clear baseline target dates?
                       </span>
                       <button
                         type="button"
@@ -6281,7 +6281,7 @@ export default function GanttView({
                     onClick={() => setBaselineManagerModalOpen(false)}
                     className="px-4 py-1.5 bg-base-surface border border-base-border hover:bg-base-surface3 rounded-xl text-xs font-bold text-base-text transition-colors cursor-pointer"
                   >
-                    Tutup
+                    Close
                   </button>
                 </div>
               </div>
@@ -6307,7 +6307,7 @@ export default function GanttView({
                       </span>
                     </h3>
                     <p className="text-[11px] text-base-muted font-normal">
-                      Critical Path Method — Forward & Backward Pass Execution Report
+                      Critical Path Method — Forward &amp; Backward Pass Execution Report
                     </p>
                   </div>
                 </div>
@@ -6326,7 +6326,7 @@ export default function GanttView({
                 <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center gap-2.5 text-emerald-700 dark:text-emerald-300">
                   <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-500" />
                   <div className="text-[11px] leading-relaxed">
-                    <span className="font-bold">Penjadwalan Berhasil Dihitung.</span> Jaringan dependensi (FS, SS, FF, SF) dan tenggat waktu telah disinkronkan secara matematis.
+                    <span className="font-bold">Schedule Successfully Calculated.</span> Dependency network (FS, SS, FF, SF) and dates are mathematically synchronized.
                   </div>
                 </div>
 
@@ -6335,49 +6335,49 @@ export default function GanttView({
                   <div className="p-2.5 rounded-xl bg-base-surface2 border border-base-border flex flex-col">
                     <span className="text-[10px] text-base-muted uppercase font-condensed font-bold">Data Date</span>
                     <span className="text-sm font-mono font-black text-base-text mt-0.5">{p6ModalData.dataDate}</span>
-                    <span className="text-[9px] text-base-muted/70">Waktu acuan CPM</span>
+                    <span className="text-[9px] text-base-muted/70">CPM reference date</span>
                   </div>
 
                   <div className="p-2.5 rounded-xl bg-base-surface2 border border-base-border flex flex-col">
-                    <span className="text-[10px] text-base-muted uppercase font-condensed font-bold">Total Aktivitas</span>
+                    <span className="text-[10px] text-base-muted uppercase font-condensed font-bold">Total Activities</span>
                     <span className="text-sm font-mono font-black text-base-text mt-0.5">{p6ModalData.totalTasks}</span>
-                    <span className="text-[9px] text-base-muted/70">Elemen WBS terjadwal</span>
+                    <span className="text-[9px] text-base-muted/70">Scheduled WBS elements</span>
                   </div>
 
                   <div className="p-2.5 rounded-xl bg-red-500/10 border border-red-500/30 flex flex-col">
-                    <span className="text-[10px] text-red-600 dark:text-red-400 uppercase font-condensed font-bold">Aktivitas Kritis</span>
+                    <span className="text-[10px] text-red-600 dark:text-red-400 uppercase font-condensed font-bold">Critical Activities</span>
                     <span className="text-sm font-mono font-black text-red-600 dark:text-red-400 mt-0.5">{p6ModalData.criticalCount}</span>
-                    <span className="text-[9px] text-red-600/70 dark:text-red-400/70">Total Float = 0 hari</span>
+                    <span className="text-[9px] text-red-600/70 dark:text-red-400/70">Total Float = 0 days</span>
                   </div>
 
                   <div className="p-2.5 rounded-xl bg-base-surface2 border border-base-border flex flex-col">
                     <span className="text-[10px] text-base-muted uppercase font-condensed font-bold">Longest Path</span>
-                    <span className="text-sm font-mono font-black text-base-text mt-0.5">{p6ModalData.longestPath} Hari</span>
-                    <span className="text-[9px] text-base-muted/70">Durasi rantai kritis</span>
+                    <span className="text-sm font-mono font-black text-base-text mt-0.5">{p6ModalData.longestPath} Days</span>
+                    <span className="text-[9px] text-base-muted/70">Critical chain duration</span>
                   </div>
 
                   <div className="p-2.5 rounded-xl bg-base-surface2 border border-base-border flex flex-col">
-                    <span className="text-[10px] text-base-muted uppercase font-condensed font-bold">Jadwal Disesuaikan</span>
+                    <span className="text-[10px] text-base-muted uppercase font-condensed font-bold">Shifted Schedules</span>
                     <span className="text-sm font-mono font-black text-amber-600 dark:text-amber-400 mt-0.5">{p6ModalData.shiftedCount}</span>
-                    <span className="text-[9px] text-base-muted/70">Tanggal bergeser logis</span>
+                    <span className="text-[9px] text-base-muted/70">Dates adjusted logically</span>
                   </div>
 
                   <div className="p-2.5 rounded-xl bg-base-surface2 border border-base-border flex flex-col">
-                    <span className="text-[10px] text-base-muted uppercase font-condensed font-bold">Loop Sirkular</span>
+                    <span className="text-[10px] text-base-muted uppercase font-condensed font-bold">Circular Loops</span>
                     <span className="text-sm font-mono font-black text-emerald-600 dark:text-emerald-400 mt-0.5">
-                      {p6ModalData.hasLoops ? 'Terdeteksi' : '0 (Bersih)'}
+                      {p6ModalData.hasLoops ? 'Detected' : '0 (Clean)'}
                     </span>
-                    <span className="text-[9px] text-base-muted/70">Integritas jaringan</span>
+                    <span className="text-[9px] text-base-muted/70">Network integrity</span>
                   </div>
                 </div>
 
                 {/* Explanation */}
                 <div className="p-3 rounded-xl bg-base-surface2/60 border border-base-border text-[11px] text-base-muted space-y-1">
-                  <div className="font-bold text-base-text">Fitur Primavera P6 yang Aktif:</div>
+                  <div className="font-bold text-base-text">Active Primavera P6 Features:</div>
                   <ul className="list-disc list-inside space-y-0.5">
-                    <li><span className="font-medium text-base-text">Bar Merah & Badge CP</span>: Semua aktivitas di jalur kritis otomatis ditandai.</li>
-                    <li><span className="font-medium text-base-text">Total Float (TF) & Free Float (FF)</span>: Nilai float dihitung secara presisi per aktivitas.</li>
-                    <li><span className="font-medium text-base-text">P6 Activity ID</span>: Setiap task memiliki kode unik (misal: A1010, A1020).</li>
+                    <li><span className="font-medium text-base-text">Red Bars &amp; CP Badges</span>: All activities on the critical path are highlighted automatically.</li>
+                    <li><span className="font-medium text-base-text">Total Float (TF) &amp; Free Float (FF)</span>: Float values calculated precisely per activity.</li>
+                    <li><span className="font-medium text-base-text">P6 Activity ID</span>: Every task carries a unique code (e.g., A1010, A1020).</li>
                   </ul>
                 </div>
               </div>
@@ -6389,7 +6389,7 @@ export default function GanttView({
                   onClick={() => setP6ModalData(prev => prev ? { ...prev, isOpen: false } : null)}
                   className="px-4 py-2 bg-base-accent hover:bg-base-accent2 text-white rounded-xl text-xs font-bold transition-all shadow-xs cursor-pointer"
                 >
-                  Lihat Hasil Gantt Chart
+                  View Gantt Chart Results
                 </button>
               </div>
             </div>
@@ -6440,7 +6440,7 @@ export default function GanttView({
                   onClick={() => setBaselineConfirm(null)}
                   className="px-4 py-2 rounded-xl border border-base-border bg-base-surface hover:bg-base-surface3 text-xs font-bold text-base-text transition-colors cursor-pointer"
                 >
-                  Batal
+                  Cancel
                 </button>
                 <button
                   type="button"
@@ -6476,10 +6476,10 @@ export default function GanttView({
                   </div>
                   <div>
                     <h3 className="font-condensed font-extrabold text-sm uppercase tracking-wider text-base-text">
-                      Pratinjau Dampak Smart Schedule
+                      Smart Schedule Impact Preview
                     </h3>
                     <p className="text-[11px] text-base-muted">
-                      Tinjau perubahan jadwal sebelum diterapkan ke proyek Anda
+                      Review schedule adjustments before applying them to your projects
                     </p>
                   </div>
                 </div>
@@ -6496,25 +6496,25 @@ export default function GanttView({
               <div className="p-4 space-y-3 overflow-y-auto flex-1">
                 <div className="grid grid-cols-3 gap-2.5">
                   <div className="p-2.5 rounded-xl bg-base-surface2 border border-base-border flex flex-col">
-                    <span className="text-[10px] text-base-muted uppercase font-condensed font-bold">Task Terdampak</span>
+                    <span className="text-[10px] text-base-muted uppercase font-condensed font-bold">Affected Tasks</span>
                     <span className="text-base font-mono font-black text-amber-600 dark:text-amber-400 mt-0.5">
                       {smartSchedulePreview.totalShiftedCount}
                     </span>
-                    <span className="text-[9px] text-base-muted/80">Bergeser sesuai logika dependensi</span>
+                    <span className="text-[9px] text-base-muted/80">Shifted by dependency logic</span>
                   </div>
                   <div className="p-2.5 rounded-xl bg-base-surface2 border border-base-border flex flex-col">
-                    <span className="text-[10px] text-base-muted uppercase font-condensed font-bold">Proyek Terdampak</span>
+                    <span className="text-[10px] text-base-muted uppercase font-condensed font-bold">Affected Projects</span>
                     <span className="text-base font-mono font-black text-base-text mt-0.5">
                       {smartSchedulePreview.updatedProjects.length}
                     </span>
-                    <span className="text-[9px] text-base-muted/80">Proyek akan diperbarui</span>
+                    <span className="text-[9px] text-base-muted/80">Projects will be updated</span>
                   </div>
                   <div className="p-2.5 rounded-xl bg-base-surface2 border border-base-border flex flex-col">
-                    <span className="text-[10px] text-base-muted uppercase font-condensed font-bold">Pergeseran Maks</span>
+                    <span className="text-[10px] text-base-muted uppercase font-condensed font-bold">Max Shift</span>
                     <span className="text-base font-mono font-black text-base-accent mt-0.5">
                       {smartSchedulePreview.maxDeltaDays > 0 ? `+${smartSchedulePreview.maxDeltaDays}d` : `${smartSchedulePreview.maxDeltaDays}d`}
                     </span>
-                    <span className="text-[9px] text-base-muted/80">Perubahan hari terbesar</span>
+                    <span className="text-[9px] text-base-muted/80">Largest day adjustment</span>
                   </div>
                 </div>
 
@@ -6523,7 +6523,7 @@ export default function GanttView({
                   <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/30 space-y-1.5">
                     <div className="flex items-center gap-1.5 text-xs font-bold text-red-600 dark:text-red-400">
                       <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-                      <span>Peringatan Target Selesai Proyek (Melewati Due Date):</span>
+                      <span>Project Target Completion Warning (Exceeds Due Date):</span>
                     </div>
                     <div className="space-y-1">
                       {smartSchedulePreview.projectImpacts.map(imp => (
@@ -6547,10 +6547,10 @@ export default function GanttView({
                 <div className="border border-base-border rounded-xl overflow-hidden">
                   <div className="bg-base-surface2 px-3 py-2 border-b border-base-border flex items-center justify-between">
                     <span className="text-[10px] font-condensed font-extrabold uppercase tracking-wider text-base-muted2">
-                      Daftar Task yang Akan Bergeser
+                      Tasks to Be Shifted
                     </span>
                     <span className="text-[10px] font-mono text-base-muted">
-                      {smartSchedulePreview.items.length} aktivitas
+                      {smartSchedulePreview.items.length} activities
                     </span>
                   </div>
                   <div className="max-h-[260px] overflow-y-auto divide-y divide-base-border/70">
@@ -6597,7 +6597,7 @@ export default function GanttView({
               {/* Footer */}
               <div className="px-5 py-3 border-t border-base-border bg-base-surface2/50 flex items-center justify-between gap-2 shrink-0">
                 <span className="text-[10px] text-base-muted">
-                  Dapat dibatalkan kapan saja dengan tombol Undo.
+                  Can be reverted anytime with Undo.
                 </span>
                 <div className="flex items-center gap-2">
                   <button
@@ -6605,7 +6605,7 @@ export default function GanttView({
                     onClick={() => setSmartSchedulePreview(null)}
                     className="px-4 py-2 rounded-xl border border-base-border bg-base-surface hover:bg-base-surface3 text-xs font-bold text-base-text transition-colors cursor-pointer"
                   >
-                    Batal
+                    Cancel
                   </button>
                   <button
                     type="button"
@@ -6613,7 +6613,7 @@ export default function GanttView({
                     className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition-all shadow-xs cursor-pointer flex items-center gap-1.5"
                   >
                     <Sparkles className="h-3.5 w-3.5" />
-                    <span>Terapkan Jadwal ({smartSchedulePreview.totalShiftedCount})</span>
+                    <span>Apply Schedule ({smartSchedulePreview.totalShiftedCount})</span>
                   </button>
                 </div>
               </div>
@@ -6628,7 +6628,7 @@ export default function GanttView({
             onClick={() => setQuickAddTarget(null)}
             role="dialog"
             aria-modal="true"
-            aria-label="Tambah Task Cepat"
+            aria-label="Quick Add Task"
           >
             <form
               onSubmit={handleConfirmQuickAddTask}
@@ -6639,7 +6639,7 @@ export default function GanttView({
                 <div className="min-w-0">
                   <h3 className="font-condensed font-black text-sm uppercase tracking-wider text-base-text flex items-center gap-1.5">
                     <Plus className="h-4 w-4 text-emerald-500 shrink-0" />
-                    <span>Tambah Task / Milestone Cepat</span>
+                    <span>Quick Add Task / Milestone</span>
                   </h3>
                   <p className="text-[11px] text-base-muted truncate">
                     {quickAddTarget.projectName} → <strong className="text-base-text">{quickAddTarget.assemblyName}</strong>
@@ -6657,7 +6657,7 @@ export default function GanttView({
               <div className="p-4 space-y-3 text-xs">
                 <div className="space-y-1">
                   <label className="text-[11px] font-condensed font-bold uppercase tracking-wider text-base-muted block">
-                    Nama Aktivitas / Milestone *
+                    Activity / Milestone Name *
                   </label>
                   <input
                     type="text"
@@ -6665,13 +6665,13 @@ export default function GanttView({
                     autoFocus
                     value={quickAddName}
                     onChange={(e) => setQuickAddName(e.target.value)}
-                    placeholder="Contoh: Laser Cutting Plate 12mm"
+                    placeholder="e.g., Laser Cutting Plate 12mm"
                     className="w-full px-3 py-2 rounded-xl border border-base-border bg-base-surface2 text-base-text outline-none focus:border-base-accent font-medium"
                   />
                 </div>
 
                 <label className="flex items-center justify-between px-3 py-2 rounded-xl border border-base-border bg-base-surface2/60 cursor-pointer">
-                  <span className="font-semibold text-base-text">Tandai sebagai Milestone (0 hari)</span>
+                  <span className="font-semibold text-base-text">Mark as Milestone (0 days)</span>
                   <input
                     type="checkbox"
                     checked={quickAddIsMilestone}
@@ -6687,7 +6687,7 @@ export default function GanttView({
                 <div className="grid grid-cols-2 gap-2.5">
                   <div className="space-y-1">
                     <label className="text-[11px] font-condensed font-bold uppercase tracking-wider text-base-muted block">
-                      Tanggal Mulai
+                      Start Date
                     </label>
                     <input
                       type="date"
@@ -6704,7 +6704,7 @@ export default function GanttView({
                   </div>
                   <div className="space-y-1">
                     <label className="text-[11px] font-condensed font-bold uppercase tracking-wider text-base-muted block">
-                      Tanggal Selesai
+                      Finish Date
                     </label>
                     <input
                       type="date"
@@ -6727,7 +6727,7 @@ export default function GanttView({
                       list="gantt-quick-add-pics"
                       value={quickAddAssigned}
                       onChange={(e) => setQuickAddAssigned(e.target.value)}
-                      placeholder="Opsional"
+                      placeholder="Optional"
                       className="w-full px-2.5 py-2 rounded-xl border border-base-border bg-base-surface2 text-base-text outline-none focus:border-base-accent"
                     />
                     <datalist id="gantt-quick-add-pics">
@@ -6738,7 +6738,7 @@ export default function GanttView({
                   </div>
                   <div className="space-y-1">
                     <label className="text-[11px] font-condensed font-bold uppercase tracking-wider text-base-muted block">
-                      Anggaran Jam (Plan)
+                      Budget Hours (Plan)
                     </label>
                     <input
                       type="number"
@@ -6746,7 +6746,7 @@ export default function GanttView({
                       step="0.5"
                       value={quickAddBudgetHours}
                       onChange={(e) => setQuickAddBudgetHours(e.target.value)}
-                      placeholder="Contoh: 16"
+                      placeholder="e.g., 16"
                       className="w-full px-2.5 py-2 rounded-xl border border-base-border bg-base-surface2 text-base-text font-mono outline-none focus:border-base-accent"
                     />
                   </div>
@@ -6759,14 +6759,14 @@ export default function GanttView({
                   onClick={() => setQuickAddTarget(null)}
                   className="px-3.5 py-1.5 rounded-xl border border-base-border bg-base-surface hover:bg-base-surface3 text-xs font-bold text-base-text cursor-pointer"
                 >
-                  Batal
+                  Cancel
                 </button>
                 <button
                   type="submit"
                   className="px-4 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer flex items-center gap-1.5 shadow-xs"
                 >
                   <Plus className="h-3.5 w-3.5" />
-                  <span>Tambahkan ke Jadwal</span>
+                  <span>Add to Schedule</span>
                 </button>
               </div>
             </form>

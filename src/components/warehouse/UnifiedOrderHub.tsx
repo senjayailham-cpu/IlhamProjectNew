@@ -75,14 +75,14 @@ const CATEGORY_FILTERS: Array<{
   id: UnifiedCatalogCategory;
   label: string;
 }> = [
-  { id: 'all', label: 'Semua Item' },
-  { id: 'critical', label: 'Stok Kritis' },
-  { id: 'project_material', label: 'Material Proyek' },
-  { id: 'wire', label: 'Kawat Las' },
-  { id: 'welding_consumable', label: 'Consumable Las' },
+  { id: 'all', label: 'All Items' },
+  { id: 'critical', label: 'Critical Stock' },
+  { id: 'project_material', label: 'Project Material' },
+  { id: 'wire', label: 'Welding Wire' },
+  { id: 'welding_consumable', label: 'Welding Consumable' },
   { id: 'ppe', label: 'PPE / Safety' },
-  { id: 'paint_chemical', label: 'Cat & Kimia' },
-  { id: 'tools_other', label: 'Tools & Lainnya' },
+  { id: 'paint_chemical', label: 'Paint & Chemical' },
+  { id: 'tools_other', label: 'Tools & Others' },
 ];
 
 const STOCK_STATUS_DISPLAY: Record<
@@ -90,19 +90,19 @@ const STOCK_STATUS_DISPLAY: Record<
   { label: string; className: string }
 > = {
   out: {
-    label: 'Habis',
+    label: 'Out of Stock',
     className: 'text-red-700 dark:text-red-400 bg-red-500/10 border-red-500/30',
   },
   low: {
-    label: 'Tipis',
+    label: 'Low',
     className: 'text-amber-700 dark:text-amber-400 bg-amber-500/10 border-amber-500/30',
   },
   ok: {
-    label: 'Aman',
+    label: 'Healthy',
     className: 'text-emerald-700 dark:text-emerald-400 bg-emerald-500/10 border-emerald-500/30',
   },
   project_part: {
-    label: 'Part Proyek',
+    label: 'Project Part',
     className: 'text-sky-700 dark:text-sky-400 bg-sky-500/10 border-sky-500/30',
   },
 };
@@ -116,19 +116,19 @@ const MR_STATUS_DISPLAY: Record<
     className: 'text-base-muted bg-base-surface2 border-base-border',
   },
   Submitted: {
-    label: 'Menunggu',
+    label: 'Pending',
     className: 'text-amber-700 dark:text-amber-400 bg-amber-500/10 border-amber-500/30',
   },
   Approved: {
-    label: 'Disetujui',
+    label: 'Approved',
     className: 'text-sky-700 dark:text-sky-400 bg-sky-500/10 border-sky-500/30',
   },
   Issued: {
-    label: 'Dikeluarkan',
+    label: 'Issued',
     className: 'text-emerald-700 dark:text-emerald-400 bg-emerald-500/10 border-emerald-500/30',
   },
   Rejected: {
-    label: 'Ditolak',
+    label: 'Rejected',
     className: 'text-red-700 dark:text-red-400 bg-red-500/10 border-red-500/30',
   },
 };
@@ -323,30 +323,30 @@ export default function UnifiedOrderHub({
   // 1-Click Accelerator Actions
   const handleAutoFillCritical = () => {
     if (criticalLines.length === 0) {
-      flashBanner('Semua stok gudang saat ini dalam kondisi aman.');
+      flashBanner('All warehouse stock levels are currently healthy.');
       return;
     }
     setCartLines((prev) => mergeCartLines(prev, criticalLines, 'ensure_min'));
     setExecutionMode('request_mr');
     flashBanner(
-      `${criticalLines.length} item stok kritis ditambahkan ke keranjang (Mode Ajukan Order / MR).`
+      `${criticalLines.length} critical stock item(s) added to cart (Submit Order / MR mode).`
     );
   };
 
   const handleApplyPreset = (presetKey: QuickPresetKey, label: string) => {
     const presetLines = buildQuickPresetLines(presetKey, materials);
     if (presetLines.length === 0) {
-      flashBanner(`Tidak ditemukan item katalog yang cocok untuk ${label}.`, true);
+      flashBanner(`No matching catalog items found for ${label}.`, true);
       return;
     }
     setCartLines((prev) => mergeCartLines(prev, presetLines, 'add_qty'));
-    flashBanner(`${presetLines.length} item ${label} ditambahkan ke keranjang.`);
+    flashBanner(`${presetLines.length} ${label} item(s) added to cart.`);
   };
 
   const handleDuplicateLastMr = () => {
     const lastMr = recentMRs[0];
     if (!lastMr || lastMr.items.length === 0) {
-      flashBanner('Belum ada riwayat Material Request untuk diduplikasi.', true);
+      flashBanner('No Material Request history available to duplicate.', true);
       return;
     }
     const restoredLines: UnifiedCartLine[] = lastMr.items.map((line) => {
@@ -373,16 +373,16 @@ export default function UnifiedOrderHub({
       setSelectedProjectId(lastMr.projectId);
     }
     setExecutionMode('request_mr');
-    flashBanner(`Item dari ${lastMr.mrNo} berhasil dimuat ke keranjang.`);
+    flashBanner(`Items from ${lastMr.mrNo} loaded into cart.`);
   };
 
   const handleInjectAllProjectNeeds = () => {
     if (!selectedProject) {
-      flashBanner('Pilih proyek terlebih dahulu untuk menarik kebutuhan BOM & Material.', true);
+      flashBanner('Select a project first to pull BOM & Material requirements.', true);
       return;
     }
     if (projectSuggestions.length === 0) {
-      flashBanner(`Tidak ada kekurangan item baru untuk proyek ${selectedProject.name}.`);
+      flashBanner(`No new item shortages found for project ${selectedProject.name}.`);
       return;
     }
     const lines = projectSuggestions.map((s) =>
@@ -392,7 +392,7 @@ export default function UnifiedOrderHub({
     setExecutionMode('request_mr');
     setShowProjectBomPanel(false);
     flashBanner(
-      `${lines.length} item kebutuhan proyek ${selectedProject.name} ditambahkan ke keranjang.`
+      `${lines.length} requirement item(s) for ${selectedProject.name} added to cart.`
     );
   };
 
@@ -403,20 +403,20 @@ export default function UnifiedOrderHub({
     setSubmitSuccess('');
 
     if (cartLines.length === 0) {
-      setSubmitError('Keranjang order masih kosong. Pilih minimal 1 item dari katalog.');
+      setSubmitError('Order cart is empty. Select at least 1 item from the catalog.');
       return;
     }
 
     if (!cartValidation.valid) {
       setSubmitError(
-        cartValidation.issues[0]?.reason || 'Periksa kembali kuantitas dan ketersediaan stok item.'
+        cartValidation.issues[0]?.reason || 'Please check item quantities and stock availability.'
       );
       return;
     }
 
     if (executionMode === 'request_mr') {
       if (!canRequestMr) {
-        setSubmitError('Akun Anda tidak memiliki izin mengajukan Material Request.');
+        setSubmitError('Your account does not have permission to submit a Material Request.');
         return;
       }
 
@@ -424,7 +424,7 @@ export default function UnifiedOrderHub({
       setIsSubmitting(true);
       try {
         const targetProjectId = selectedProject ? selectedProject.id : 'general_stock';
-        const targetProjectName = selectedProject ? selectedProject.name : 'Stok Umum Gudang';
+        const targetProjectName = selectedProject ? selectedProject.name : 'General Warehouse Stock';
 
         await onAddMaterialRequest({
           projectId: targetProjectId,
@@ -454,10 +454,10 @@ export default function UnifiedOrderHub({
         setNotes('');
         setUrgency('Normal');
         flashBanner(
-          `Material Request berhasil diajukan (${cartLines.length} item) ke antrian approval.`
+          `Material Request submitted (${cartLines.length} item(s)) to the approval queue.`
         );
       } catch (err: any) {
-        setSubmitError(err?.message || 'Gagal mengirim Material Request.');
+        setSubmitError(err?.message || 'Failed to submit Material Request.');
       } finally {
         submitLockRef.current = false;
         setIsSubmitting(false);
@@ -465,19 +465,19 @@ export default function UnifiedOrderHub({
       return;
     }
 
-    // Direct Checkout mode (Ambil Pakai Langsung)
+    // Direct Checkout mode (Direct Workshop Issue)
     if (!canDirectCheckout) {
       setSubmitError(
-        'Akun Anda hanya dapat mengajukan MR. Pindah ke mode Ajukan Order / MR untuk mengirim permintaan.'
+        'Your account can only submit MRs. Switch to Submit Order / MR mode to send a request.'
       );
       return;
     }
     if (!selectedProject) {
-      setSubmitError('Pilih Proyek aktif untuk pembebanan biaya pemakaian langsung.');
+      setSubmitError('Select an active Project to allocate direct consumption costs.');
       return;
     }
     if (!selectedEmployee) {
-      setSubmitError('Pilih Penerima / Karyawan yang mengambil material atau consumable.');
+      setSubmitError('Select the Recipient / Employee taking the material or consumable.');
       return;
     }
 
@@ -506,7 +506,7 @@ export default function UnifiedOrderHub({
               amountKg: line.qty,
               unitCost: lineUnitCost > 0 ? lineUnitCost : undefined,
               totalCost: lineTotalCost > 0 ? lineTotalCost : undefined,
-              notes: notes.trim() || `Checkout terpadu (${line.materialName})`,
+              notes: notes.trim() || `Unified checkout (${line.materialName})`,
             });
           } else {
             await onAddConsumptionLog({
@@ -526,7 +526,7 @@ export default function UnifiedOrderHub({
               employeeName: selectedEmployee.name,
               employeePosition: selectedEmployee.position,
               category: 'Wire',
-              notes: notes.trim() || 'Checkout terpadu',
+              notes: notes.trim() || 'Unified checkout',
             });
           }
 
@@ -559,7 +559,7 @@ export default function UnifiedOrderHub({
             employeePosition: selectedEmployee.position,
             category:
               line.category === 'Project Material' ? 'Other' : line.category,
-            notes: notes.trim() || 'Checkout terpadu',
+            notes: notes.trim() || 'Unified checkout',
           });
         }
       }
@@ -568,10 +568,10 @@ export default function UnifiedOrderHub({
       setCartLines([]);
       setNotes('');
       flashBanner(
-        `${issuedCount} item berhasil dikeluarkan untuk ${selectedEmployee.name} & tercatat ke biaya proyek ${selectedProject.name}.`
+        `${issuedCount} item(s) issued to ${selectedEmployee.name} & charged to project ${selectedProject.name}.`
       );
     } catch (err: any) {
-      setSubmitError(err?.message || 'Gagal mencatat pengambilan langsung.');
+      setSubmitError(err?.message || 'Failed to record direct issue.');
     } finally {
       submitLockRef.current = false;
       setIsSubmitting(false);
@@ -586,11 +586,11 @@ export default function UnifiedOrderHub({
           <div className="flex items-center gap-2">
             <ShoppingCart className="h-4 w-4 text-[#9b1c2e]" />
             <h2 className="text-base font-condensed font-bold uppercase tracking-wide text-base-text">
-              Order Terpadu Material & Consumable
+              Unified Material &amp; Consumable Order
             </h2>
           </div>
           <p className="text-xs text-base-muted">
-            Pilih material proyek, kawat las, consumable, &amp; PPE dalam satu keranjang — lalu ajukan MR atau keluarkan langsung ke workshop.
+            Pick project materials, welding wire, consumables &amp; PPE in one cart — then submit an MR or issue directly to the workshop.
           </p>
         </div>
 
@@ -601,10 +601,10 @@ export default function UnifiedOrderHub({
             className="text-left px-3 py-2 rounded-lg bg-base-surface2 border border-base-border hover:border-amber-500/40 transition-colors cursor-pointer"
           >
             <div className="text-[10px] font-semibold uppercase tracking-wider text-base-muted">
-              Stok Kritis
+              Critical Stock
             </div>
             <div className="text-base font-mono font-bold tabular-nums text-amber-600 dark:text-amber-400">
-              {criticalLines.length} item
+              {criticalLines.length} items
             </div>
           </button>
 
@@ -614,19 +614,19 @@ export default function UnifiedOrderHub({
             className="text-left px-3 py-2 rounded-lg bg-base-surface2 border border-base-border hover:border-base-text/30 transition-colors cursor-pointer"
           >
             <div className="text-[10px] font-semibold uppercase tracking-wider text-base-muted">
-              MR Aktif
+              Active MRs
             </div>
             <div className="text-base font-mono font-bold tabular-nums text-base-text">
-              {pendingMrCount} dok
+              {pendingMrCount} docs
             </div>
           </button>
 
           <div className="px-3 py-2 rounded-lg bg-base-surface2 border border-base-border">
             <div className="text-[10px] font-semibold uppercase tracking-wider text-base-muted">
-              Keranjang
+              Cart
             </div>
             <div className="text-base font-mono font-bold tabular-nums text-[#9b1c2e] dark:text-rose-400">
-              {cartSummary.totalLines} item
+              {cartSummary.totalLines} items
             </div>
           </div>
         </div>
@@ -641,10 +641,10 @@ export default function UnifiedOrderHub({
             <div className="flex items-center justify-between gap-2">
               <span className="text-[11px] font-condensed font-bold uppercase tracking-wider text-base-muted flex items-center gap-1.5">
                 <Zap className="h-3.5 w-3.5 text-[#9b1c2e]" />
-                Isi Cepat 1-Klik
+                1-Click Quick Fill
               </span>
               <span className="text-[11px] text-base-muted hidden sm:inline">
-                Otomatis isi keranjang berdasarkan kebutuhan gudang, BOM proyek, atau paket shift
+                Auto-fill cart from warehouse shortages, project BOMs, or shift kits
               </span>
             </div>
 
@@ -655,7 +655,7 @@ export default function UnifiedOrderHub({
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300 hover:bg-amber-500/20 transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
                 <AlertTriangle className="h-3.5 w-3.5" />
-                <span>Auto-Isi Stok Kritis ({criticalLines.length})</span>
+                <span>Auto-Fill Critical Stock ({criticalLines.length})</span>
               </button>
 
               <button
@@ -668,34 +668,34 @@ export default function UnifiedOrderHub({
                 }`}
               >
                 <Boxes className="h-3.5 w-3.5" />
-                <span>Tarik Kebutuhan Proyek / BOM</span>
+                <span>Pull Project / BOM Needs</span>
               </button>
 
               <button
                 type="button"
-                onClick={() => handleApplyPreset('welder_shift', 'Paket Shift Welder')}
+                onClick={() => handleApplyPreset('welder_shift', 'Welder Shift Kit')}
                 className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border border-base-border bg-base-surface2 text-base-text hover:border-[#9b1c2e]/50 transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
                 <Plus className="h-3 w-3 text-[#9b1c2e]" />
-                <span>Paket Welder</span>
+                <span>Welder Kit</span>
               </button>
 
               <button
                 type="button"
-                onClick={() => handleApplyPreset('fitter_shift', 'Paket Shift Fitter')}
+                onClick={() => handleApplyPreset('fitter_shift', 'Fitter Shift Kit')}
                 className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border border-base-border bg-base-surface2 text-base-text hover:border-[#9b1c2e]/50 transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
                 <Plus className="h-3 w-3 text-[#9b1c2e]" />
-                <span>Paket Fitter</span>
+                <span>Fitter Kit</span>
               </button>
 
               <button
                 type="button"
-                onClick={() => handleApplyPreset('painting_prep', 'Paket Painting')}
+                onClick={() => handleApplyPreset('painting_prep', 'Painting Kit')}
                 className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border border-base-border bg-base-surface2 text-base-text hover:border-[#9b1c2e]/50 transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
                 <Plus className="h-3 w-3 text-[#9b1c2e]" />
-                <span>Paket Painting</span>
+                <span>Painting Kit</span>
               </button>
 
               <button
@@ -704,7 +704,7 @@ export default function UnifiedOrderHub({
                 className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border border-base-border bg-base-surface2 text-base-muted hover:text-base-text transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
                 <Copy className="h-3 w-3" />
-                <span>Duplikat MR Terakhir</span>
+                <span>Duplicate Last MR</span>
               </button>
             </div>
 
@@ -714,7 +714,7 @@ export default function UnifiedOrderHub({
                 <div className="flex flex-col sm:flex-row sm:items-center gap-2 justify-between">
                   <div className="flex items-center gap-2 flex-1">
                     <label className="text-xs font-semibold text-base-muted shrink-0">
-                      Proyek Target:
+                      Target Project:
                     </label>
                     <select
                       value={selectedProjectId}
@@ -724,7 +724,7 @@ export default function UnifiedOrderHub({
                       }}
                       className="flex-1 max-w-sm bg-base-surface2 border border-base-border rounded-lg px-2.5 py-1.5 text-xs text-base-text focus:outline-none focus:border-[#9b1c2e]"
                     >
-                      <option value="">-- Pilih Proyek Aktif --</option>
+                      <option value="">-- Select Active Project --</option>
                       {activeProjects.map((p) => (
                         <option key={p.id} value={p.id}>
                           {p.name} ({p.client})
@@ -740,18 +740,18 @@ export default function UnifiedOrderHub({
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-[#9b1c2e] text-white hover:bg-[#821625] transition-colors cursor-pointer whitespace-nowrap shrink-0"
                     >
                       <Plus className="h-3.5 w-3.5" />
-                      <span>Masukkan Semua ({projectSuggestions.length} item)</span>
+                      <span>Add All ({projectSuggestions.length} items)</span>
                     </button>
                   )}
                 </div>
 
                 {!selectedProject ? (
                   <p className="text-xs text-base-muted">
-                    Pilih proyek di atas untuk melihat daftar part Material Processing &amp; kebutuhan BOM yang belum dipenuhi MR.
+                    Select a project above to view Material Processing parts &amp; BOM requirements not yet covered by an MR.
                   </p>
                 ) : projectSuggestions.length === 0 ? (
                   <p className="text-xs text-base-muted">
-                    Tidak ada part Material Processing atau item BOM gudang yang masih kurang untuk proyek ini.
+                    No unfulfilled Material Processing parts or warehouse BOM items remain for this project.
                   </p>
                 ) : (
                   <div className="max-h-48 overflow-y-auto border border-base-border rounded-lg divide-y divide-base-border">
@@ -775,7 +775,7 @@ export default function UnifiedOrderHub({
                             onClick={() => handleAddItem(s.catalogItem, s.suggestedQty)}
                             className="px-2 py-1 rounded border border-[#9b1c2e]/40 text-[#9b1c2e] dark:text-rose-400 hover:bg-[#9b1c2e]/10 font-semibold cursor-pointer whitespace-nowrap"
                           >
-                            + Tambah
+                            + Add
                           </button>
                         </div>
                       </div>
@@ -797,7 +797,7 @@ export default function UnifiedOrderHub({
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Cari nama material, kawat las, consumable, kode part, atau lokasi rak..."
+                    placeholder="Search material name, welding wire, consumables, part code, or rack location..."
                     className="w-full bg-base-surface2 border border-base-border rounded-lg pl-9 pr-3 py-2 text-xs text-base-text placeholder:text-base-muted focus:outline-none focus:border-[#9b1c2e]"
                   />
                 </div>
@@ -808,7 +808,7 @@ export default function UnifiedOrderHub({
                     className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold border border-base-border bg-base-surface2 text-base-text hover:bg-base-surface transition-colors cursor-pointer whitespace-nowrap shrink-0"
                   >
                     <Package className="h-3.5 w-3.5" />
-                    <span>Kelola Master Stok</span>
+                    <span>Manage Master Stock</span>
                   </button>
                 )}
               </div>
@@ -841,12 +841,12 @@ export default function UnifiedOrderHub({
               <div className="p-8 text-center space-y-2">
                 <Package className="h-8 w-8 text-base-muted mx-auto opacity-60" />
                 <div className="text-sm font-semibold text-base-text">
-                  Tidak ada item yang cocok dengan filter
+                  No items match the current filter
                 </div>
                 <p className="text-xs text-base-muted">
                   {categoryFilter === 'project_material' && !selectedProject
-                    ? 'Pilih Proyek target di keranjang sebelah kanan untuk menampilkan daftar part Material Processing proyek.'
-                    : 'Ubah kata kunci pencarian atau pilih kategori lain.'}
+                    ? 'Select a target Project in the cart on the right to view project Material Processing parts.'
+                    : 'Try a different search keyword or select another category.'}
                 </p>
                 <button
                   type="button"
@@ -864,10 +864,10 @@ export default function UnifiedOrderHub({
                 <table className="w-full text-left border-collapse">
                   <thead className="sticky top-0 z-10 bg-base-surface2 border-b border-base-border text-[11px] font-condensed font-bold uppercase tracking-wider text-base-muted">
                     <tr>
-                      <th className="py-2.5 px-3">Item &amp; Kode</th>
-                      <th className="py-2.5 px-3">Kategori</th>
-                      <th className="py-2.5 px-3 text-right">Stok / Min</th>
-                      <th className="py-2.5 px-3 text-right">Harga Satuan</th>
+                      <th className="py-2.5 px-3">Item &amp; Code</th>
+                      <th className="py-2.5 px-3">Category</th>
+                      <th className="py-2.5 px-3 text-right">Stock / Min</th>
+                      <th className="py-2.5 px-3 text-right">Unit Price</th>
                       <th className="py-2.5 px-3 text-right w-36">Order</th>
                     </tr>
                   </thead>
@@ -907,7 +907,7 @@ export default function UnifiedOrderHub({
 
                           <td className="py-2.5 px-3 text-right whitespace-nowrap font-mono tabular-nums">
                             {item.source === 'project_processing' ? (
-                              <span className="text-base-muted">Non-stok</span>
+                              <span className="text-base-muted">Non-stock</span>
                             ) : (
                               <div>
                                 <span
@@ -941,7 +941,7 @@ export default function UnifiedOrderHub({
                                   type="button"
                                   onClick={() => handleSetItemQty(item.id, inCartQty - 1)}
                                   className="p-1.5 hover:bg-base-surface text-base-text cursor-pointer"
-                                  title="Kurangi"
+                                  title="Decrease"
                                 >
                                   <Minus className="h-3 w-3" />
                                 </button>
@@ -952,7 +952,7 @@ export default function UnifiedOrderHub({
                                   type="button"
                                   onClick={() => handleAddItem(item, 1)}
                                   className="p-1.5 hover:bg-base-surface text-[#9b1c2e] dark:text-rose-400 cursor-pointer"
-                                  title="Tambah"
+                                  title="Increase"
                                 >
                                   <Plus className="h-3 w-3" />
                                 </button>
@@ -989,7 +989,7 @@ export default function UnifiedOrderHub({
               <div className="flex items-center gap-2">
                 <ShoppingCart className="h-4 w-4 text-[#9b1c2e]" />
                 <h3 className="text-sm font-condensed font-bold uppercase tracking-wider text-base-text">
-                  Keranjang Order ({cartSummary.totalLines})
+                  Order Cart ({cartSummary.totalLines})
                 </h3>
               </div>
               {cartLines.length > 0 && (
@@ -998,7 +998,7 @@ export default function UnifiedOrderHub({
                   onClick={handleClearCart}
                   className="text-[11px] font-semibold text-base-muted hover:text-red-600 dark:hover:text-red-400 cursor-pointer"
                 >
-                  Kosongkan
+                  Clear
                 </button>
               )}
             </div>
@@ -1007,7 +1007,7 @@ export default function UnifiedOrderHub({
               {/* Mode Switcher */}
               <div className="space-y-1.5">
                 <label className="text-[11px] font-semibold uppercase tracking-wider text-base-muted">
-                  Mode Eksekusi
+                  Execution Mode
                 </label>
                 <div className="grid grid-cols-2 gap-1.5 p-1 rounded-lg bg-base-surface2 border border-base-border">
                   <button
@@ -1022,7 +1022,7 @@ export default function UnifiedOrderHub({
                         : 'text-base-muted hover:text-base-text'
                     }`}
                   >
-                    Ajukan Order / MR
+                    Submit Order / MR
                   </button>
                   <button
                     type="button"
@@ -1036,13 +1036,13 @@ export default function UnifiedOrderHub({
                         : 'text-base-muted hover:text-base-text'
                     }`}
                   >
-                    Ambil Pakai Langsung
+                    Direct Checkout
                   </button>
                 </div>
                 <p className="text-[11px] text-base-muted leading-snug">
                   {executionMode === 'request_mr'
-                    ? 'Membuat dokumen Material Request (bisa untuk restock stok 0 atau part proyek).'
-                    : 'Langsung memotong stok gudang & mencatat biaya ke Wire / Consumption Log.'}
+                    ? 'Creates a Material Request document (supports 0-stock restock or project parts).'
+                    : 'Immediately deducts warehouse stock & logs costs to the Wire / Consumption Log.'}
                 </p>
               </div>
 
@@ -1050,11 +1050,11 @@ export default function UnifiedOrderHub({
               <div className="space-y-2.5">
                 <div>
                   <label className="block text-[11px] font-semibold text-base-muted mb-1">
-                    Proyek / Work Order{' '}
+                    Project / Work Order{' '}
                     {executionMode === 'direct_checkout' ? (
                       <span className="text-red-500">*</span>
                     ) : (
-                      '(Opsional)'
+                      '(Optional)'
                     )}
                   </label>
                   <select
@@ -1067,8 +1067,8 @@ export default function UnifiedOrderHub({
                   >
                     <option value="">
                       {executionMode === 'request_mr'
-                        ? 'Stok Umum Gudang (Non-Proyek)'
-                        : '-- Pilih Proyek Aktif --'}
+                        ? 'General Warehouse Stock (Non-Project)'
+                        : '-- Select Active Project --'}
                     </option>
                     {activeProjects.map((p) => (
                       <option key={p.id} value={p.id}>
@@ -1081,14 +1081,14 @@ export default function UnifiedOrderHub({
                 {selectedProject && selectedProject.assemblies && selectedProject.assemblies.length > 0 && (
                   <div>
                     <label className="block text-[11px] font-semibold text-base-muted mb-1">
-                      Sub-Assembly / Pekerjaan
+                      Sub-Assembly / Task
                     </label>
                     <select
                       value={selectedAssemblyId}
                       onChange={(e) => setSelectedAssemblyId(e.target.value)}
                       className="w-full bg-base-surface2 border border-base-border rounded-lg px-2.5 py-2 text-xs text-base-text focus:outline-none focus:border-[#9b1c2e]"
                     >
-                      <option value="">-- Umum / Semua Assembly --</option>
+                      <option value="">-- General / All Assemblies --</option>
                       {selectedProject.assemblies.map((asm) => (
                         <option key={asm.id} value={asm.id}>
                           {asm.name}
@@ -1101,11 +1101,11 @@ export default function UnifiedOrderHub({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <div>
                     <label className="block text-[11px] font-semibold text-base-muted mb-1">
-                      Penerima{' '}
+                      Recipient{' '}
                       {executionMode === 'direct_checkout' ? (
                         <span className="text-red-500">*</span>
                       ) : (
-                        '(Opsional)'
+                        '(Optional)'
                       )}
                     </label>
                     <select
@@ -1115,8 +1115,8 @@ export default function UnifiedOrderHub({
                     >
                       <option value="">
                         {executionMode === 'direct_checkout'
-                          ? '-- Pilih Karyawan --'
-                          : 'Pemohon sendiri'}
+                          ? '-- Select Employee --'
+                          : 'Requester themselves'}
                       </option>
                       {activeEmployees.map((emp) => (
                         <option key={emp.id} value={emp.id}>
@@ -1129,7 +1129,7 @@ export default function UnifiedOrderHub({
                   {executionMode === 'request_mr' ? (
                     <div>
                       <label className="block text-[11px] font-semibold text-base-muted mb-1">
-                        Urgensi MR
+                        MR Urgency
                       </label>
                       <select
                         value={urgency}
@@ -1138,13 +1138,13 @@ export default function UnifiedOrderHub({
                       >
                         <option value="Normal">Normal</option>
                         <option value="Urgent">Urgent</option>
-                        <option value="Critical">Kritis</option>
+                        <option value="Critical">Critical</option>
                       </select>
                     </div>
                   ) : (
                     <div>
                       <label className="block text-[11px] font-semibold text-base-muted mb-1">
-                        Tanggal Pakai
+                        Usage Date
                       </label>
                       <input
                         type="date"
@@ -1161,7 +1161,7 @@ export default function UnifiedOrderHub({
                     type="text"
                     value={notes}
                     onChange={(e) => setNotes(e.target.value)}
-                    placeholder="Catatan singkat (misal: kebutuhan shift 1 / untuk repair floor)"
+                    placeholder="Short note (e.g., Shift 1 needs / floor repair)..."
                     className="w-full bg-base-surface2 border border-base-border rounded-lg px-2.5 py-1.5 text-xs text-base-text placeholder:text-base-muted focus:outline-none focus:border-[#9b1c2e]"
                   />
                 </div>
@@ -1173,10 +1173,10 @@ export default function UnifiedOrderHub({
                   <div className="py-6 text-center space-y-1.5 bg-base-surface2/50 rounded-lg border border-dashed border-base-border px-3">
                     <Layers className="h-6 w-6 text-base-muted mx-auto opacity-60" />
                     <div className="text-xs font-semibold text-base-text">
-                      Keranjang masih kosong
+                      Your cart is empty
                     </div>
                     <p className="text-[11px] text-base-muted">
-                      Klik tombol <span className="font-semibold text-base-text">+ Order</span> di katalog kiri atau gunakan tombol Isi Cepat 1-Klik.
+                      Click <span className="font-semibold text-base-text">+ Order</span> in the left catalog or use the 1-Click Quick Fill buttons.
                     </p>
                   </div>
                 ) : (
@@ -1210,7 +1210,7 @@ export default function UnifiedOrderHub({
                               type="button"
                               onClick={() => handleRemoveLine(line.materialId)}
                               className="text-base-muted hover:text-red-600 dark:hover:text-red-400 p-0.5 cursor-pointer shrink-0"
-                              title="Hapus item"
+                              title="Remove item"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                             </button>
@@ -1261,13 +1261,13 @@ export default function UnifiedOrderHub({
                 executionMode === 'direct_checkout' &&
                 cartLines.length > 0 && (
                   <div className="p-2.5 rounded-lg border border-amber-500/40 bg-amber-500/10 text-xs text-amber-800 dark:text-amber-300 flex items-center justify-between gap-2">
-                    <span>Ada item non-stok / stok kurang untuk ambil langsung.</span>
+                    <span>Some items are non-stock or lack stock for direct checkout.</span>
                     <button
                       type="button"
                       onClick={() => setExecutionMode('request_mr')}
                       className="px-2 py-1 rounded bg-amber-600 text-white font-semibold hover:bg-amber-700 cursor-pointer whitespace-nowrap shrink-0"
                     >
-                      Pindah ke MR
+                      Switch to MR
                     </button>
                   </div>
                 )}
@@ -1291,8 +1291,8 @@ export default function UnifiedOrderHub({
               <div className="border-t border-base-border pt-3 space-y-3">
                 <div className="flex items-center justify-between text-xs">
                   <span className="text-base-muted">
-                    Total ({cartSummary.totalLines} jenis •{' '}
-                    <span className="font-mono tabular-nums">{cartSummary.totalQty}</span> unit)
+                    Total ({cartSummary.totalLines} types •{' '}
+                    <span className="font-mono tabular-nums">{cartSummary.totalQty}</span> units)
                   </span>
                   <span className="text-sm font-mono font-bold tabular-nums text-base-text">
                     {formatCurrency(cartSummary.estimatedCostIdr, currency, exchangeRates)}
@@ -1308,14 +1308,14 @@ export default function UnifiedOrderHub({
                     <>
                       <FileText className="h-4 w-4" />
                       <span>
-                        {isSubmitting ? 'Mengirim...' : 'Ajukan Material Request'}
+                        {isSubmitting ? 'Submitting...' : 'Submit Material Request'}
                       </span>
                     </>
                   ) : (
                     <>
                       <UserCheck className="h-4 w-4" />
                       <span>
-                        {isSubmitting ? 'Memproses...' : 'Keluarkan & Catat Pemakaian'}
+                        {isSubmitting ? 'Processing...' : 'Issue & Log Consumption'}
                       </span>
                     </>
                   )}
@@ -1331,7 +1331,7 @@ export default function UnifiedOrderHub({
               <div className="flex items-center gap-1.5">
                 <Clock className="h-3.5 w-3.5 text-base-muted" />
                 <h4 className="text-xs font-condensed font-bold uppercase tracking-wider text-base-text">
-                  Antrian MR Terbaru
+                  Recent MR Queue
                 </h4>
               </div>
               {onNavigateSubTab && (
@@ -1340,14 +1340,14 @@ export default function UnifiedOrderHub({
                   onClick={() => onNavigateSubTab('materials')}
                   className="text-[11px] font-semibold text-[#9b1c2e] dark:text-rose-400 hover:underline cursor-pointer"
                 >
-                  Lihat Semua
+                  View All
                 </button>
               )}
             </div>
 
             {recentMRs.length === 0 ? (
               <div className="p-4 text-center text-xs text-base-muted">
-                Belum ada Material Request tercatat.
+                No Material Requests recorded yet.
               </div>
             ) : (
               <div className="divide-y divide-base-border">
@@ -1363,7 +1363,7 @@ export default function UnifiedOrderHub({
                             {mr.mrNo}
                           </div>
                           <div className="text-[11px] text-base-muted truncate">
-                            {mr.projectName} • {mr.items.length} item
+                            {mr.projectName} • {mr.items.length} items
                           </div>
                         </div>
                         <span
@@ -1386,7 +1386,7 @@ export default function UnifiedOrderHub({
                                 }
                                 className="px-2 py-1 rounded text-[11px] font-semibold bg-sky-500/10 text-sky-700 dark:text-sky-300 border border-sky-500/30 hover:bg-sky-500/20 cursor-pointer"
                               >
-                                Setujui
+                                Approve
                               </button>
                             )}
                             <button
@@ -1399,7 +1399,7 @@ export default function UnifiedOrderHub({
                               }
                               className="px-2 py-1 rounded text-[11px] font-semibold bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500/20 cursor-pointer"
                             >
-                              Keluarkan Stok
+                              Issue Stock
                             </button>
                             <button
                               type="button"
@@ -1409,7 +1409,7 @@ export default function UnifiedOrderHub({
                               }}
                               className="px-2 py-1 rounded text-[11px] font-semibold bg-red-500/10 text-red-700 dark:text-red-300 border border-red-500/30 hover:bg-red-500/20 cursor-pointer"
                             >
-                              Tolak
+                              Reject
                             </button>
                           </div>
                         )}
@@ -1420,21 +1420,21 @@ export default function UnifiedOrderHub({
                             type="text"
                             value={rejectReasonInput}
                             onChange={(e) => setRejectReasonInput(e.target.value)}
-                            placeholder="Alasan penolakan..."
+                            placeholder="Rejection reason..."
                             className="flex-1 bg-base-surface2 border border-base-border rounded px-2 py-1 text-[11px] text-base-text focus:outline-none focus:border-red-500"
                           />
                           <button
                             type="button"
                             onClick={() => {
                               onUpdateMaterialRequestStatus(mr.id, 'Rejected', {
-                                rejectedReason: rejectReasonInput.trim() || 'Ditolak gudang',
+                                rejectedReason: rejectReasonInput.trim() || 'Rejected by warehouse',
                               });
                               setRejectingMrId(null);
                               setRejectReasonInput('');
                             }}
                             className="px-2 py-1 rounded text-[11px] font-semibold bg-red-600 text-white hover:bg-red-700 cursor-pointer"
                           >
-                            Kirim
+                            Submit
                           </button>
                           <button
                             type="button"

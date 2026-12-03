@@ -449,7 +449,7 @@ export default function KPIView({
     const headers = [
       'Employee Name',
       'Position',
-      'Total Jam Kerja',
+      'Total Work Hours',
       'Wire kg',
       'PPE pcs',
       'Welding Consumable pcs',
@@ -658,7 +658,7 @@ export default function KPIView({
             <Clock className="h-5 w-5 text-indigo-500" />
           </div>
           <div>
-            <span className="block text-[10px] font-condensed font-bold text-base-muted uppercase tracking-widest">Total Jam Kerja</span>
+            <span className="block text-[10px] font-condensed font-bold text-base-muted uppercase tracking-widest">Total Work Hours</span>
             <span className="text-lg font-mono font-black text-indigo-500 block mt-0.5">
               {overallTotals.totalHoursAll.toFixed(1)} <span className="font-sans text-[10px] font-normal text-base-muted">hrs</span>
             </span>
@@ -731,7 +731,7 @@ export default function KPIView({
                   title="Calculated from timesheets"
                 >
                   <div className="flex items-center justify-center gap-1.5">
-                    <span>Total Jam</span>
+                    <span>Total Hours</span>
                     {kpiSortField === 'hours' ? (kpiSortOrder === 'asc' ? <ChevronUp className="h-3 w-3 text-amber-500" /> : <ChevronDown className="h-3 w-3 text-amber-500" />) : null}
                   </div>
                 </th>

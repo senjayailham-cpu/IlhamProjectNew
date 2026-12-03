@@ -232,7 +232,7 @@ export function useProjects(
       copiedAssemblies = _generatedAsms;
     }
 
-    // Copy material processing items (reset stage progress)
+    // Copy material processing items (reset stage progress & warehouse stocking flags)
     let copiedMaterials: MaterialProcessing[] = (sourceProject.materialProcessing || [])
       .map(item => {
         const resetStages: any = {};
@@ -242,9 +242,17 @@ export function useProjects(
         return {
           ...item,
           id: 'mp_' + uid(),
+          projectName: finalProjectData.name,
+          workOrder: finalProjectData.client,
+          gaNumber: finalProjectData.gaNumber || item.gaNumber || '',
           stages: resetStages,
           overallPct: 0,
           isCompleted: false,
+          isStocked: false,
+          stockedQty: undefined,
+          stockedMaterialId: undefined,
+          rawDeducted: false,
+          rawDeductedQty: undefined,
           createdAt: new Date().toISOString(),
           updatedAt: new Date().toISOString(),
         };
@@ -354,6 +362,7 @@ export function useProjects(
     let generatedMaterials: MaterialProcessing[] = [];
 
     if (chosenBom) {
+      (baseProjectData as any).bomTemplateId = chosenBom.id;
       const result = buildStructureFromBomTemplate(
         chosenBom,
         'temp',
@@ -580,8 +589,8 @@ export function useProjects(
 
     setDeleteConfirm({
       isOpen: true,
-      title: `Hapus ${targets.length} Proyek Sekaligus`,
-      message: `Apakah Anda yakin ingin menghapus permanen ${targets.length} proyek yang dipilih? Tindakan ini tidak dapat dibatalkan dan akan menghapus semua sub-assembly serta task di dalamnya.`,
+      title: `Bulk Delete ${targets.length} Projects`,
+      message: `Are you sure you want to permanently delete the ${targets.length} selected projects? This action cannot be undone and will remove all sub-assemblies and tasks inside.`,
       onConfirm: async () => {
         setProjects(prev => prev.filter(x => !pids.includes(x.id)));
         for (const p of targets) {

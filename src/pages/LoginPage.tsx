@@ -99,7 +99,7 @@ export function LoginPage() {
               {capsLockOn && (
                 <span className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-500">
                   <AlertTriangle className="h-3 w-3" />
-                  Caps Lock aktif
+                  Caps Lock is on
                 </span>
               )}
             </div>
@@ -122,8 +122,8 @@ export function LoginPage() {
               <button
                 type="button"
                 onClick={() => setShowPassword(v => !v)}
-                aria-label={showPassword ? 'Sembunyikan password' : 'Tampilkan password'}
-                title={showPassword ? 'Sembunyikan password' : 'Tampilkan password'}
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                title={showPassword ? 'Hide password' : 'Show password'}
                 className="absolute inset-y-0 right-0 flex items-center pr-3 text-base-muted hover:text-base-text transition-colors cursor-pointer"
               >
                 {showPassword ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
@@ -140,7 +140,7 @@ export function LoginPage() {
             {isSubmitting ? (
               <>
                 <Loader2 className="h-4 w-4 animate-spin" />
-                <span>Memverifikasi...</span>
+                <span>Verifying...</span>
               </>
             ) : (
               <>

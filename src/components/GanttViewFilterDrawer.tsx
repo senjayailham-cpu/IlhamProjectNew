@@ -195,11 +195,11 @@ export const GanttViewFilterDrawer: React.FC<GanttViewFilterDrawerProps> = ({
   if (!isOpen) return null;
 
   const statusOptions: Array<{ value: 'all' | 'on-track' | 'overdue' | 'done' | 'not-started'; label: string }> = [
-    { value: 'all', label: 'Semua Status' },
+    { value: 'all', label: 'All Statuses' },
     { value: 'on-track', label: 'On Track' },
-    { value: 'overdue', label: 'Terlambat' },
-    { value: 'done', label: 'Selesai' },
-    { value: 'not-started', label: 'Belum Mulai' },
+    { value: 'overdue', label: 'Overdue' },
+    { value: 'done', label: 'Completed' },
+    { value: 'not-started', label: 'Not Started' },
   ];
 
   return (
@@ -222,10 +222,10 @@ export const GanttViewFilterDrawer: React.FC<GanttViewFilterDrawerProps> = ({
             </span>
             <div className="min-w-0">
               <h3 className="font-condensed font-black text-sm uppercase tracking-wider text-base-text truncate">
-                View & Filter Gantt
+                Gantt View & Filter
               </h3>
               <p className="text-[11px] text-base-muted truncate">
-                Semua kontrol tampilan, filter, jadwal & export dalam satu panel
+                All view controls, filters, scheduling tools & export in one panel
               </p>
             </div>
           </div>
@@ -233,7 +233,7 @@ export const GanttViewFilterDrawer: React.FC<GanttViewFilterDrawerProps> = ({
             type="button"
             onClick={onClose}
             className="p-1.5 rounded-lg hover:bg-base-surface3 text-base-muted hover:text-base-text transition-colors cursor-pointer shrink-0"
-            title="Tutup panel (Esc)"
+            title="Close panel (Esc)"
           >
             <X className="h-4 w-4" />
           </button>
@@ -246,20 +246,20 @@ export const GanttViewFilterDrawer: React.FC<GanttViewFilterDrawerProps> = ({
             <div className="flex items-center justify-between gap-2">
               <span className="text-[10px] font-condensed font-extrabold uppercase tracking-widest text-base-muted flex items-center gap-1.5">
                 <Bookmark className="h-3 w-3 text-[#9b1c2e] dark:text-[#f87171]" />
-                Preset Tampilan Cepat
+                Quick View Presets
               </span>
               {activePresetId && (
                 <span className="text-[9px] font-condensed font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-base-accent/15 text-base-accent">
-                  Aktif
+                  Active
                 </span>
               )}
             </div>
             <div className="grid grid-cols-2 gap-1.5">
               {([
-                { id: 'standard', label: 'Standar', desc: 'Tampilan kerja default' },
-                { id: 'delay-review', label: 'Review Delay', desc: 'Terlambat + CPM + Baseline' },
-                { id: 'weekly-meeting', label: 'Rapat Mingguan', desc: 'Lookahead 2w + Resource' },
-                { id: 'compact', label: 'Ringkas', desc: 'Fokus bar & tabel saja' },
+                { id: 'standard', label: 'Standard', desc: 'Default workspace view' },
+                { id: 'delay-review', label: 'Delay Review', desc: 'Overdue + CPM + Baseline' },
+                { id: 'weekly-meeting', label: 'Weekly Meeting', desc: '2w Lookahead + Resource' },
+                { id: 'compact', label: 'Compact', desc: 'Bars & table only' },
               ] as const).map((preset) => {
                 const isSelected = activePresetId === preset.id;
                 return (
@@ -288,10 +288,10 @@ export const GanttViewFilterDrawer: React.FC<GanttViewFilterDrawerProps> = ({
             </div>
           </section>
 
-          {/* 1. Navigasi & Mode Tampilan */}
+          {/* 1. Navigation & View Mode */}
           <section className="space-y-2.5 pt-3 border-t border-base-border/70">
             <div className="text-[10px] font-condensed font-extrabold uppercase tracking-widest text-base-muted">
-              Mode & Navigasi Cepat
+              Mode & Quick Navigation
             </div>
 
             <div className="grid grid-cols-2 gap-1.5 bg-base-surface2 p-1 rounded-xl border border-base-border">
@@ -324,7 +324,7 @@ export const GanttViewFilterDrawer: React.FC<GanttViewFilterDrawerProps> = ({
             {activeTab === 'lookahead' && (
               <div className="flex items-center justify-between gap-2 bg-amber-500/10 border border-amber-500/30 rounded-xl px-3 py-2">
                 <span className="text-xs font-condensed font-bold uppercase text-amber-700 dark:text-amber-300">
-                  Rentang Lookahead
+                  Lookahead Range
                 </span>
                 <select
                   value={lookaheadWeeks}
@@ -333,7 +333,7 @@ export const GanttViewFilterDrawer: React.FC<GanttViewFilterDrawerProps> = ({
                 >
                   {[1, 2, 3, 4, 5, 6].map((w) => (
                     <option key={w} value={w}>
-                      {w} minggu ke depan
+                      Next {w} {w === 1 ? 'week' : 'weeks'}
                     </option>
                   ))}
                 </select>
@@ -350,7 +350,7 @@ export const GanttViewFilterDrawer: React.FC<GanttViewFilterDrawerProps> = ({
                 className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-base-border bg-base-surface2 hover:bg-base-surface3 text-xs font-condensed font-bold uppercase tracking-wider text-base-text cursor-pointer transition-colors whitespace-nowrap"
               >
                 <Calendar className="h-3.5 w-3.5 text-base-red shrink-0" />
-                <span>Hari Ini ({todayFormattedShort})</span>
+                <span>Today ({todayFormattedShort})</span>
               </button>
 
               <button
@@ -366,7 +366,7 @@ export const GanttViewFilterDrawer: React.FC<GanttViewFilterDrawerProps> = ({
                 }`}
               >
                 {isFullscreen ? <Minimize2 className="h-3.5 w-3.5 shrink-0" /> : <Maximize2 className="h-3.5 w-3.5 shrink-0" />}
-                <span>{isFullscreen ? 'Keluar Layar Penuh' : 'Layar Penuh'}</span>
+                <span>{isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}</span>
               </button>
 
               <button
@@ -375,7 +375,7 @@ export const GanttViewFilterDrawer: React.FC<GanttViewFilterDrawerProps> = ({
                 className="flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl border border-base-border bg-base-surface hover:bg-base-surface2 text-xs font-condensed font-bold uppercase tracking-wider text-base-muted2 hover:text-base-text cursor-pointer transition-colors whitespace-nowrap"
               >
                 <Maximize2 className="h-3.5 w-3.5 shrink-0" />
-                <span>Expand Semua</span>
+                <span>Expand All</span>
               </button>
 
               <button
@@ -384,16 +384,16 @@ export const GanttViewFilterDrawer: React.FC<GanttViewFilterDrawerProps> = ({
                 className="flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl border border-base-border bg-base-surface hover:bg-base-surface2 text-xs font-condensed font-bold uppercase tracking-wider text-base-muted2 hover:text-base-text cursor-pointer transition-colors whitespace-nowrap"
               >
                 <Minimize2 className="h-3.5 w-3.5 shrink-0" />
-                <span>Collapse Semua</span>
+                <span>Collapse All</span>
               </button>
             </div>
           </section>
 
-          {/* 2. Filter & Pencarian */}
+          {/* 2. Filter & Search */}
           <section className="space-y-2.5 pt-3 border-t border-base-border/70">
             <div className="flex items-center justify-between gap-2">
               <span className="text-[10px] font-condensed font-extrabold uppercase tracking-widest text-base-muted">
-                Filter Task & Proyek
+                Filter Tasks & Projects
               </span>
               {isFilterActive && (
                 <button
@@ -417,7 +417,7 @@ export const GanttViewFilterDrawer: React.FC<GanttViewFilterDrawerProps> = ({
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Cari nama task, assembly, atau WBS..."
+                placeholder="Search task name, assembly, or WBS..."
                 className="w-full pl-9 pr-8 py-2 text-xs bg-base-surface2 border border-base-border rounded-xl outline-none focus:border-base-accent text-base-text font-medium"
               />
               {searchQuery && (
@@ -425,7 +425,7 @@ export const GanttViewFilterDrawer: React.FC<GanttViewFilterDrawerProps> = ({
                   type="button"
                   onClick={() => setSearchQuery('')}
                   className="absolute right-2.5 top-1/2 -translate-y-1/2 text-base-muted hover:text-base-text cursor-pointer"
-                  title="Hapus pencarian"
+                  title="Clear search"
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>
@@ -458,8 +458,8 @@ export const GanttViewFilterDrawer: React.FC<GanttViewFilterDrawerProps> = ({
                 onChange={(e) => setPicFilter(e.target.value)}
                 className="w-full px-3 py-2 text-xs bg-base-surface2 border border-base-border rounded-xl outline-none focus:border-base-accent text-base-text font-semibold cursor-pointer"
               >
-                <option value="ALL">Semua PIC / Operator ({availablePics.length})</option>
-                <option value="__UNASSIGNED__">Belum Ditugaskan</option>
+                <option value="ALL">All PICs / Operators ({availablePics.length})</option>
+                <option value="__UNASSIGNED__">Unassigned</option>
                 {availablePics.map((pic) => (
                   <option key={pic} value={pic}>
                     {pic}
@@ -471,18 +471,18 @@ export const GanttViewFilterDrawer: React.FC<GanttViewFilterDrawerProps> = ({
             {setSelectedMonth && availableMonths && availableMonths.length > 0 && (
               <div className="space-y-1.5 pt-1">
                 <label className="text-[11px] font-condensed font-bold uppercase tracking-wider text-base-muted block">
-                  Target Bulan Proyek
+                  Project Target Month
                 </label>
                 <select
                   value={selectedMonth || 'ALL'}
                   onChange={(e) => setSelectedMonth(e.target.value)}
                   className="w-full px-3 py-2 text-xs bg-base-surface2 border border-base-border rounded-xl outline-none focus:border-base-accent text-base-text font-semibold cursor-pointer"
                 >
-                  <option value="ALL">SEMUA PROYEK (ALL)</option>
+                  <option value="ALL">ALL PROJECTS</option>
                   {availableMonths.map((m) => {
                     const [yr, mo] = m.split('-').map(Number);
                     const date = new Date(yr, mo - 1, 1);
-                    const label = date.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' }).toUpperCase();
+                    const label = date.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }).toUpperCase();
                     return (
                       <option key={m} value={m}>
                         {label}
@@ -494,7 +494,7 @@ export const GanttViewFilterDrawer: React.FC<GanttViewFilterDrawerProps> = ({
             )}
 
             <label className="flex items-center justify-between px-3 py-2 rounded-xl border border-base-border bg-base-surface2/50 cursor-pointer">
-              <span className="text-xs font-semibold text-base-text">Tampilkan Proyek Selesai</span>
+              <span className="text-xs font-semibold text-base-text">Show Completed Projects</span>
               <input
                 type="checkbox"
                 checked={showCompleted}
@@ -504,10 +504,10 @@ export const GanttViewFilterDrawer: React.FC<GanttViewFilterDrawerProps> = ({
             </label>
           </section>
 
-          {/* 3. Skala Zoom */}
+          {/* 3. Zoom Scale */}
           <section className="space-y-2.5 pt-3 border-t border-base-border/70">
             <div className="text-[10px] font-condensed font-extrabold uppercase tracking-widest text-base-muted">
-              Skala Waktu (Zoom Timeline)
+              Time Scale (Timeline Zoom)
             </div>
             <div className="grid grid-cols-5 gap-1.5 bg-base-surface2 p-1 rounded-xl border border-base-border">
               {(['day', 'week', 'month', 'quarter'] as const).map((mode) => (
@@ -532,7 +532,7 @@ export const GanttViewFilterDrawer: React.FC<GanttViewFilterDrawerProps> = ({
                     ? 'bg-base-accent text-white shadow-xs'
                     : 'text-base-muted hover:text-base-text hover:bg-base-surface'
                 }`}
-                title="Paskan seluruh durasi proyek ke layar"
+                title="Fit entire project duration to screen"
               >
                 <Scan className="h-3 w-3 shrink-0" />
                 <span>Fit</span>
@@ -540,10 +540,10 @@ export const GanttViewFilterDrawer: React.FC<GanttViewFilterDrawerProps> = ({
             </div>
           </section>
 
-          {/* 4. Lapisan Analisis & Monitoring */}
+          {/* 4. Analysis & Monitoring Layers */}
           <section className="space-y-2.5 pt-3 border-t border-base-border/70">
             <div className="text-[10px] font-condensed font-extrabold uppercase tracking-widest text-base-muted">
-              Lapisan Analisis & Monitoring
+              Analysis & Monitoring Layers
             </div>
 
             {totalDependencyConflictsCount > 0 && (
@@ -557,9 +557,9 @@ export const GanttViewFilterDrawer: React.FC<GanttViewFilterDrawerProps> = ({
               >
                 <span className="flex items-center gap-2">
                   <AlertTriangle className="h-4 w-4 shrink-0" />
-                  <span>{totalDependencyConflictsCount} Konflik Dependensi</span>
+                  <span>{totalDependencyConflictsCount} Dependency {totalDependencyConflictsCount === 1 ? 'Conflict' : 'Conflicts'}</span>
                 </span>
-                <span className="text-[10px] font-condensed uppercase tracking-wider underline">Lompat →</span>
+                <span className="text-[10px] font-condensed uppercase tracking-wider underline">Jump →</span>
               </button>
             )}
 
@@ -583,7 +583,7 @@ export const GanttViewFilterDrawer: React.FC<GanttViewFilterDrawerProps> = ({
               <label className="flex items-center justify-between px-3 py-2 rounded-xl border border-base-border bg-base-surface2/40 hover:bg-base-surface2 cursor-pointer transition-colors">
                 <div className="flex items-center gap-2 min-w-0">
                   <BookmarkCheck className={`h-4 w-4 shrink-0 ${showBaseline ? 'text-slate-600 dark:text-slate-300' : 'text-base-muted'}`} />
-                  <span className="text-xs font-semibold text-base-text">Baseline Target</span>
+                  <span className="text-xs font-semibold text-base-text">Target Baseline</span>
                   <span className="text-[10px] font-mono font-bold px-1.5 py-0.2 rounded bg-slate-500/15 text-base-muted2 tabular-nums">
                     {baselineCount}
                   </span>
@@ -600,7 +600,7 @@ export const GanttViewFilterDrawer: React.FC<GanttViewFilterDrawerProps> = ({
                 <div className="flex items-center gap-2 min-w-0">
                   <Clock className={`h-4 w-4 shrink-0 ${showHoursTracking ? 'text-blue-500' : 'text-base-muted'}`} />
                   <div className="min-w-0">
-                    <div className="text-xs font-semibold text-base-text">Jam Kerja Plan vs Aktual</div>
+                    <div className="text-xs font-semibold text-base-text">Plan vs Actual Hours</div>
                     <div className="text-[10px] font-mono text-base-muted tabular-nums">
                       {Math.round(totalHoursStats.actual)}h / {Math.round(totalHoursStats.plan)}h ({totalHoursStats.burn}%)
                     </div>
@@ -617,7 +617,7 @@ export const GanttViewFilterDrawer: React.FC<GanttViewFilterDrawerProps> = ({
               <label className="flex items-center justify-between px-3 py-2 rounded-xl border border-base-border bg-base-surface2/40 hover:bg-base-surface2 cursor-pointer transition-colors">
                 <div className="flex items-center gap-2 min-w-0">
                   <Users className={`h-4 w-4 shrink-0 ${showResourceLoad ? 'text-indigo-500' : 'text-base-muted'}`} />
-                  <span className="text-xs font-semibold text-base-text">Beban Resource Harian</span>
+                  <span className="text-xs font-semibold text-base-text">Daily Resource Load</span>
                   {overloadedEmployeesCount > 0 && (
                     <span className="text-[10px] font-mono font-bold px-1.5 py-0.2 rounded bg-red-500 text-white tabular-nums">
                       {overloadedEmployeesCount} overload
@@ -634,7 +634,7 @@ export const GanttViewFilterDrawer: React.FC<GanttViewFilterDrawerProps> = ({
 
               <div className="grid grid-cols-3 gap-1.5 pt-1">
                 <label className="flex items-center justify-between px-2.5 py-2 rounded-xl border border-base-border bg-base-surface2/40 cursor-pointer text-[11px] font-semibold text-base-text">
-                  <span>Panah</span>
+                  <span>Arrows</span>
                   <input
                     type="checkbox"
                     checked={showArrows}
@@ -643,7 +643,7 @@ export const GanttViewFilterDrawer: React.FC<GanttViewFilterDrawerProps> = ({
                   />
                 </label>
                 <label className="flex items-center justify-between px-2.5 py-2 rounded-xl border border-base-border bg-base-surface2/40 cursor-pointer text-[11px] font-semibold text-base-text">
-                  <span>Progres %</span>
+                  <span>Progress %</span>
                   <input
                     type="checkbox"
                     checked={showProgress}
@@ -652,7 +652,7 @@ export const GanttViewFilterDrawer: React.FC<GanttViewFilterDrawerProps> = ({
                   />
                 </label>
                 <label className="flex items-center justify-between px-2.5 py-2 rounded-xl border border-base-border bg-base-surface2/40 cursor-pointer text-[11px] font-semibold text-base-text">
-                  <span>Kurva-S</span>
+                  <span>S-Curve</span>
                   <input
                     type="checkbox"
                     checked={showSCurve}
@@ -664,11 +664,11 @@ export const GanttViewFilterDrawer: React.FC<GanttViewFilterDrawerProps> = ({
             </div>
           </section>
 
-          {/* 5. Alat Penjadwalan & Baseline */}
+          {/* 5. Scheduling & Baseline Tools */}
           {canEditSchedule && (
             <section className="space-y-2.5 pt-3 border-t border-base-border/70">
               <div className="text-[10px] font-condensed font-extrabold uppercase tracking-widest text-base-muted">
-                Alat Penjadwalan & Baseline
+                Scheduling & Baseline Tools
               </div>
 
               <div className="grid grid-cols-2 gap-2">
@@ -720,7 +720,7 @@ export const GanttViewFilterDrawer: React.FC<GanttViewFilterDrawerProps> = ({
                   className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-sky-500/40 bg-sky-500/15 hover:bg-sky-500/25 text-sky-700 dark:text-sky-300 text-xs font-condensed font-extrabold uppercase tracking-wider cursor-pointer transition-colors whitespace-nowrap"
                 >
                   <Play className="h-3.5 w-3.5 fill-current shrink-0" />
-                  <span>Hitung CPM (F9)</span>
+                  <span>Calculate CPM (F9)</span>
                 </button>
 
                 <button
@@ -764,7 +764,7 @@ export const GanttViewFilterDrawer: React.FC<GanttViewFilterDrawerProps> = ({
                     className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-base-border bg-base-surface2 hover:bg-base-surface3 text-xs font-condensed font-bold uppercase tracking-wider text-base-text cursor-pointer transition-colors whitespace-nowrap"
                   >
                     <BookmarkPlus className="h-3.5 w-3.5 text-base-accent shrink-0" />
-                    <span>Pengelola Baseline</span>
+                    <span>Baseline Manager</span>
                   </button>
                   <button
                     type="button"
@@ -773,20 +773,20 @@ export const GanttViewFilterDrawer: React.FC<GanttViewFilterDrawerProps> = ({
                       onClose();
                     }}
                     className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-emerald-500/35 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 text-xs font-condensed font-bold uppercase tracking-wider cursor-pointer transition-colors whitespace-nowrap"
-                    title={projectsList.length === 1 ? `Kunci baseline ${projectsList[0]?.name}` : 'Kunci baseline semua proyek'}
+                    title={projectsList.length === 1 ? `Lock baseline for ${projectsList[0]?.name}` : 'Lock baseline for all projects'}
                   >
                     <BookmarkCheck className="h-3.5 w-3.5 shrink-0" />
-                    <span>Kunci Baseline</span>
+                    <span>Lock Baseline</span>
                   </button>
                 </div>
               )}
             </section>
           )}
 
-          {/* 6. Export Jadwal */}
+          {/* 6. Export Schedule */}
           <section className="space-y-2.5 pt-3 border-t border-base-border/70">
             <div className="text-[10px] font-condensed font-extrabold uppercase tracking-widest text-base-muted">
-              Export Jadwal
+              Export Schedule
             </div>
             <div className="grid grid-cols-3 gap-2">
               <button
@@ -840,17 +840,17 @@ export const GanttViewFilterDrawer: React.FC<GanttViewFilterDrawerProps> = ({
               }}
               className="px-3 py-1.5 rounded-lg border border-base-border text-xs font-condensed font-bold uppercase tracking-wider text-base-red hover:bg-base-red/10 cursor-pointer"
             >
-              Tutup Gantt
+              Close Gantt
             </button>
           ) : (
-            <span className="text-[11px] text-base-muted">Tekan Esc untuk menutup</span>
+            <span className="text-[11px] text-base-muted">Press Esc to close</span>
           )}
           <button
             type="button"
             onClick={onClose}
             className="px-4 py-1.5 rounded-lg bg-base-accent hover:bg-base-accent/90 text-white text-xs font-condensed font-bold uppercase tracking-wider cursor-pointer"
           >
-            Selesai
+            Done
           </button>
         </div>
       </aside>

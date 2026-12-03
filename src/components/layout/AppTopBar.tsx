@@ -177,7 +177,7 @@ export function AppTopBar({
             id: `menu_${t.id}`,
             type: 'menu',
             title: t.label,
-            subtitle: `Buka langsung halaman ${t.label}`,
+            subtitle: `Open ${t.label} page directly`,
             badge: 'MENU',
             badgeColor: 'bg-base-accent-dim text-base-accent border border-base-accent/20',
             data: t
@@ -357,83 +357,96 @@ export function AppTopBar({
 
   return (
     <>
-      <header className="hidden md:flex h-14 bg-base-surface/85 backdrop-blur-md border-b border-base-border px-4 lg:px-6 items-center justify-between sticky top-0 z-30 select-none shadow-card shrink-0 gap-2">
-        {/* Left Side: Sidebar Toggle + Active Module + All Menus Button + Quick Tabs */}
-        <div className="flex items-center gap-2 lg:gap-3 flex-1 min-w-0">
-          {/* Sidebar Toggle Button */}
+      <header className="hidden md:flex h-14 bg-base-surface/90 backdrop-blur-md border-b border-base-border px-4 lg:px-6 items-center justify-between sticky top-0 z-30 select-none shrink-0 gap-4">
+        {/* Left Zone: Sidebar Toggle + Clean Page Heading */}
+        <div className="flex items-center gap-3 min-w-0">
           {toggleSidebar && (
             <button
               type="button"
               onClick={toggleSidebar}
-              className={`p-1.5 rounded-lg border transition-all cursor-pointer flex items-center gap-1.5 shrink-0 ${
-                sidebarCollapsed 
-                  ? 'bg-[#9b1c2e]/10 text-[#9b1c2e] border-[#9b1c2e]/30 hover:bg-[#9b1c2e]/20 font-black' 
-                  : 'bg-base-surface2 border-base-border text-base-muted hover:text-base-text hover:bg-base-surface3'
-              }`}
-              title={sidebarCollapsed ? "Buka Sidebar Menu" : "Ciutkan Sidebar Menu"}
+              className="p-1.5 rounded-lg border border-base-border bg-base-surface2 hover:bg-base-surface3 text-base-muted hover:text-base-text transition-colors cursor-pointer shrink-0"
+              title={sidebarCollapsed ? 'Expand Sidebar Menu' : 'Collapse Sidebar Menu'}
+              aria-label={sidebarCollapsed ? 'Expand Sidebar Menu' : 'Collapse Sidebar Menu'}
             >
-              {sidebarCollapsed ? <PanelLeftOpen className="h-4 w-4 text-[#9b1c2e]" /> : <PanelLeftClose className="h-4 w-4" />}
-              <span className="text-[11px] font-condensed font-bold uppercase tracking-wider hidden xl:inline">
-                {sidebarCollapsed ? 'Buka Sidebar' : 'Sidebar'}
-              </span>
+              {sidebarCollapsed ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
             </button>
           )}
 
-          {/* Active Tab Badge */}
-          <span className="text-[11px] font-condensed font-extrabold uppercase tracking-widest text-base-accent bg-base-accent-dim px-2.5 py-1 rounded-lg border border-base-accent/20 flex items-center gap-1.5 shrink-0">
-            <span className="w-1.5 h-1.5 rounded-full bg-base-accent animate-pulse" />
+          <h1 className="text-sm lg:text-base font-bold tracking-tight text-base-text truncate">
             {activeTabLabel}
-          </span>
-
-
-
-          {/* System Status HUD Pill */}
-          <div className="hidden xl:flex items-center gap-2 px-2.5 py-1 rounded-lg bg-base-surface2 border border-base-border text-[11px] font-condensed font-bold text-base-muted shrink-0">
-            <div className="flex items-center gap-1 text-base-text">
-              <span className="w-1.5 h-1.5 rounded-full bg-base-green" />
-              <span>{projects.filter(p => p.status === 'active').length} Proyek</span>
-            </div>
-            <span className="text-base-border">|</span>
-            <div className="flex items-center gap-1 text-base-text">
-              <Users className="h-3 w-3 text-base-blue" />
-              <span>{employees.filter(e => !e.isExEmployee).length} Tim</span>
-            </div>
-          </div>
+          </h1>
 
           {isOffline && (
-            <span className="px-2 py-0.5 rounded-full font-condensed font-extrabold text-[9px] uppercase bg-base-danger-dim text-base-danger border border-base-danger/30 tracking-wider animate-pulse shrink-0">
-              OFFLINE
+            <span className="px-2 py-0.5 rounded-md font-semibold text-[10px] uppercase bg-base-danger-dim text-base-danger border border-base-danger/30 tracking-wider shrink-0">
+              Offline
             </span>
           )}
-
-          {/* Inline Search Bar Trigger */}
-          <div 
-            onClick={() => setIsSearchOpen(true)}
-            className="hidden lg:flex items-center bg-base-surface3 hover:bg-base-surface2 border border-base-border rounded-xl px-3 py-1.5 gap-2 text-base-muted hover:text-base-text hover:border-base-border2 cursor-pointer transition-all duration-150 w-48 xl:w-56 shadow-xs shrink-0"
-          >
-            <Search className="h-3.5 w-3.5 text-base-accent" />
-            <span className="text-xs text-base-muted select-none flex-1 font-sans truncate">Cari... (⌘K)</span>
-            <kbd className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-base-surface border border-base-border text-[9px] font-mono font-bold text-base-muted select-none shadow-xs">
-              <span>⌘</span>K
-            </kbd>
-          </div>
         </div>
 
-        <div className="flex items-center gap-3">
+        {/* Right Zone: Search + Field Shortcuts + Theme + Profile */}
+        <div className="flex items-center gap-2 shrink-0">
+          {/* Global Search Trigger */}
+          <button
+            type="button"
+            onClick={() => setIsSearchOpen(true)}
+            className="hidden lg:flex items-center bg-base-surface2 hover:bg-base-surface3 border border-base-border rounded-xl px-3 py-1.5 gap-2 text-base-muted hover:text-base-text cursor-pointer transition-colors w-48 xl:w-56 shrink-0"
+          >
+            <Search className="h-3.5 w-3.5 text-base-muted shrink-0" />
+            <span className="text-xs text-base-muted select-none flex-1 text-left truncate">Search...</span>
+            <kbd className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-base-surface border border-base-border text-[10px] font-mono text-base-muted select-none">
+              ⌘K
+            </kbd>
+          </button>
+
+          {/* Scan QR Traveler Button */}
+          <button
+            type="button"
+            onClick={() => setQrScannerOpen(true)}
+            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-base-surface2 hover:bg-base-surface3 border border-base-border text-base-text text-xs font-semibold transition-colors cursor-pointer"
+            title="Scan Workshop Smart QR Traveler Tag"
+          >
+            <QrCode className="h-3.5 w-3.5 text-base-accent" />
+            <span className="hidden sm:inline">Scan QR</span>
+          </button>
+
+          {/* Shop Floor Mode Toggle (Restricted to coordinator & admin) */}
+          {(currentUser?.role === 'coordinator' || currentUser?.role === 'admin' || currentUser?.allowedFeatures?.includes('shopfloor')) && (
+            <button
+              type="button"
+              onClick={() => {
+                toggleShopFloorMode();
+                if (!shopFloorMode) {
+                  setActiveTab('shopfloor');
+                }
+              }}
+              className={`px-2.5 py-1.5 border text-xs font-semibold rounded-xl flex items-center gap-1.5 cursor-pointer transition-colors ${
+                shopFloorMode
+                  ? 'bg-amber-600 text-white border-amber-600 hover:bg-amber-700'
+                  : 'bg-base-surface2 hover:bg-base-surface3 border-base-border text-base-text'
+              }`}
+              title={shopFloorMode ? 'Exit Shop Floor Tablet Mode' : 'Switch to Shop Floor Tablet Mode'}
+            >
+              <Factory className={`h-3.5 w-3.5 ${shopFloorMode ? 'text-white' : 'text-amber-600 dark:text-amber-400'}`} />
+              <span className="hidden sm:inline">{shopFloorMode ? 'Exit Shop Floor' : 'Shop Floor'}</span>
+            </button>
+          )}
+
+          <ThemeToggle />
+
           {currentUser && (
             <div ref={profileMenuRef} className="relative">
               <button
                 type="button"
                 onClick={() => setProfileMenuOpen(o => !o)}
-                className="flex items-center gap-2 px-2.5 py-1 rounded-xl bg-base-surface2 hover:bg-base-surface3 border border-base-border transition-colors cursor-pointer"
-                title="Menu Akun & Keamanan"
+                className="flex items-center gap-2 px-2 py-1 rounded-xl bg-base-surface2 hover:bg-base-surface3 border border-base-border transition-colors cursor-pointer"
+                title="Account & Security Menu"
               >
-                <div className="w-6 h-6 rounded-full bg-base-accent-dim text-base-accent font-condensed font-extrabold text-xs flex items-center justify-center border border-base-accent/30">
+                <div className="w-6 h-6 rounded-full bg-base-accent-dim text-base-accent font-bold text-xs flex items-center justify-center border border-base-accent/30">
                   {currentUser.name ? currentUser.name.charAt(0).toUpperCase() : 'U'}
                 </div>
-                <div className="text-left hidden sm:block">
-                  <p className="text-[11px] font-condensed font-bold text-base-text leading-tight">{currentUser.name}</p>
-                  <p className="text-[9px] font-condensed uppercase tracking-wider text-base-muted leading-none">{currentUser.role}</p>
+                <div className="text-left hidden xl:block">
+                  <p className="text-xs font-semibold text-base-text leading-tight max-w-[110px] truncate">{currentUser.name}</p>
+                  <p className="text-[10px] uppercase tracking-wider text-base-muted leading-none">{currentUser.role}</p>
                 </div>
                 <ChevronDown className={`h-3.5 w-3.5 text-base-muted transition-transform ${profileMenuOpen ? 'rotate-180' : ''}`} />
               </button>
@@ -442,7 +455,7 @@ export function AppTopBar({
                 <div className="absolute right-0 mt-2 w-52 bg-base-surface border border-base-border rounded-xl shadow-2xl py-1.5 z-50 animate-in fade-in zoom-in-95 duration-150">
                   <div className="px-3 py-2 border-b border-base-border/60">
                     <p className="text-xs font-bold text-base-text truncate">{currentUser.name}</p>
-                    <p className="text-[10px] font-condensed uppercase tracking-wider text-base-accent">{currentUser.role}</p>
+                    <p className="text-[10px] uppercase tracking-wider text-base-accent font-semibold">{currentUser.role}</p>
                   </div>
                   {onChangePassword && (
                     <button
@@ -454,7 +467,7 @@ export function AppTopBar({
                       className="w-full px-3 py-2 text-left text-xs font-semibold text-base-text hover:bg-base-surface2 flex items-center gap-2 cursor-pointer"
                     >
                       <Key className="h-3.5 w-3.5 text-base-accent" />
-                      <span>Ganti Password</span>
+                      <span>Change Password</span>
                     </button>
                   )}
                   {onLogout && (
@@ -467,56 +480,12 @@ export function AppTopBar({
                       className="w-full px-3 py-2 text-left text-xs font-semibold text-base-danger hover:bg-base-danger-dim/40 flex items-center gap-2 cursor-pointer border-t border-base-border/40"
                     >
                       <LogOut className="h-3.5 w-3.5" />
-                      <span>Keluar</span>
+                      <span>Log Out</span>
                     </button>
                   )}
                 </div>
               )}
             </div>
-          )}
-
-          {/* Scan QR Traveler Button */}
-          <button
-            onClick={() => setQrScannerOpen(true)}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#9b1c2e]/10 hover:bg-[#9b1c2e]/20 border border-[#9b1c2e]/30 text-[#9b1c2e] dark:text-[#f87171] font-condensed font-bold text-xs uppercase tracking-wider transition-all cursor-pointer shadow-xs"
-            title="Scan Smart QR Traveler Tag di Bengkel"
-          >
-            <QrCode className="h-4 w-4" />
-            <span className="hidden sm:inline">Scan QR</span>
-          </button>
-
-          <ThemeToggle />
-          
-          {/* Shop Floor Mode Toggle (Restricted to coordinator & admin) */}
-          {(currentUser?.role === 'coordinator' || currentUser?.role === 'admin' || currentUser?.allowedFeatures?.includes('shopfloor')) && (
-            <button 
-              onClick={() => {
-                toggleShopFloorMode();
-                if (!shopFloorMode) {
-                  setActiveTab('shopfloor');
-                }
-              }}
-              className={`px-3 py-1.5 border font-condensed font-extrabold text-xs rounded-xl uppercase tracking-wider flex items-center gap-1.5 cursor-pointer shadow-xs transition-all ${
-                shopFloorMode 
-                  ? 'bg-base-warn text-white border-base-warn hover:bg-base-warn/90 font-black' 
-                  : 'bg-base-warn-dim hover:bg-base-warn/20 text-base-warn border-base-warn/30'
-              }`}
-              title={shopFloorMode ? "Keluar dari Mode Tablet Shop Floor" : "Beralih ke Mode Tablet Shop Floor"}
-            >
-              <Factory className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">{shopFloorMode ? 'Keluar Shop Floor' : 'Shop Floor'}</span>
-            </button>
-          )}
-
-          {canExport && (
-            <button 
-              onClick={onExportCSV} 
-              className="px-3 py-1.5 bg-base-ok-dim hover:bg-base-ok hover:text-white border border-base-ok/20 text-base-ok transition-all font-condensed font-extrabold text-xs rounded-xl uppercase tracking-wider flex items-center gap-1.5 cursor-pointer shadow-xs"
-              title="Unduh rekap data proyek dalam format CSV"
-            >
-              <Download className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Export CSV</span>
-            </button>
           )}
         </div>
       </header>
@@ -539,7 +508,7 @@ export function AppTopBar({
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Ketik untuk mencari menu, proyek, personil, material, atau BOM..."
+                placeholder="Type to search menus, projects, personnel, materials, or BOMs..."
                 className="bg-transparent border-0 ring-0 focus:ring-0 focus:outline-hidden text-base-text placeholder-base-muted text-sm flex-1 font-medium"
               />
               {searchQuery && (
@@ -551,7 +520,7 @@ export function AppTopBar({
                 </button>
               )}
               <div className="text-[10px] font-condensed font-bold bg-base-surface3 border border-base-border text-base-muted px-2 py-1 rounded select-none uppercase tracking-wider shrink-0">
-                ESC untuk tutup
+                ESC to close
               </div>
             </div>
 
@@ -570,12 +539,12 @@ export function AppTopBar({
                       : 'bg-base-surface2 border-base-border text-base-muted hover:text-base-text hover:bg-base-surface3'
                   }`}
                 >
-                  {cat === 'all' && 'Semua'}
-                  {cat === 'menus' && 'Menu'}
-                  {cat === 'projects' && 'Proyek'}
-                  {cat === 'personnel' && 'Personil'}
-                  {cat === 'materials' && 'Stok Material'}
-                  {cat === 'bom' && 'BOM / Template'}
+                  {cat === 'all' && 'All'}
+                  {cat === 'menus' && 'Menus'}
+                  {cat === 'projects' && 'Projects'}
+                  {cat === 'personnel' && 'Personnel'}
+                  {cat === 'materials' && 'Material Stock'}
+                  {cat === 'bom' && 'BOM / Templates'}
                 </button>
               ))}
             </div>
@@ -591,15 +560,15 @@ export function AppTopBar({
                       <Sparkles className="h-5 w-5" />
                     </div>
                     <div className="space-y-1">
-                      <p className="font-condensed font-black uppercase text-sm tracking-wider text-base-text">Pencarian Cepat Ruang Kerja</p>
+                      <p className="font-condensed font-black uppercase text-sm tracking-wider text-base-text">Quick Workspace Search</p>
                       <p className="text-xs text-base-muted max-w-xs mx-auto">
-                        Cari menu aplikasi, proyek, nomor WO, data personil, stok material gudang, hingga template BOM secara instan.
+                        Instantly search app menus, projects, WO numbers, personnel records, warehouse stock, and BOM templates.
                       </p>
                     </div>
                     
                     {/* Handy shortcuts */}
                     <div className="pt-2 text-left max-w-xs mx-auto space-y-2 border-t border-base-border/50 w-full mt-2">
-                      <p className="text-[10px] font-condensed font-bold uppercase tracking-wider text-base-muted mb-1 text-center">Coba ketik</p>
+                      <p className="text-[10px] font-condensed font-bold uppercase tracking-wider text-base-muted mb-1 text-center">Try typing</p>
                       <div className="flex flex-wrap gap-1.5 justify-center">
                         {['WO', 'Tray', 'Welder', 'Shift', 'Safety', 'Plate'].map((term) => (
                           <button
@@ -619,8 +588,8 @@ export function AppTopBar({
                       <AlertCircle className="h-5 w-5" />
                     </div>
                     <div className="space-y-1">
-                      <p className="font-condensed font-bold text-xs uppercase tracking-wider text-base-text">Tidak ditemukan</p>
-                      <p className="text-[11px] text-base-muted">Tidak ada data yang cocok dengan kata kunci "{searchQuery}".</p>
+                      <p className="font-condensed font-bold text-xs uppercase tracking-wider text-base-text">No results found</p>
+                      <p className="text-[11px] text-base-muted">No records match "{searchQuery}".</p>
                     </div>
                   </div>
                 ) : (
@@ -673,8 +642,8 @@ export function AppTopBar({
                 {!selectedItem ? (
                   <div className="h-full flex flex-col items-center justify-center text-center text-base-muted">
                     <Command className="h-8 w-8 text-base-muted/40 mb-2" />
-                    <p className="font-condensed font-bold uppercase text-xs tracking-wider">Pratinjau Detail</p>
-                    <p className="text-[10px] text-base-muted max-w-xs">Pilih item dari daftar hasil pencarian untuk melihat rincian lengkapnya secara langsung.</p>
+                    <p className="font-condensed font-bold uppercase text-xs tracking-wider">Detail Preview</p>
+                    <p className="text-[10px] text-base-muted max-w-xs">Select an item from the search results list to view its full details.</p>
                   </div>
                 ) : (
                   <div className="space-y-5 animate-in fade-in duration-200">
@@ -710,7 +679,7 @@ export function AppTopBar({
                       {selectedItem.type === 'menu' && (
                         <div className="space-y-4">
                           <p className="text-xs text-base-muted leading-relaxed">
-                            Navigasi cepat menuju modul <strong className="text-base-text">{selectedItem.title}</strong>. Tekan <kbd className="px-1.5 py-0.5 bg-base-surface2 border border-base-border rounded font-mono text-[10px]">Enter</kbd> atau klik tombol di bawah untuk langsung berpindah halaman.
+                            Quick navigation to the <strong className="text-base-text">{selectedItem.title}</strong> module. Press <kbd className="px-1.5 py-0.5 bg-base-surface2 border border-base-border rounded font-mono text-[10px]">Enter</kbd> or click the button below to jump directly to this page.
                           </p>
                           {setActiveTab && (
                             <button
@@ -720,7 +689,7 @@ export function AppTopBar({
                               }}
                               className="w-full py-2.5 bg-base-accent hover:bg-base-accent/90 text-white font-condensed font-extrabold text-xs uppercase tracking-wider rounded-lg shadow-sm transition-colors flex items-center justify-center gap-2 cursor-pointer"
                             >
-                              <span>Buka {selectedItem.title}</span>
+                              <span>Open {selectedItem.title}</span>
                               <ArrowRight className="h-4 w-4" />
                             </button>
                           )}
@@ -1024,14 +993,14 @@ export function AppTopBar({
             {/* Modal Footer */}
             <div className="px-6 py-3 border-t border-base-border bg-base-surface2 flex items-center justify-between shrink-0 text-[10px] text-base-muted uppercase tracking-wider font-condensed font-bold">
               <div className="flex items-center gap-4">
-                <span>⚡ Gunakan panah Atas/Bawah untuk memilih</span>
-                <span>⏎ untuk buka</span>
+                <span>⚡ Use Up/Down arrows to select</span>
+                <span>⏎ to open</span>
               </div>
               <button 
                 onClick={() => setIsSearchOpen(false)}
                 className="px-4 py-2 bg-base-surface border border-base-border hover:bg-base-surface3 text-base-text transition-colors rounded-lg font-condensed font-bold text-xs uppercase tracking-wider cursor-pointer"
               >
-                Tutup
+                Close
               </button>
             </div>
           </div>

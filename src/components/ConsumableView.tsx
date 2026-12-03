@@ -755,7 +755,7 @@ export default function ConsumableView({
             className="flex items-center gap-1.5 px-3.5 py-2 bg-amber-500 hover:bg-amber-600 text-slate-950 rounded-xl text-xs font-bold uppercase tracking-wider cursor-pointer transition-all shadow-xs whitespace-nowrap shrink-0"
           >
             <ShoppingCart className="w-4 h-4" />
-            <span>+ Order Cepat</span>
+            <span>+ Quick Order</span>
           </button>
 
           {/* Shortcut View KPI Button */}
@@ -852,7 +852,7 @@ export default function ConsumableView({
             className="flex items-center gap-1 px-2.5 py-1.5 bg-amber-500 text-slate-950 hover:bg-amber-600 hover:text-white rounded-lg text-[10px] font-bold uppercase tracking-wider transition-colors cursor-pointer whitespace-nowrap shrink-0"
           >
             <ShoppingCart className="w-3 h-3" />
-            <span>Order Sekarang</span>
+            <span>Order Now</span>
           </button>
         </div>
       )}
@@ -899,7 +899,7 @@ export default function ConsumableView({
               onClick={() => useUIStore.getState().openQuickOrder({ category: 'consumable' })}
               className="text-xs font-condensed font-bold uppercase tracking-wider text-base-accent hover:underline cursor-pointer"
             >
-              Gunakan Mode Order Cepat (1-Layar) →
+              Use Quick Order Mode (1-Screen) →
             </button>
           </div>
 
@@ -2169,7 +2169,7 @@ export default function ConsumableView({
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="text-base-muted uppercase font-bold text-[10px] tracking-wider">Harga Satuan Beli (Rp/Unit)</label>
+                  <label className="text-base-muted uppercase font-bold text-[10px] tracking-wider">Purchase Unit Price (IDR/Unit)</label>
                   <input
                     type="number"
                     min="0"
@@ -2248,8 +2248,8 @@ export default function ConsumableView({
                     <th className="py-3 px-4">Category</th>
                     <th className="py-3 px-4">Unit</th>
                     <th className="py-3 px-4 text-center">Current Stock</th>
-                    <th className="py-3 px-4 text-right">Harga Satuan</th>
-                    <th className="py-3 px-4 text-right">Nilai Stock</th>
+                    <th className="py-3 px-4 text-right">Unit Price</th>
+                    <th className="py-3 px-4 text-right">Stock Value</th>
                     <th className="py-3 px-4 text-center">Min Threshold</th>
                     <th className="py-3 px-4">Location</th>
                     <th className="py-3 px-4">Notes</th>

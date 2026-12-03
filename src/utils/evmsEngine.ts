@@ -285,7 +285,7 @@ export function classifyEvmsHealth(
   ac: number
 ): { status: EvmsHealthStatus; label: string } {
   if (pv === 0 && ev === 0 && ac === 0) {
-    return { status: 'unstarted', label: 'Belum Dimulai' };
+    return { status: 'unstarted', label: 'Not Started' };
   }
 
   const onCost = cpi >= 0.98;
@@ -295,12 +295,12 @@ export function classifyEvmsHealth(
     return { status: 'optimal', label: 'Optimal' };
   }
   if (onCost && !onSchedule) {
-    return { status: 'efficient_behind', label: 'Hemat, Terlambat' };
+    return { status: 'efficient_behind', label: 'Under Budget, Behind' };
   }
   if (!onCost && onSchedule) {
-    return { status: 'overbudget_ahead', label: 'Boros, Cepat' };
+    return { status: 'overbudget_ahead', label: 'Over Budget, Ahead' };
   }
-  return { status: 'critical', label: 'Kritis' };
+  return { status: 'critical', label: 'Critical' };
 }
 
 export function computeDerivedEvmsRatios(bac: number, pv: number, ev: number, ac: number) {

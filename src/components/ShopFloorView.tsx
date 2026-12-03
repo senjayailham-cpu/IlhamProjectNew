@@ -129,7 +129,7 @@ export default function ShopFloorView({
               <span className="text-xs text-base-muted font-mono">{todayStr}</span>
             </div>
             <h1 className="text-xl sm:text-2xl font-condensed font-black text-base-text uppercase tracking-wide mt-1">
-              Station Fabrikasi & Operasional Lapangan
+              Fabrication Station &amp; Field Operations
             </h1>
           </div>
         </div>
@@ -137,7 +137,7 @@ export default function ShopFloorView({
         <button
           onClick={() => setShopFloorMode(false)}
           className="w-full sm:w-auto px-5 py-3 bg-base-surface hover:bg-base-surface2 border-2 border-base-border text-base-text hover:text-base-red font-condensed font-black text-sm uppercase tracking-wider rounded-xl transition-all flex items-center justify-center gap-2 cursor-pointer shadow-sm active:scale-95 shrink-0"
-          title="Keluar dari Shop Floor Mode"
+          title="Exit Shop Floor Mode"
         >
           <X className="h-4 w-4 text-base-red" />
           <span>Exit Shop Floor</span>
@@ -163,14 +163,14 @@ export default function ShopFloorView({
                 Mobile QR Scanner
               </span>
               <span className="text-xs text-base-muted font-bold font-condensed uppercase tracking-wider">
-                Aksi Cepat Lapangan
+                Field Quick Action
               </span>
             </div>
             <h2 className="text-xl sm:text-2xl font-condensed font-black uppercase text-base-text tracking-wide group-hover:text-base-accent transition-colors mt-0.5">
-              Scan QR Proyek / Gambar
+              Scan Project / Drawing QR
             </h2>
             <p className="text-xs sm:text-sm text-base-muted mt-0.5">
-              Arahkan kamera ke drawing atau masukkan No WO untuk buka panel aksi (progress, timesheet, & status)
+              Point camera at drawing or enter WO No. to open action panel (progress, timesheet, &amp; status)
             </p>
           </div>
         </div>
@@ -194,15 +194,15 @@ export default function ShopFloorView({
           </div>
           <div className="min-w-0">
             <h2 className="text-lg sm:text-xl font-condensed font-black uppercase text-base-text tracking-wide group-hover:text-amber-500 transition-colors">
-              Order Cepat Material &amp; Consumable
+              Quick Material &amp; Consumable Order
             </h2>
             <p className="text-xs sm:text-sm text-base-muted mt-0.5 truncate">
-              Pesan kawat las, batu gerinda, PPE, atau pelat langsung ke keranjang dalam 2 klik
+              Order welding wire, grinding discs, PPE, or steel plates directly to cart in 2 clicks
             </p>
           </div>
         </div>
         <span className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-500 text-slate-950 font-condensed font-black text-xs uppercase tracking-wider whitespace-nowrap shrink-0">
-          <span>Order Sekarang</span>
+          <span>Order Now</span>
           <ArrowRight className="w-4 h-4" />
         </span>
       </button>
@@ -225,7 +225,7 @@ export default function ShopFloorView({
                   1. Timesheet
                 </h2>
                 <p className="text-sm text-base-muted mt-0.5">
-                  Input jam kerja & kehadiran personil
+                  Log work hours &amp; personnel attendance
                 </p>
               </div>
             </div>
@@ -235,9 +235,9 @@ export default function ShopFloorView({
           <div className="mt-4 pt-3 border-t border-base-border flex items-center justify-between text-xs font-condensed font-bold uppercase tracking-wider text-base-muted">
             <span className="flex items-center gap-1.5 text-blue-500">
               <Users className="h-3.5 w-3.5" />
-              {presentCount} Hadir Hari Ini
+              {presentCount} Present Today
             </span>
-            <span className="text-base-accent font-black">Buka Modul →</span>
+            <span className="text-base-accent font-black">Open Module →</span>
           </div>
         </button>
 
@@ -256,7 +256,7 @@ export default function ShopFloorView({
                   2. Update Progress
                 </h2>
                 <p className="text-sm text-base-muted mt-0.5">
-                  Update % task & assembly proyek secara cepat
+                  Quickly update project task &amp; assembly %
                 </p>
               </div>
             </div>
@@ -266,9 +266,9 @@ export default function ShopFloorView({
           <div className="mt-4 pt-3 border-t border-base-border flex items-center justify-between text-xs font-condensed font-bold uppercase tracking-wider text-base-muted">
             <span className="flex items-center gap-1.5 text-emerald-500">
               <Folder className="h-3.5 w-3.5" />
-              {activeProjects.length} Proyek Aktif
+              {activeProjects.length} Active Projects
             </span>
-            <span className="text-base-accent font-black">Buka Update Progress →</span>
+            <span className="text-base-accent font-black">Open Progress Update →</span>
           </div>
         </button>
 
@@ -287,7 +287,7 @@ export default function ShopFloorView({
                   3. Materials
                 </h2>
                 <p className="text-sm text-base-muted mt-0.5">
-                  Request material & stok inventori
+                  Material requests &amp; inventory stock
                 </p>
               </div>
             </div>
@@ -297,9 +297,9 @@ export default function ShopFloorView({
           <div className="mt-4 pt-3 border-t border-base-border flex items-center justify-between text-xs font-condensed font-bold uppercase tracking-wider text-base-muted">
             <span className={`flex items-center gap-1.5 ${urgentMRCount > 0 ? 'text-amber-500' : 'text-base-muted'}`}>
               <AlertTriangle className="h-3.5 w-3.5" />
-              {urgentMRCount} Request Urgent
+              {urgentMRCount} Urgent Requests
             </span>
-            <span className="text-base-accent font-black">Buka Material →</span>
+            <span className="text-base-accent font-black">Open Materials →</span>
           </div>
         </button>
 
@@ -318,7 +318,7 @@ export default function ShopFloorView({
                   4. QC Inspection
                 </h2>
                 <p className="text-sm text-base-muted mt-0.5">
-                  Cek punchlist kualitas & request QC
+                  Check quality punchlists &amp; QC requests
                 </p>
               </div>
             </div>
@@ -328,9 +328,9 @@ export default function ShopFloorView({
           <div className="mt-4 pt-3 border-t border-base-border flex items-center justify-between text-xs font-condensed font-bold uppercase tracking-wider text-base-muted">
             <span className="flex items-center gap-1.5 text-purple-400">
               <CheckCircle2 className="h-3.5 w-3.5" />
-              {openInspectionsCount} Request Terbuka
+              {openInspectionsCount} Open Requests
             </span>
-            <span className="text-base-accent font-black">Buka QC →</span>
+            <span className="text-base-accent font-black">Open QC →</span>
           </div>
         </button>
 
@@ -349,7 +349,7 @@ export default function ShopFloorView({
                   5. Cutting & Kiosk
                 </h2>
                 <p className="text-sm text-base-muted mt-0.5">
-                  Scan QR plat, verifikasi MTC, & log yield
+                  Scan plate QR, verify MTC, &amp; log yield
                 </p>
               </div>
             </div>
@@ -359,9 +359,9 @@ export default function ShopFloorView({
           <div className="mt-4 pt-3 border-t border-base-border flex items-center justify-between text-xs font-condensed font-bold uppercase tracking-wider text-base-muted">
             <span className="flex items-center gap-1.5 text-red-400 font-bold">
               <Scan className="h-3.5 w-3.5" />
-              MES Operator Kiosk & Offcuts
+              MES Operator Kiosk &amp; Offcuts
             </span>
-            <span className="text-base-accent font-black">Buka Kiosk →</span>
+            <span className="text-base-accent font-black">Open Kiosk →</span>
           </div>
         </button>
 
@@ -373,20 +373,20 @@ export default function ShopFloorView({
           <div className="flex items-center gap-2.5">
             <Folder className="h-5 w-5 text-base-accent" />
             <h3 className="font-condensed font-black text-lg uppercase tracking-wider text-base-text">
-              Pilih Proyek Aktif — <span className="text-base-accent">Update Cepat (1-Tap Spotlight)</span>
+              Select Active Project — <span className="text-base-accent">Quick Update (1-Tap Spotlight)</span>
             </h3>
           </div>
           <button
             onClick={() => setActiveTab('projects')}
             className="text-xs font-condensed font-bold uppercase tracking-wider text-base-accent hover:underline flex items-center gap-1 cursor-pointer"
           >
-            <span>Lihat Semua Proyek</span>
+            <span>View All Projects</span>
             <ChevronRight className="h-3.5 w-3.5" />
           </button>
         </div>
 
         <p className="text-xs text-base-muted">
-          Ketuk kartu proyek di bawah ini untuk langsung membuka jendela Spotlight interaktif (update progress, log jam kerja, cek drawing & assembly):
+          Tap a project card below to open the interactive Spotlight panel (update progress, log work hours, check drawings &amp; assemblies):
         </p>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -420,7 +420,7 @@ export default function ShopFloorView({
                     {p.name}
                   </h4>
                   <p className="text-[11px] text-base-muted truncate mt-0.5">
-                    {p.client ? `Client: ${p.client}` : 'Standar Fabrikasi'} • Due: {p.due || 'TBD'}
+                    {p.client ? `Client: ${p.client}` : 'Standard Fabrication'} • Due: {p.due || 'TBD'}
                   </p>
                 </div>
 

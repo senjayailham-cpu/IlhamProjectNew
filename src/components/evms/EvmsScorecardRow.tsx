@@ -21,19 +21,19 @@ export const EvmsScorecardRow: React.FC<EvmsScorecardRowProps> = ({
 
   const spiTextLabel =
     summary.spi >= 1.02
-      ? 'Lebih Cepat'
+      ? 'Ahead of Schedule'
       : summary.spi >= 0.95
-        ? 'Sesuai Jadwal'
-        : 'Terlambat';
+        ? 'On Schedule'
+        : 'Behind Schedule';
 
   const cpiTextLabel =
     summary.cpi >= 1.02
-      ? 'Hemat Biaya'
+      ? 'Under Budget'
       : summary.cpi >= 0.95
-        ? 'Sesuai Anggaran'
+        ? 'On Budget'
         : 'Over Budget';
 
-  const vacStatusLabel = summary.vac >= 0 ? 'Proyeksi Hemat' : 'Proyeksi Defisit';
+  const vacStatusLabel = summary.vac >= 0 ? 'Projected Savings' : 'Projected Deficit';
   const vacPositive = summary.vac >= 0;
 
   return (
@@ -42,7 +42,7 @@ export const EvmsScorecardRow: React.FC<EvmsScorecardRowProps> = ({
       <div className="bg-base-surface border border-base-border rounded-xl p-5 flex flex-col justify-between gap-3">
         <div className="flex items-center justify-between gap-2">
           <span className="text-xs font-condensed font-bold uppercase tracking-wider text-base-muted">
-            Anggaran Total (BAC)
+            Total Budget (BAC)
           </span>
           <Wallet className="w-4 h-4 text-base-muted shrink-0" />
         </div>
@@ -55,16 +55,16 @@ export const EvmsScorecardRow: React.FC<EvmsScorecardRowProps> = ({
             {formatEvmsValue(summary.totalBac, unitMode, currency, exchangeRates, true)}
           </div>
           <div className="text-xs text-base-muted flex items-center gap-1.5 flex-wrap">
-            <span>{summary.projectCount} proyek dalam cakupan</span>
+            <span>{summary.projectCount} projects in scope</span>
             <span>·</span>
-            <span>{summary.activeCount} aktif</span>
+            <span>{summary.activeCount} active</span>
           </div>
         </div>
 
         <div className="pt-2.5 border-t border-base-border flex items-center justify-between text-xs text-base-muted tabular-nums">
-          <span>Progres Nilai Hasil</span>
+          <span>Earned Progress</span>
           <span className="font-mono font-semibold text-base-text">
-            {summary.overallActualPct}% fisik · {summary.overallPlannedPct}% rencana
+            {summary.overallActualPct}% actual · {summary.overallPlannedPct}% planned
           </span>
         </div>
       </div>
@@ -73,7 +73,7 @@ export const EvmsScorecardRow: React.FC<EvmsScorecardRowProps> = ({
       <div className="bg-base-surface border border-base-border rounded-xl p-5 flex flex-col justify-between gap-3">
         <div className="flex items-center justify-between gap-2">
           <span className="text-xs font-condensed font-bold uppercase tracking-wider text-base-muted">
-            Kinerja Jadwal (SPI)
+            Schedule Performance (SPI)
           </span>
           <span
             className={`px-2 py-0.5 rounded-md text-[11px] font-condensed font-bold uppercase tracking-wider whitespace-nowrap ${spiMeta.bgClass} ${spiMeta.textClass}`}
@@ -87,7 +87,7 @@ export const EvmsScorecardRow: React.FC<EvmsScorecardRowProps> = ({
             {summary.spi.toFixed(2)}
           </div>
           <div className="text-right">
-            <div className="text-[11px] text-base-muted">Selisih Jadwal (SV)</div>
+            <div className="text-[11px] text-base-muted">Schedule Variance (SV)</div>
             <div
               className={`text-sm font-mono font-bold tabular-nums ${
                 summary.sv >= 0 ? 'text-base-green' : 'text-base-red'
@@ -112,7 +112,7 @@ export const EvmsScorecardRow: React.FC<EvmsScorecardRowProps> = ({
       <div className="bg-base-surface border border-base-border rounded-xl p-5 flex flex-col justify-between gap-3">
         <div className="flex items-center justify-between gap-2">
           <span className="text-xs font-condensed font-bold uppercase tracking-wider text-base-muted">
-            Efisiensi Biaya (CPI)
+            Cost Efficiency (CPI)
           </span>
           <span
             className={`px-2 py-0.5 rounded-md text-[11px] font-condensed font-bold uppercase tracking-wider whitespace-nowrap ${cpiMeta.bgClass} ${cpiMeta.textClass}`}
@@ -126,7 +126,7 @@ export const EvmsScorecardRow: React.FC<EvmsScorecardRowProps> = ({
             {summary.cpi.toFixed(2)}
           </div>
           <div className="text-right">
-            <div className="text-[11px] text-base-muted">Selisih Biaya (CV)</div>
+            <div className="text-[11px] text-base-muted">Cost Variance (CV)</div>
             <div
               className={`text-sm font-mono font-bold tabular-nums ${
                 summary.cv >= 0 ? 'text-base-green' : 'text-base-red'
@@ -151,7 +151,7 @@ export const EvmsScorecardRow: React.FC<EvmsScorecardRowProps> = ({
       <div className="bg-base-surface border border-base-border rounded-xl p-5 flex flex-col justify-between gap-3">
         <div className="flex items-center justify-between gap-2">
           <span className="text-xs font-condensed font-bold uppercase tracking-wider text-base-muted">
-            Proyeksi Akhir (EAC)
+            Estimate at Completion (EAC)
           </span>
           <span
             className={`px-2 py-0.5 rounded-md text-[11px] font-condensed font-bold uppercase tracking-wider whitespace-nowrap ${
@@ -170,7 +170,7 @@ export const EvmsScorecardRow: React.FC<EvmsScorecardRowProps> = ({
             {formatEvmsValue(summary.eac, unitMode, currency, exchangeRates, true)}
           </div>
           <div className="text-right">
-            <div className="text-[11px] text-base-muted">Varians Akhir (VAC)</div>
+            <div className="text-[11px] text-base-muted">Variance at Completion (VAC)</div>
             <div
               className={`text-sm font-mono font-bold tabular-nums ${
                 vacPositive ? 'text-base-green' : 'text-base-red'
@@ -187,7 +187,7 @@ export const EvmsScorecardRow: React.FC<EvmsScorecardRowProps> = ({
             TCPI: <strong className={`font-mono ${summary.tcpi > 1.1 ? 'text-base-red' : 'text-base-text'}`}>{summary.tcpi.toFixed(2)}</strong>
           </span>
           <span className="text-base-muted">
-            Sisa ETC: <strong className="font-mono text-base-text">{formatEvmsValue(summary.etc, unitMode, currency, exchangeRates, true)}</strong>
+            Remaining ETC: <strong className="font-mono text-base-text">{formatEvmsValue(summary.etc, unitMode, currency, exchangeRates, true)}</strong>
           </span>
         </div>
       </div>

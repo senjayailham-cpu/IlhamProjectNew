@@ -215,12 +215,12 @@ export function analyzeProjectScheduleDelay(
     predictedDelayDays += overdueDays;
     drivers.push({
       type: 'overdue_tasks',
-      title: `Project Overdue ${overdueDays} Hari`,
-      description: `Target finish date (${project.due}) telah terlampaui dengan sisa progres ${100 - currentProgress}%.`,
+      title: `Project Overdue ${overdueDays} Day(s)`,
+      description: `Target finish date (${project.due}) has passed with ${100 - currentProgress}% progress remaining.`,
       severity: 'critical',
       impactDays: overdueDays
     });
-    recommendedMitigations.push(`Prioritaskan penyelesaian task kritis dan lakukan penjadwalan ulang (reschedule) target serah terima.`);
+    recommendedMitigations.push(`Prioritize critical task completion and reschedule the handover target date.`);
   } else if (overdueTasksCount > 0) {
     const taskScore = Math.min(25, overdueTasksCount * 8);
     rawRiskScore += taskScore;
@@ -228,12 +228,12 @@ export function analyzeProjectScheduleDelay(
     predictedDelayDays += taskDelayEst;
     drivers.push({
       type: 'overdue_tasks',
-      title: `${overdueTasksCount} Sub-Task Melewati Target Tanggal`,
-      description: `${overdueTasksCount} aktivitas fabrikasi/assembly tertunda dari jadwal aslinya.`,
+      title: `${overdueTasksCount} Sub-Task(s) Past Target Date`,
+      description: `${overdueTasksCount} fabrication/assembly activities are delayed behind original schedule.`,
       severity: overdueTasksCount >= 3 ? 'critical' : 'high',
       impactDays: taskDelayEst
     });
-    recommendedMitigations.push(`Fokuskan tenaga kerja pada ${overdueTasksCount} task tertunda sebelum memulai sub-assembly hilir.`);
+    recommendedMitigations.push(`Focus manpower on the ${overdueTasksCount} delayed task(s) before starting downstream sub-assemblies.`);
   }
 
   // Factor B: Historical Timesheet Burn vs Progress Discrepancy
@@ -246,22 +246,22 @@ export function analyzeProjectScheduleDelay(
       drivers.push({
         type: 'timesheet_burn',
         title: `Man-Hours Overbudget (${fmtHrs(loggedHours)}h / ${budgetHours}h — ${burnPct}%)`,
-        description: `Jam kerja telah menyerap ${burnPct}% dari anggaran sementara progres baru mencapai ${currentProgress}%.`,
+        description: `Work hours have consumed ${burnPct}% of budget while physical progress is only at ${currentProgress}%.`,
         severity: burnPct > 130 ? 'critical' : 'high',
         impactDays: burnDelay
       });
-      recommendedMitigations.push(`Evaluasi rework atau inefisiensi jam kerja; sesuaikan shift atau tambah personel berpengalaman.`);
+      recommendedMitigations.push(`Review rework or labor hour inefficiencies; adjust shifts or assign additional experienced technicians.`);
     } else if (burnPct >= 85 && currentProgress < 60) {
       rawRiskScore += 16;
       predictedDelayDays += 3;
       drivers.push({
         type: 'timesheet_burn',
-        title: `Konsumsi Jam Kerja Tidak Seimbang (${burnPct}% vs ${currentProgress}%)`,
-        description: `Penggunaan man-hours (${fmtHrs(loggedHours)}h) berjalan jauh lebih cepat dibanding pertumbuhan fisik progres.`,
+        title: `Unbalanced Man-Hour Consumption (${burnPct}% vs ${currentProgress}%)`,
+        description: `Man-hour burn (${fmtHrs(loggedHours)}h) is outpacing physical progress growth.`,
         severity: 'high',
         impactDays: 3
       });
-      recommendedMitigations.push(`Lakukan audit harian kesesuaian timesheet terhadap hasil fisik di workshop.`);
+      recommendedMitigations.push(`Run daily audits matching timesheet entries against physical progress on the workshop floor.`);
     }
   }
 
@@ -278,20 +278,20 @@ export function analyzeProjectScheduleDelay(
 
     drivers.push({
       type: 'problem_blocker',
-      title: `${openProblems.length} Problem Report Terbuka (${blockerNames})`,
-      description: `Hambatan operasional yang belum terselesaikan memicu potensi bottle-neck dan stoppage lini perakitan.`,
+      title: `${openProblems.length} Open Problem Report(s) (${blockerNames})`,
+      description: `Unresolved operational blockers are creating potential bottlenecks and assembly line stoppages.`,
       severity: criticalBlockerCount > 0 ? 'critical' : 'high',
       impactDays: roundedProbDelay
     });
 
     if (problemCategories['Drawing Issue']) {
-      recommendedMitigations.push(`Segera koordinasikan revisi gambar / klarifikasi RFI dengan Engineering/Client.`);
+      recommendedMitigations.push(`Coordinate drawing revisions / RFI clarifications immediately with Engineering/Client.`);
     }
     if (problemCategories['Material Issue']) {
-      recommendedMitigations.push(`Eskalasi pengadaan atau relokasi material antar-bay untuk mencegah idle time.`);
+      recommendedMitigations.push(`Escalate procurement or relocate stock across bays to prevent idle time.`);
     }
     if (problemCategories['Equipment Issue']) {
-      recommendedMitigations.push(`Panggil tim Maintenance untuk perbaikan alat mesin segera.`);
+      recommendedMitigations.push(`Dispatch the Maintenance team for immediate machine/equipment repair.`);
     }
   }
 
@@ -307,24 +307,24 @@ export function analyzeProjectScheduleDelay(
       predictedDelayDays += velocityDelay;
       drivers.push({
         type: 'velocity_deficit',
-        title: `Batas Waktu Sangat Dekat (${daysRemaining} Hari Lagi, Sisa ${remainingPct}%)`,
-        description: `Dibutuhkan kecepatan progres ${requiredDailyRate.toFixed(1)}%/hari untuk mencapai deadline, jauh melebihi rata-rata historis.`,
+        title: `Critical Deadline Proximity (${daysRemaining} Day(s) Left, ${remainingPct}% Remaining)`,
+        description: `Requires a daily progress rate of ${requiredDailyRate.toFixed(1)}%/day to meet the deadline, far above historical pace.`,
         severity: 'critical',
         impactDays: velocityDelay
       });
-      recommendedMitigations.push(`Terapkan lembur terkontrol (overtime shift) dan relokasi helper tambahan.`);
+      recommendedMitigations.push(`Schedule controlled overtime shifts and reassign additional helpers.`);
     } else if (daysRemaining <= 14 && remainingPct > 50) {
       rawRiskScore += 16;
       const velocityDelay = Math.max(2, Math.round(remainingPct / 12));
       predictedDelayDays += velocityDelay;
       drivers.push({
         type: 'deadline_proximity',
-        title: `Progres Terlalu Rendah Menjelang Deadline (${daysRemaining} Hari Lagi)`,
-        description: `Progres proyek baru ${currentProgress}% dengan waktu sisa ${daysRemaining} hari kalender.`,
+        title: `Progress Too Low Near Deadline (${daysRemaining} Day(s) Left)`,
+        description: `Project progress is only ${currentProgress}% with ${daysRemaining} calendar day(s) remaining.`,
         severity: 'high',
         impactDays: velocityDelay
       });
-      recommendedMitigations.push(`Pecah pekerjaan menjadi paralel batch di Workshop 1 dan Workshop 2.`);
+      recommendedMitigations.push(`Split tasks into parallel batches across Workshop 1 and Workshop 2.`);
     }
   }
 
@@ -348,7 +348,7 @@ export function analyzeProjectScheduleDelay(
   const confidence: 'High' | 'Medium' | 'Moderate' = dataPointsCount >= 10 ? 'High' : dataPointsCount >= 4 ? 'Medium' : 'Moderate';
 
   if (recommendedMitigations.length === 0) {
-    recommendedMitigations.push(`Pertahankan ritme harian dan pastikan absensi timesheet di-input secara rutin.`);
+    recommendedMitigations.push(`Maintain daily execution cadence and ensure timesheet attendance is logged regularly.`);
   }
 
   return {

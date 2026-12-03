@@ -252,10 +252,10 @@ export const GanttTimeline: React.FC<GanttTimelineProps> = ({
     const deltaLabel = deltaDays === 0 ? '0d' : `${deltaDays > 0 ? `+${deltaDays}` : deltaDays}d`;
     const modeLabel =
       dragState.type === 'resize'
-        ? 'Ubah Selesai'
+        ? 'Resize End'
         : dragState.type === 'resize-left'
-          ? 'Ubah Mulai'
-          : 'Geser';
+          ? 'Resize Start'
+          : 'Move';
 
     return (
       <div className="absolute -top-7 left-1/2 -translate-x-1/2 bg-slate-950 text-white dark:bg-slate-100 dark:text-slate-950 text-[10px] font-mono px-2.5 py-0.5 rounded-md shadow-xl pointer-events-none whitespace-nowrap z-40 font-bold border border-slate-700 dark:border-slate-300 flex items-center gap-1.5">
@@ -1264,9 +1264,9 @@ export const GanttTimeline: React.FC<GanttTimelineProps> = ({
                               width: `${Math.max(pixelsPerDay, (clampedFinishIdx - clampedStartIdx + 1) * pixelsPerDay)}px`,
                             }}
                             className="absolute top-0.5 bottom-0.5 bg-indigo-500/30 text-indigo-700 dark:text-indigo-300 font-bold border border-indigo-500/40 rounded-sm flex items-center justify-center font-mono text-[9px] truncate px-1.5"
-                            title={`${t.name} (${t.start} → ${t.finish}, 8h/hari)`}
+                            title={`${t.name} (${t.start} → ${t.finish}, 8h/day)`}
                           >
-                            {pixelsPerDay >= 8 ? `${t.name} · 8h/hari` : ''}
+                            {pixelsPerDay >= 8 ? `${t.name} · 8h/day` : ''}
                           </div>
                         )}
                       </div>

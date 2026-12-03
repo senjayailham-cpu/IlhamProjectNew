@@ -175,7 +175,7 @@ export default function DashboardView({
     const d = new Date(y, m - 1, 1);
     return isNaN(d.getTime())
       ? ym
-      : d.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
+      : d.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
   };
 
   // Filtered projects for selected scope & workshop
@@ -310,7 +310,7 @@ export default function DashboardView({
               projectName: p.name,
               projectId: p.id,
               assemblyName: asm.name,
-              assigned: t.assigned || 'Belum Ditugaskan',
+              assigned: t.assigned || 'Unassigned',
               finishDate: t.finishDate,
               progress: t.pct,
             });
@@ -376,73 +376,73 @@ export default function DashboardView({
   return (
     <div className="space-y-5 pb-10">
       {/* HEADER & GLOBAL EVMS CONTROL BAR */}
-      <div className="bg-base-surface border border-base-border rounded-xl p-4 sm:p-5 flex flex-col gap-4">
+      <div className="bg-base-surface border border-base-border rounded-xl p-4 sm:p-5 flex flex-col gap-3.5">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div>
-            <h1 className="font-condensed font-black text-xl sm:text-2xl uppercase tracking-tight text-base-text">
-              Kokpit Manajemen Nilai Hasil (EVMS)
-            </h1>
+            <h2 className="font-condensed font-black text-xl sm:text-2xl uppercase tracking-tight text-base-text">
+              EVMS Portfolio Cockpit
+            </h2>
             <p className="text-xs text-base-muted mt-0.5">
-              Kontrol anggaran, nilai hasil kerja, biaya aktual, dan proyeksi akhir portofolio proyek · Evaluasi {dashDate}
+              Budgets, earned value, actual cost &amp; completion forecasts · Cutoff {dashDate}
             </p>
           </div>
 
           {/* Unit Basis Switcher: Currency vs Man-Hours */}
-          <div className="flex items-center gap-1 bg-base-surface2 p-1 rounded-lg border border-base-border self-start lg:self-auto shrink-0">
+          <div className="flex items-center gap-1 bg-base-surface2 p-1 rounded-xl border border-base-border self-start lg:self-auto shrink-0">
             <button
               type="button"
               onClick={() => setUnitMode('cost')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-condensed font-bold uppercase tracking-wider transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 unitMode === 'cost'
                   ? 'bg-base-surface text-base-text border border-base-border shadow-2xs'
                   : 'text-base-muted hover:text-base-text'
               }`}
             >
               <Wallet className="w-3.5 h-3.5 text-base-accent" />
-              <span>Basis Biaya ({currency})</span>
+              <span>Cost ({currency})</span>
             </button>
             <button
               type="button"
               onClick={() => setUnitMode('hours')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-condensed font-bold uppercase tracking-wider transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 unitMode === 'hours'
                   ? 'bg-base-surface text-base-text border border-base-border shadow-2xs'
                   : 'text-base-muted hover:text-base-text'
               }`}
             >
               <Clock className="w-3.5 h-3.5 text-base-blue" />
-              <span>Basis Jam Kerja</span>
+              <span>Man-Hours</span>
             </button>
           </div>
         </div>
 
-        {/* Filter Row */}
-        <div className="pt-3 border-t border-base-border flex flex-wrap items-center justify-between gap-3">
-          {/* Period & Evaluation Date */}
+        {/* Single-Row Unified Filter Bar */}
+        <div className="pt-3 border-t border-base-border flex flex-wrap items-center justify-between gap-2.5">
+          {/* Period & Cutoff Date */}
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center bg-base-surface2 border border-base-border rounded-lg p-0.5">
+            <div className="flex items-center bg-base-surface2 border border-base-border rounded-xl p-0.5">
               <button
                 type="button"
                 onClick={() => shiftMonth(-1)}
-                className="p-1.5 hover:bg-base-surface rounded-md text-base-muted hover:text-base-text cursor-pointer"
-                title="Bulan Sebelumnya"
+                className="p-1.5 hover:bg-base-surface rounded-lg text-base-muted hover:text-base-text cursor-pointer"
+                title="Previous Month"
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
-              <span className="px-3 text-xs font-condensed font-bold uppercase tracking-wider text-base-text whitespace-nowrap">
+              <span className="px-2.5 text-xs font-semibold text-base-text whitespace-nowrap min-w-[116px] text-center">
                 {monthLabel}
               </span>
               <button
                 type="button"
                 onClick={() => shiftMonth(1)}
-                className="p-1.5 hover:bg-base-surface rounded-md text-base-muted hover:text-base-text cursor-pointer"
-                title="Bulan Berikutnya"
+                className="p-1.5 hover:bg-base-surface rounded-lg text-base-muted hover:text-base-text cursor-pointer"
+                title="Next Month"
               >
                 <ChevronRight className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="flex items-center gap-1.5 bg-base-surface2 border border-base-border rounded-lg px-2.5 py-1">
+            <div className="flex items-center gap-1.5 bg-base-surface2 border border-base-border rounded-xl px-2.5 py-1.5">
               <Calendar className="w-3.5 h-3.5 text-base-muted shrink-0" />
               <input
                 type="date"
@@ -450,77 +450,68 @@ export default function DashboardView({
                 min={minMonthDate}
                 max={maxMonthDate}
                 onChange={(e) => handleDateChange(e.target.value)}
-                className="bg-transparent text-xs font-mono text-base-text focus:outline-none"
-                title="Tanggal Cut-Off Evaluasi EVMS"
+                className="bg-transparent text-xs font-mono tabular-nums text-base-text focus:outline-none"
+                title="EVMS Evaluation Cut-Off Date"
               />
             </div>
 
             <button
               type="button"
               onClick={jumpToToday}
-              className="px-2.5 py-1.5 rounded-lg border border-base-border bg-base-surface2 hover:bg-base-surface3 text-xs font-condensed font-bold uppercase tracking-wider text-base-text whitespace-nowrap shrink-0 cursor-pointer"
+              className="px-3 py-1.5 rounded-xl border border-base-border bg-base-surface2 hover:bg-base-surface3 text-xs font-semibold text-base-text whitespace-nowrap shrink-0 cursor-pointer transition-colors"
             >
-              Hari Ini
+              Today
             </button>
 
-            <div className="flex items-center bg-base-surface2 border border-base-border rounded-lg p-0.5">
+            <div className="flex items-center bg-base-surface2 border border-base-border rounded-xl p-0.5">
               <button
                 type="button"
                 onClick={() => setScopeMode('month')}
-                className={`px-2.5 py-1 rounded-md text-xs font-condensed font-bold uppercase tracking-wider whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`px-2.5 py-1 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                   scopeMode === 'month'
                     ? 'bg-base-surface text-base-text border border-base-border'
                     : 'text-base-muted hover:text-base-text'
                 }`}
               >
-                Periode Bulan
+                Period
               </button>
               <button
                 type="button"
                 onClick={() => setScopeMode('all_active')}
-                className={`px-2.5 py-1 rounded-md text-xs font-condensed font-bold uppercase tracking-wider whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`px-2.5 py-1 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                   scopeMode === 'all_active'
                     ? 'bg-base-surface text-base-text border border-base-border'
                     : 'text-base-muted hover:text-base-text'
                 }`}
               >
-                Semua Aktif
+                All Active
               </button>
             </div>
           </div>
 
-          {/* Workshop & Project Filter */}
+          {/* Workshop & Project Selectors */}
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-1 bg-base-surface2 border border-base-border rounded-lg p-0.5">
-              {(
-                [
-                  { id: 'all', label: 'Semua Workshop' },
-                  { id: 'workshop1', label: 'Workshop 1' },
-                  { id: 'workshop2', label: 'Workshop 2' },
-                ] as const
-              ).map((loc) => (
-                <button
-                  key={loc.id}
-                  type="button"
-                  onClick={() => setDashLoc(loc.id)}
-                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-condensed font-bold uppercase tracking-wider whitespace-nowrap shrink-0 cursor-pointer ${
-                    dashLoc === loc.id
-                      ? 'bg-base-surface text-base-text border border-base-border'
-                      : 'text-base-muted hover:text-base-text'
-                  }`}
-                >
-                  {loc.id === 'all' && <MapPin className="w-3 h-3 text-base-muted" />}
-                  <span>{loc.label}</span>
-                </button>
-              ))}
+            <div className="relative flex items-center">
+              <MapPin className="w-3.5 h-3.5 text-base-muted absolute left-2.5 pointer-events-none" />
+              <select
+                value={dashLoc}
+                onChange={(e) => setDashLoc(e.target.value as 'all' | 'workshop1' | 'workshop2')}
+                className="pl-7 pr-3 py-1.5 rounded-xl bg-base-surface2 border border-base-border text-xs font-medium text-base-text focus:outline-none focus:border-base-accent cursor-pointer"
+                aria-label="Filter by Workshop"
+              >
+                <option value="all">All Workshops</option>
+                <option value="workshop1">Workshop 1</option>
+                <option value="workshop2">Workshop 2</option>
+              </select>
             </div>
 
             <select
               value={selectedProjectId}
               onChange={(e) => setSelectedProjectId(e.target.value)}
-              className="px-3 py-1.5 rounded-lg bg-base-surface2 border border-base-border text-xs text-base-text focus:outline-none focus:border-base-accent max-w-[240px]"
+              className="px-3 py-1.5 rounded-xl bg-base-surface2 border border-base-border text-xs font-medium text-base-text focus:outline-none focus:border-base-accent max-w-[230px] cursor-pointer"
+              aria-label="Filter by Project"
             >
-              <option value="all">Semua Proyek ({scopedProjects.length})</option>
+              <option value="all">All Projects ({scopedProjects.length})</option>
               {scopedProjects.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.client ? `[${p.client}] ` : ''}
@@ -532,10 +523,10 @@ export default function DashboardView({
         </div>
 
         {evmsSummary.estimatedBacCount > 0 && (
-          <div className="flex items-center gap-2 text-xs text-base-muted bg-base-surface2/80 border border-base-border rounded-lg px-3 py-2">
-            <Info className="w-4 h-4 text-base-accent shrink-0" />
+          <div className="flex items-center gap-2 text-[11px] text-base-muted pt-1">
+            <Info className="w-3.5 h-3.5 text-base-accent shrink-0" />
             <span>
-              <strong>{evmsSummary.estimatedBacCount} proyek</strong> belum memiliki BAC eksplisit dan menggunakan estimasi otomatis. Klik ikon pensil di tabel untuk mengisi anggaran BAC kontrak.
+              <strong className="text-base-text">{evmsSummary.estimatedBacCount} project(s)</strong> use an auto-estimated BAC — click the pencil icon in the portfolio table below to enter contract BAC.
             </span>
           </div>
         )}
@@ -567,34 +558,36 @@ export default function DashboardView({
         onEditBac={onUpdateProject ? (proj) => setEditingBacProject(proj) : undefined}
       />
 
-      {/* ZONE 3: UNIFIED OPERATIONAL ALERT STRIP & PREDICTIVE DELAY ALERT */}
-      <OperationalAlertStrip
-        presentCount={presentPersonnelToday.length}
-        totalEmployees={employees.length}
-        absentCount={absentPersonnelToday.length}
-        totalManHours={totalManHours}
-        openProblemsCount={openProblemReports.length}
-        pendingInspectionsCount={pendingInspectionsCount}
-        criticalMaterialCount={outOfStockItems.length + lowStockItems.length}
-        pendingMrCount={pendingMrCount}
-        overdueProjectsCount={overdueProjectsList.length}
-        overdueTasksCount={overdueTasksList.length}
-        totalActiveProblems={totalActiveProblems}
-        onOpenModal={(modal) => setActiveModal(modal)}
-        onNavigate={setActiveTab}
-      />
+      {/* ZONE 3: UNIFIED OPERATIONAL READINESS & SCHEDULE RISK */}
+      <div className="space-y-3">
+        <OperationalAlertStrip
+          presentCount={presentPersonnelToday.length}
+          totalEmployees={employees.length}
+          absentCount={absentPersonnelToday.length}
+          totalManHours={totalManHours}
+          openProblemsCount={openProblemReports.length}
+          pendingInspectionsCount={pendingInspectionsCount}
+          criticalMaterialCount={outOfStockItems.length + lowStockItems.length}
+          pendingMrCount={pendingMrCount}
+          overdueProjectsCount={overdueProjectsList.length}
+          overdueTasksCount={overdueTasksList.length}
+          totalActiveProblems={totalActiveProblems}
+          onOpenModal={(modal) => setActiveModal(modal)}
+          onNavigate={setActiveTab}
+        />
 
-      <PredictiveScheduleDelayAlert
-        projects={scopedProjects}
-        timesheets={timesheets}
-        problemReports={problemReports}
-        inspections={inspections}
-        todayStr={dashDate}
-        variant="banner"
-        openSpotlight={openSpotlight}
-        onNavigateToSchedule={() => setActiveTab?.('gantt')}
-        onNavigateToProblemCenter={() => setActiveModal('problem-center')}
-      />
+        <PredictiveScheduleDelayAlert
+          projects={scopedProjects}
+          timesheets={timesheets}
+          problemReports={problemReports}
+          inspections={inspections}
+          todayStr={dashDate}
+          variant="banner"
+          openSpotlight={openSpotlight}
+          onNavigateToSchedule={() => setActiveTab?.('gantt')}
+          onNavigateToProblemCenter={() => setActiveModal('problem-center')}
+        />
+      </div>
 
       {/* ZONE 4: OPERATIONAL DETAIL & BAC EDITOR MODALS */}
       <EvmsOperationalModals

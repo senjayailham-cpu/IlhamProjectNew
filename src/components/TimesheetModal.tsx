@@ -294,7 +294,7 @@ export default function TimesheetModal({
 
     setRowInputs(nextRows);
     setValidationError(null);
-    setCopyFeedback(`Disalin ${copiedRowsCount} baris log dari tanggal ${prevCopyData.sourceDate}. Silakan periksa sebelum Submit.`);
+    setCopyFeedback(`Copied ${copiedRowsCount} log rows from ${prevCopyData.sourceDate}. Please review before submitting.`);
   };
 
   // Autocomplete Work Orders (clients / GA / name) globally
@@ -481,8 +481,8 @@ export default function TimesheetModal({
     if (!validRows.length) {
       setValidationError(
         editingId
-          ? 'Data baris belum valid. Pastikan Work Order & Jam (>0) terisi untuk status Present/Late, atau gunakan status Absent/Leave.'
-          : 'Belum ada baris valid untuk disimpan. Isi Work Order & Jam (>0) untuk pekerja masuk, atau pilih status Absent/Leave.'
+          ? 'Row data is invalid. Ensure Work Order & Hours (>0) are filled for Present/Late status, or use Absent/Leave.'
+          : 'No valid rows to save. Fill in Work Order & Hours (>0) for working crew, or select Absent/Leave status.'
       );
       return;
     }
@@ -549,9 +549,9 @@ export default function TimesheetModal({
                 disabled={!!editingId}
                 className="px-3 py-2 bg-base-bg text-base-text text-xs rounded-lg border border-base-border focus:border-base-accent outline-none font-semibold cursor-pointer shadow-xs"
               >
-                <option value="">— Pilih Koordinator / Mode —</option>
-                <option value="__ALL__">Semua Pekerja Aktif ({activeEmployees.length})</option>
-                {hasUnassignedActive && <option value="__UNASSIGNED__">— Tanpa Koordinator —</option>}
+                <option value="">— Select Coordinator / Mode —</option>
+                <option value="__ALL__">All Active Employees ({activeEmployees.length})</option>
+                {hasUnassignedActive && <option value="__UNASSIGNED__">— No Coordinator —</option>}
                 {validCoordinators.map(c => (
                   <option key={c} value={c}>{c}</option>
                 ))}
@@ -587,7 +587,7 @@ export default function TimesheetModal({
                     className="px-3 py-2 rounded-lg bg-base-surface border border-base-border hover:border-base-accent text-xs font-condensed font-bold uppercase tracking-wider text-base-text flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
                   >
                     <Users className="h-3.5 w-3.5 text-base-accent" />
-                    <span>Muat Semua Tim</span>
+                    <span>Load Full Team</span>
                   </button>
                 )}
 
@@ -597,16 +597,16 @@ export default function TimesheetModal({
                   disabled={!prevCopyData.sourceDate}
                   title={
                     prevCopyData.sourceDate
-                      ? `Salin WO, Asm, Task & Jam tim ini dari ${prevCopyData.sourceDate}`
-                      : 'Belum ada riwayat log sebelumnya untuk tim ini'
+                      ? `Copy WO, Sub-Assy, Task & Hours for this crew from ${prevCopyData.sourceDate}`
+                      : 'No previous log history found for this crew'
                   }
                   className="px-3 py-2 rounded-lg bg-emerald-500/10 border border-emerald-500/30 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 text-xs font-condensed font-bold uppercase tracking-wider flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
                 >
                   <Copy className="h-3.5 w-3.5" />
                   <span>
                     {prevCopyData.sourceDate
-                      ? `Salin dari ${prevCopyData.sourceDate}`
-                      : 'Salin Kemarin (Kosong)'}
+                      ? `Copy from ${prevCopyData.sourceDate}`
+                      : 'Copy Yesterday (Empty)'}
                   </span>
                 </button>
               </div>
@@ -625,7 +625,7 @@ export default function TimesheetModal({
                 onClick={() => setValidationError(null)}
                 className="text-[10px] font-bold uppercase hover:underline cursor-pointer shrink-0"
               >
-                Tutup
+                Close
               </button>
             </div>
           )}
@@ -641,7 +641,7 @@ export default function TimesheetModal({
                 onClick={() => setCopyFeedback(null)}
                 className="text-[10px] font-bold uppercase hover:underline cursor-pointer shrink-0"
               >
-                Tutup
+                Close
               </button>
             </div>
           )}
@@ -795,7 +795,7 @@ export default function TimesheetModal({
                   setGlobalHrs('8');
                   applyHrsToAll('8');
                 }}
-                title="Isi 8 jam untuk semua baris"
+                title="Fill 8 hours for all rows"
                 className="px-2 py-1 bg-base-accent/10 hover:bg-base-accent hover:text-white text-base-accent border border-base-accent/25 rounded text-[10px] font-condensed font-extrabold uppercase tracking-wider transition-colors cursor-pointer whitespace-nowrap"
               >
                 8h All
@@ -830,7 +830,7 @@ export default function TimesheetModal({
           {rowInputs.length === 0 ? (
             <div className="text-center p-12 text-base-muted flex flex-col items-center justify-center">
               <ClipboardCheck className="h-10 w-10 text-base-border mb-3 animate-pulse" />
-              <p className="text-sm font-semibold">Pilih Koordinator atau mode &ldquo;Semua Pekerja Aktif&rdquo; untuk memulai input timesheet.</p>
+              <p className="text-sm font-semibold">Select a Coordinator or &ldquo;All Active Employees&rdquo; mode to begin entering timesheets.</p>
             </div>
           ) : (
             <table className="w-full border-collapse text-left">
@@ -905,7 +905,7 @@ export default function TimesheetModal({
                                           ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30'
                                           : 'text-emerald-600 dark:text-emerald-400'
                                     }`}
-                                    title={empTotalHrs > 8 ? `Overtime +${Math.round((empTotalHrs - 8) * 10) / 10}h dari shift 8j` : 'Total jam hari ini'}
+                                    title={empTotalHrs > 8 ? `Overtime +${Math.round((empTotalHrs - 8) * 10) / 10}h over 8h shift` : 'Total hours today'}
                                   >
                                     {empTotalHrs > 12
                                       ? `OVERLOAD ${empTotalHrs}h`
@@ -918,7 +918,7 @@ export default function TimesheetModal({
                               <div className="flex items-center gap-1.5 mt-0.5">
                                 <span
                                   className="text-[10px] bg-base-surface2 border border-base-border rounded px-1.5 py-0.5 text-base-muted font-condensed font-bold uppercase select-none pointer-events-none"
-                                  title={`Position: ${row.position || 'Crew'} (Read-only dari database Employee)`}
+                                  title={`Position: ${row.position || 'Crew'} (Read-only from Employee database)`}
                                 >
                                   {row.position || 'Crew'}
                                 </span>
@@ -943,7 +943,7 @@ export default function TimesheetModal({
                           onChange={(e) => handleRowWoInput(i, e.target.value)}
                           onFocus={() => handleRowWoInput(i, row.workOrder)}
                           onBlur={() => setTimeout(() => setRowDropdownOpen(prev => ({ ...prev, [row.rowKey]: false })), 150)}
-                          placeholder={isAbsentOrLeave ? '(Opsional - Absent/Leave)' : 'Type or select WO...'}
+                          placeholder={isAbsentOrLeave ? '(Optional - Absent/Leave)' : 'Type or select WO...'}
                           className="w-full px-2.5 py-1 bg-base-bg text-base-blue border border-base-blue/20 hover:border-base-blue rounded text-xs font-condensed font-extrabold tracking-wide outline-none disabled:opacity-50"
                         />
 
@@ -1089,7 +1089,7 @@ export default function TimesheetModal({
                               type="button"
                               onClick={() => handleAddSplitRow(row.empId, i)}
                               className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-emerald-500/30 text-emerald-600 bg-emerald-500/5 hover:bg-emerald-500/10 hover:border-emerald-500/50 transition-colors text-[10px] font-condensed font-bold uppercase disabled:opacity-50"
-                              title="1 orang bisa bekerja di beberapa Work Order"
+                              title="One person can work across multiple Work Orders"
                               disabled={!row.included}
                             >
                               <Plus className="w-3 h-3" />
@@ -1100,7 +1100,7 @@ export default function TimesheetModal({
                               type="button"
                               onClick={() => handleRemoveSplitRow(i)}
                               className="p-1 rounded text-base-muted hover:text-red-500 hover:bg-red-500/10 transition-colors"
-                              title="Hapus baris split"
+                              title="Remove split row"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>

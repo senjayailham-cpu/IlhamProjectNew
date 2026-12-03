@@ -115,10 +115,10 @@ export function CopyBomModal({
         copiedAssembliesCount = assembliesToCopy.length;
         copiedTasksCount = assembliesToCopy.reduce((acc, a) => acc + (a.tasks?.length || 0), 0);
         hasCopiedStructure = true;
-        successMsgParts.push(`menyalin ${copiedAssembliesCount} Sub-Assembly (${copiedTasksCount} Task)`);
+        successMsgParts.push(`copied ${copiedAssembliesCount} Sub-Assemblies (${copiedTasksCount} Tasks)`);
       } catch (err) {
         console.error('Failed to copy structure in modal:', err);
-        alert('Gagal menyalin struktur Sub-Assembly & Task.');
+        alert('Failed to copy Sub-Assembly & Task structure.');
       }
     }
 
@@ -137,7 +137,7 @@ export function CopyBomModal({
                 pct: 0,
                 status: 'pending',
                 operator: '',
-                notes: `Disalin dari project: ${selectedSourceProject.name}`,
+                notes: `Copied from project: ${selectedSourceProject.name}`,
               };
             });
           }
@@ -167,15 +167,15 @@ export function CopyBomModal({
         });
 
         copiedMaterialsCount = itemsToCopy.length;
-        successMsgParts.push(`menyalin ${copiedMaterialsCount} Material`);
+        successMsgParts.push(`copied ${copiedMaterialsCount} Material(s)`);
       } catch (err) {
         console.error('Failed to copy materials in modal:', err);
-        alert('Gagal menyalin daftar material.');
+        alert('Failed to copy material list.');
       }
     }
 
     if (successMsgParts.length > 0) {
-      const msg = `Berhasil ${successMsgParts.join(' dan ')} dari ${selectedSourceProject.name}`;
+      const msg = `Successfully ${successMsgParts.join(' and ')} from ${selectedSourceProject.name}`;
       onSuccess(msg);
     }
 
@@ -198,7 +198,7 @@ export function CopyBomModal({
             <ClipboardCopy className="h-5 w-5 text-base-accent" />
             <div>
               <h3 className="font-condensed font-black uppercase text-base text-base-text">
-                Salin Struktur & BOM
+                Copy Structure & BOM
               </h3>
               <p className="text-[10px] text-base-muted font-sans uppercase tracking-wider font-semibold">
                 GA Number: {currentProject.gaNumber}
@@ -221,13 +221,13 @@ export function CopyBomModal({
               <div className="flex items-start gap-3 bg-base-accent-dim/10 border border-base-accent/20 p-3 rounded-lg text-base-text text-xs">
                 <Info className="h-4 w-4 text-base-accent shrink-0 mt-0.5" />
                 <p className="leading-relaxed text-base-muted">
-                  Pilih salah satu project di bawah dengan GA Number yang sama (<span className="text-base-accent font-bold font-mono">{currentProject.gaNumber}</span>) untuk dijadikan sumber struktur (Sub-Assembly/Task) dan daftar material.
+                  Select a source project below with the same GA Number (<span className="text-base-accent font-bold font-mono">{currentProject.gaNumber}</span>) to copy its structure (Sub-Assemblies/Tasks) and material list.
                 </p>
               </div>
 
               <div className="space-y-2">
                 <label className="text-xs font-condensed font-bold uppercase text-base-muted block">
-                  Daftar Project Sumber:
+                  Source Projects:
                 </label>
                 <div className="border border-base-border rounded-lg bg-base-surface2 divide-y divide-base-border">
                   {gaMatchCandidates.map((proj) => {
@@ -244,7 +244,7 @@ export function CopyBomModal({
                             {proj.name}
                           </h4>
                           <p className="text-[10px] text-base-muted font-sans mt-0.5 uppercase tracking-wider">
-                            WO / Client: <span className="font-semibold text-base-text">{proj.client}</span> · Dibuat: {new Date(proj.created).toLocaleDateString('id-ID', { year: 'numeric', month: 'short', day: 'numeric' })}
+                            WO / Client: <span className="font-semibold text-base-text">{proj.client}</span> · Created: {new Date(proj.created).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })}
                           </p>
                         </div>
                         <div className="shrink-0 flex items-center gap-2">
@@ -270,7 +270,7 @@ export function CopyBomModal({
                   className="px-3 py-1 bg-base-surface border border-base-border hover:bg-base-surface3 text-base-muted hover:text-base-text text-xs font-bold rounded-lg transition-all flex items-center gap-1.5 cursor-pointer"
                 >
                   <ArrowLeft className="h-3.5 w-3.5" />
-                  <span>Kembali ke Pilihan Project</span>
+                  <span>Back to Project Selection</span>
                 </button>
               </div>
 
@@ -285,10 +285,10 @@ export function CopyBomModal({
                     className="h-4 w-4 rounded border-base-border text-base-accent focus:ring-base-accent cursor-pointer disabled:cursor-not-allowed"
                   />
                   <span className="flex flex-col">
-                    <span>Salin Struktur Sub-Assembly & Task</span>
+                    <span>Copy Sub-Assembly & Task Structure</span>
                     {hasTargetAssemblies && (
                       <span className="text-[10px] text-red-500 font-normal">
-                        (Project target sudah memiliki sub-assembly)
+                        (Target project already has sub-assemblies)
                       </span>
                     )}
                   </span>
@@ -300,7 +300,7 @@ export function CopyBomModal({
                     onChange={(e) => setCopyMaterialChecked(e.target.checked)}
                     className="h-4 w-4 rounded border-base-border text-base-accent focus:ring-base-accent cursor-pointer"
                   />
-                  <span>Salin Daftar Material (BOM)</span>
+                  <span>Copy Material List (BOM)</span>
                 </label>
               </div>
 
@@ -308,11 +308,11 @@ export function CopyBomModal({
               {copyStructureChecked && (
                 <div className="space-y-2 border border-base-border rounded-lg bg-base-surface overflow-hidden p-3">
                   <h4 className="text-xs font-condensed font-bold uppercase tracking-wider text-base-muted">
-                    Pratinjau Sub-Assembly & Task ({selectedSourceProject?.assemblies?.length || 0} Sub-Assembly)
+                    Sub-Assembly & Task Preview ({selectedSourceProject?.assemblies?.length || 0} Sub-Assemblies)
                   </h4>
                   <div className="divide-y divide-base-border/30 max-h-[220px] overflow-y-auto space-y-1 mt-2 pr-1">
                     {(!selectedSourceProject?.assemblies || selectedSourceProject.assemblies.length === 0) ? (
-                      <p className="text-xs text-base-muted italic p-2 text-center">Tidak ada sub-assembly di project sumber</p>
+                      <p className="text-xs text-base-muted italic p-2 text-center">No sub-assemblies in source project</p>
                     ) : (
                       selectedSourceProject.assemblies.map((assembly) => {
                         const isExpanded = expandedAssemblyIds[assembly.id] !== false;
@@ -338,7 +338,7 @@ export function CopyBomModal({
                             {isExpanded && (
                               <div className="px-3 pb-2 pt-1 bg-base-surface divide-y divide-base-border/20 text-[11px] text-base-muted">
                                 {taskCount === 0 ? (
-                                  <div className="py-1 text-center italic text-xs">Tidak ada task</div>
+                                  <div className="py-1 text-center italic text-xs">No tasks</div>
                                 ) : (
                                   assembly.tasks.map((task) => (
                                     <div key={task.id} className="py-1 flex items-center justify-between">
@@ -366,21 +366,21 @@ export function CopyBomModal({
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
                     <label className="text-xs font-condensed font-bold uppercase text-base-muted block">
-                      Daftar Material (BOM) untuk Disalin:
+                      Material List (BOM) to Copy:
                     </label>
                     <div className="flex items-center gap-2">
                       <button
                         onClick={handleSelectAll}
                         className="text-[10px] uppercase font-bold text-base-accent hover:underline cursor-pointer"
                       >
-                        Pilih Semua
+                        Select All
                       </button>
                       <span className="text-[10px] text-base-muted">•</span>
                       <button
                         onClick={handleDeselectAll}
                         className="text-[10px] uppercase font-bold text-base-muted hover:text-base-text hover:underline cursor-pointer"
                       >
-                        Batalkan Semua
+                        Deselect All
                       </button>
                     </div>
                   </div>
@@ -388,13 +388,13 @@ export function CopyBomModal({
                   <div className="border border-base-border rounded-lg bg-base-surface overflow-hidden">
                     <div className="px-3 py-2 bg-base-surface2 border-b border-base-border text-[10px] font-condensed font-bold uppercase tracking-wider text-base-muted flex items-center">
                       <div className="w-8 text-center">Sel</div>
-                      <div className="flex-1">Nama Material & Part No</div>
-                      <div className="w-24 text-center">Qty Salin</div>
+                      <div className="flex-1">Material Name & Part No</div>
+                      <div className="w-24 text-center">Copy Qty</div>
                     </div>
 
                     <div className="divide-y divide-base-border/50 max-h-[220px] overflow-y-auto">
                       {(!selectedSourceProject?.materialProcessing || selectedSourceProject.materialProcessing.length === 0) ? (
-                        <div className="p-4 text-center text-xs text-base-muted italic">Tidak ada daftar material di project sumber</div>
+                        <div className="p-4 text-center text-xs text-base-muted italic">No materials in source project</div>
                       ) : (
                         selectedSourceProject.materialProcessing.map((item) => {
                           const isChecked = checkedItemIds.includes(item.id);
@@ -459,10 +459,10 @@ export function CopyBomModal({
             {step === 2 && (
               <div className="flex flex-col gap-0.5">
                 {copyStructureChecked && (
-                  <span>Struktur: <strong className="text-base-accent">Disalin ({selectedSourceProject?.assemblies?.length || 0} Sub-Assy)</strong></span>
+                  <span>Structure: <strong className="text-base-accent">Copied ({selectedSourceProject?.assemblies?.length || 0} Sub-Assy)</strong></span>
                 )}
                 {copyMaterialChecked && (
-                  <span>Material: <strong className="text-base-accent">{checkedItemIds.length}</strong> dari {(selectedSourceProject?.materialProcessing || []).length} material</span>
+                  <span>Materials: <strong className="text-base-accent">{checkedItemIds.length}</strong> of {(selectedSourceProject?.materialProcessing || []).length} items</span>
                 )}
               </div>
             )}
@@ -472,7 +472,7 @@ export function CopyBomModal({
               onClick={onClose}
               className="px-4 py-2 bg-base-surface border border-base-border hover:bg-base-surface3 text-base-text text-xs font-bold rounded-lg uppercase tracking-wider transition-all cursor-pointer"
             >
-              Batal
+              Cancel
             </button>
             {step === 2 && (
               <button
@@ -481,7 +481,7 @@ export function CopyBomModal({
                 className="px-4 py-2 bg-base-accent hover:bg-base-accent-dim disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-bold rounded-lg uppercase tracking-wider transition-all flex items-center gap-1.5 cursor-pointer"
               >
                 <Check className="h-4 w-4" />
-                <span>Mulai Salin</span>
+                <span>Start Copy</span>
               </button>
             )}
           </div>

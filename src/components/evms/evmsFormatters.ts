@@ -11,7 +11,7 @@ export function formatEvmsValue(
 ): string {
   if (unitMode === 'hours') {
     const rounded = Math.round(val * 10) / 10;
-    return `${rounded.toLocaleString('id-ID')} Jam`;
+    return `${rounded.toLocaleString('en-US')} Hrs`;
   }
   return compact
     ? formatCompactCurrency(val, currency, rates)
@@ -29,7 +29,7 @@ export function formatEvmsDelta(
   const abs = Math.abs(val);
   if (unitMode === 'hours') {
     const rounded = Math.round(abs * 10) / 10;
-    return `${prefix}${rounded.toLocaleString('id-ID')} Jam`;
+    return `${prefix}${rounded.toLocaleString('en-US')} Hrs`;
   }
   const formatted = compact
     ? formatCompactCurrency(abs, currency, rates)
@@ -51,13 +51,13 @@ export function getIndexStatusMeta(val: number): {
   }
   if (val >= 0.9) {
     return {
-      label: 'Waspada',
+      label: 'Caution',
       textClass: 'text-base-accent',
       bgClass: 'bg-base-accent-dim',
     };
   }
   return {
-    label: 'Kritis',
+    label: 'Critical',
     textClass: 'text-base-red',
     bgClass: 'bg-base-red-dim',
   };

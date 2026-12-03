@@ -25,10 +25,10 @@ export interface QrProjectPanelProps {
 }
 
 const STATUS_OPTIONS: { id: ProjectStatusType; label: string; desc: string; color: string }[] = [
-  { id: 'active', label: 'Active (In Progress)', desc: 'Pekerjaan sedang berlangsung aktif di bengkel', color: 'border-emerald-500/50 bg-emerald-500/10 text-emerald-400' },
-  { id: 'pending', label: 'Pending', desc: 'Menunggu material, drawing revisi, atau jadwal', color: 'border-amber-500/50 bg-amber-500/10 text-amber-400' },
-  { id: 'on-hold', label: 'On Hold', desc: 'Dihentikan sementara karena kendala atau permintaan klien', color: 'border-rose-500/50 bg-rose-500/10 text-rose-400' },
-  { id: 'completed', label: 'Completed', desc: 'Seluruh assembly dan inspeksi telah selesai', color: 'border-blue-500/50 bg-blue-500/10 text-blue-400' }
+  { id: 'active', label: 'Active (In Progress)', desc: 'Work is actively underway in the workshop', color: 'border-emerald-500/50 bg-emerald-500/10 text-emerald-400' },
+  { id: 'pending', label: 'Pending', desc: 'Waiting for materials, revised drawings, or schedule', color: 'border-amber-500/50 bg-amber-500/10 text-amber-400' },
+  { id: 'on-hold', label: 'On Hold', desc: 'Temporarily paused due to issues or client request', color: 'border-rose-500/50 bg-rose-500/10 text-rose-400' },
+  { id: 'completed', label: 'Completed', desc: 'All assemblies and inspections are finished', color: 'border-blue-500/50 bg-blue-500/10 text-blue-400' }
 ];
 
 interface TimesheetRowItem {
@@ -234,9 +234,9 @@ export default function QrProjectPanel({
           prev.map((p) => (p.id === updatedProj.id ? updatedProj : p))
         );
       }
-      showToast('Progress proyek berhasil disimpan!', 'success');
+      showToast('Project progress saved successfully!', 'success');
     } catch (err: any) {
-      showToast(err?.message || 'Gagal menyimpan progress', 'error');
+      showToast(err?.message || 'Failed to save progress', 'error');
     } finally {
       setIsSavingProgress(false);
     }
@@ -416,7 +416,7 @@ export default function QrProjectPanel({
     const validRows = timesheetRows.filter((r) => r.empId && r.totalHours > 0);
 
     if (validRows.length === 0) {
-      showToast('Pilih minimal 1 personil dengan jam kerja > 0 jam', 'warning');
+      showToast('Select at least 1 worker with work hours > 0 hrs', 'warning');
       return;
     }
 
@@ -426,7 +426,7 @@ export default function QrProjectPanel({
       const key = `${r.empId}_${r.taskId || 'notask'}`;
       if (seen.has(key)) {
         showToast(
-          `Personil ${r.empName} dimasukkan lebih dari sekali pada task yang sama. Gabungkan jam kerjanya atau pilih task berbeda.`,
+          `Worker ${r.empName} is entered more than once on the same task. Combine their hours or choose a different task.`,
           'warning'
         );
         return;
@@ -486,11 +486,11 @@ export default function QrProjectPanel({
         savedCount++;
       }
 
-      showToast(`Berhasil mencatat timesheet untuk ${savedCount} personil!`, 'success');
+      showToast(`Timesheet recorded for ${savedCount} workers!`, 'success');
       // Reset form to 1 blank row
       setTimesheetRows([createInitialRow()]);
     } catch (err: any) {
-      showToast(err?.message || 'Gagal menyimpan timesheet', 'error');
+      showToast(err?.message || 'Failed to save timesheet', 'error');
     } finally {
       setIsSavingTimesheet(false);
     }
@@ -530,9 +530,9 @@ export default function QrProjectPanel({
           prev.map((p) => (p.id === updatedProj.id ? updatedProj : p))
         );
       }
-      showToast(`Status proyek diubah ke ${selectedStatus.toUpperCase()}`, 'success');
+      showToast(`Project status changed to ${selectedStatus.toUpperCase()}`, 'success');
     } catch (err: any) {
-      showToast(err?.message || 'Gagal mengubah status', 'error');
+      showToast(err?.message || 'Failed to update status', 'error');
     } finally {
       setIsSavingStatus(false);
     }
@@ -647,7 +647,7 @@ export default function QrProjectPanel({
         ) : (
           <div className="p-3 bg-amber-500/10 border-b border-amber-500/20 text-amber-400 text-xs flex items-center gap-2 shrink-0">
             <ShieldAlert className="w-4 h-4 shrink-0" />
-            <span>Read-only: Akun Anda tidak memiliki izin edit untuk proyek ini.</span>
+            <span>Read-only: Your account does not have edit permission for this project.</span>
           </div>
         )}
 
@@ -655,7 +655,7 @@ export default function QrProjectPanel({
         <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
           
           {/* ========================================================= */}
-          {/* TAB A: PROGRESS (BERTINGKAT ASSEMBLY -> TASK) */}
+          {/* TAB A: PROGRESS (HIERARCHICAL ASSEMBLY -> TASK) */}
           {/* ========================================================= */}
           {activeTab === 'progress' && (
             <div className="space-y-4">
@@ -663,7 +663,7 @@ export default function QrProjectPanel({
               <div className="bg-base-surface border border-base-border rounded-xl p-3.5 flex items-center justify-between">
                 <div>
                   <div className="text-xs text-base-muted font-condensed font-bold uppercase tracking-wider">
-                    Total Progress Proyek
+                    Total Project Progress
                   </div>
                   <div className="text-2xl font-condensed font-extrabold text-base-accent mt-0.5">
                     {currentOverallPct}%
@@ -671,10 +671,10 @@ export default function QrProjectPanel({
                 </div>
                 <div className="text-right">
                   <div className="text-xs text-base-muted font-condensed font-bold uppercase tracking-wider">
-                    Task Selesai
+                    Tasks Done
                   </div>
                   <div className="text-sm font-condensed font-bold text-base-text mt-0.5">
-                    {taskCounts.done} / {taskCounts.total} Task
+                    {taskCounts.done} / {taskCounts.total} Tasks
                   </div>
                 </div>
               </div>
@@ -683,21 +683,21 @@ export default function QrProjectPanel({
               {(!project.assemblies || project.assemblies.length === 0) ? (
                 <div className="p-8 text-center text-base-muted border border-dashed border-base-border rounded-xl space-y-2">
                   <ListChecks className="w-8 h-8 mx-auto text-base-muted2" />
-                  <p className="text-sm font-medium">Belum ada Assembly atau Task yang dibuat untuk proyek ini.</p>
+                  <p className="text-sm font-medium">No Assemblies or Tasks created for this project yet.</p>
                 </div>
               ) : selectedAssembly === null ? (
                 /* ------------------------------------------------------------- */
-                /* LANGKAH 1: PILIH ASSEMBLY (LIST KARTU RINGKAS, BUKAN FLAT TASK) */
+                /* STEP 1: SELECT ASSEMBLY */
                 /* ------------------------------------------------------------- */
                 <div className="space-y-3">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-condensed font-bold uppercase tracking-wider text-base-muted flex items-center gap-1.5">
                       <Layers className="w-3.5 h-3.5 text-base-accent" />
-                      Langkah 1: Pilih Assembly ({assemblyListWithProgress.length})
+                      Step 1: Select Assembly ({assemblyListWithProgress.length})
                     </span>
                     {hasProgressChanges && (
                       <span className="text-[10px] font-condensed font-bold uppercase bg-amber-500/15 text-amber-500 border border-amber-500/30 px-2 py-0.5 rounded-full animate-pulse">
-                        Ada perubahan belum disimpan
+                        Unsaved changes
                       </span>
                     )}
                   </div>
@@ -708,7 +708,7 @@ export default function QrProjectPanel({
                       <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-base-muted" />
                       <input
                         type="text"
-                        placeholder="Cari nama assembly..."
+                        placeholder="Search assembly name..."
                         value={assemblySearch}
                         onChange={(e) => setAssemblySearch(e.target.value)}
                         className="w-full bg-base-surface border border-base-border rounded-xl pl-9 pr-3 py-2 text-xs text-base-text placeholder-base-muted/60 focus:outline-hidden focus:border-base-accent"
@@ -763,10 +763,10 @@ export default function QrProjectPanel({
 
                         <div className="flex items-center justify-between text-[11px] text-base-muted">
                           <span>
-                            {asm.doneTasks} dari {asm.totalTasks} task selesai
+                            {asm.doneTasks} of {asm.totalTasks} tasks done
                           </span>
                           <span className="text-base-accent font-condensed font-bold uppercase tracking-wider flex items-center gap-1 group-hover:translate-x-0.5 transition-transform">
-                            Buka Task & Update &rarr;
+                            Open Tasks &amp; Update &rarr;
                           </span>
                         </div>
                       </div>
@@ -774,17 +774,17 @@ export default function QrProjectPanel({
 
                     {filteredAssemblies.length === 0 && (
                       <div className="p-6 text-center text-xs text-base-muted italic bg-base-surface border border-base-border rounded-xl">
-                        Tidak ada assembly yang cocok dengan "{assemblySearch}"
+                        No assembly matches "{assemblySearch}"
                       </div>
                     )}
                   </div>
                 </div>
               ) : (
                 /* ------------------------------------------------------------- */
-                /* LANGKAH 2: TAMPILKAN HANYA TASK DI ASSEMBLY TERPILIH */
+                /* STEP 2: SHOW ONLY TASKS IN SELECTED ASSEMBLY */
                 /* ------------------------------------------------------------- */
                 <div className="space-y-3.5 animate-in fade-in duration-150">
-                  {/* Sub-header navigation with "Ganti Assembly" button */}
+                  {/* Sub-header navigation with "Change Assembly" button */}
                   <div className="flex items-center justify-between gap-2 pb-2 border-b border-base-border/70">
                     <button
                       type="button"
@@ -792,12 +792,12 @@ export default function QrProjectPanel({
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-base-surface2 hover:bg-base-surface3 border border-base-border text-base-text font-condensed font-bold text-xs uppercase tracking-wider transition cursor-pointer hover:border-base-accent/50"
                     >
                       <ArrowLeft className="w-3.5 h-3.5" />
-                      <span>Ganti Assembly</span>
+                      <span>Change Assembly</span>
                     </button>
                     
                     {selectedAssemblyStats && (
                       <span className="font-mono text-xs font-bold text-base-accent">
-                        Assembly: {selectedAssemblyStats.avgPct}% ({selectedAssemblyStats.done}/{selectedAssemblyStats.total} Selesai)
+                        Assembly: {selectedAssemblyStats.avgPct}% ({selectedAssemblyStats.done}/{selectedAssemblyStats.total} Done)
                       </span>
                     )}
                   </div>
@@ -806,21 +806,21 @@ export default function QrProjectPanel({
                   <div className="bg-base-surface2 border border-base-border rounded-xl p-3 flex items-center justify-between">
                     <div>
                       <div className="text-[10px] text-base-muted font-condensed font-bold uppercase tracking-wider">
-                        Assembly Terpilih:
+                        Selected Assembly:
                       </div>
                       <div className="font-condensed font-extrabold text-base text-base-text uppercase">
                         {selectedAssembly.name}
                       </div>
                     </div>
                     <span className="text-xs text-base-muted font-mono">
-                      {(selectedAssembly.tasks || []).length} Task
+                      {(selectedAssembly.tasks || []).length} Tasks
                     </span>
                   </div>
 
                   {/* Tasks List */}
                   {(!selectedAssembly.tasks || selectedAssembly.tasks.length === 0) ? (
                     <div className="p-6 text-center text-xs text-base-muted italic bg-base-surface border border-base-border rounded-xl">
-                      Belum ada task di bawah assembly ini.
+                      No tasks under this assembly yet.
                     </div>
                   ) : (
                     <div className="space-y-3">
@@ -902,10 +902,10 @@ export default function QrProjectPanel({
                   <Save className="w-4 h-4" />
                   <span>
                     {isSavingProgress 
-                      ? 'Menyimpan Progress...' 
+                      ? 'Saving Progress...' 
                       : hasProgressChanges 
-                      ? 'Simpan Perubahan Progress' 
-                      : 'Belum Ada Perubahan Progress'}
+                      ? 'Save Progress Changes' 
+                      : 'No Progress Changes Yet'}
                   </span>
                 </button>
               </div>
@@ -940,7 +940,7 @@ export default function QrProjectPanel({
               <form onSubmit={handleSaveAllTimesheets} className="space-y-3.5">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-condensed font-bold uppercase tracking-wider text-base-muted">
-                    Daftar Personil Kerja ({timesheetRows.length} Orang)
+                    Work Personnel List ({timesheetRows.length} Staff)
                   </span>
                   <button
                     type="button"
@@ -948,7 +948,7 @@ export default function QrProjectPanel({
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-base-accent-dim text-base-accent border border-base-accent/30 font-condensed font-bold text-xs uppercase tracking-wider hover:bg-base-accent hover:text-white transition cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5" />
-                    <span>+ Tambah Orang</span>
+                    <span>+ Add Worker</span>
                   </button>
                 </div>
 
@@ -971,7 +971,7 @@ export default function QrProjectPanel({
                               {index + 1}
                             </span>
                             <span className="font-condensed font-bold text-xs uppercase tracking-wider text-base-text">
-                              Personil #{index + 1}
+                              Worker #{index + 1}
                             </span>
                             {row.position && (
                               <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-base-surface2 border border-base-border text-base-muted">
@@ -985,7 +985,7 @@ export default function QrProjectPanel({
                               type="button"
                               onClick={() => handleRemoveTimesheetRow(row.rowId)}
                               className="text-rose-400 hover:text-rose-300 p-1 rounded hover:bg-rose-500/10 transition cursor-pointer"
-                              title="Hapus baris personil ini"
+                              title="Remove this worker row"
                             >
                               <Trash2 className="w-4 h-4" />
                             </button>
@@ -996,11 +996,11 @@ export default function QrProjectPanel({
                         <div className="space-y-1 relative">
                           <div className="flex items-center justify-between">
                             <label className="block text-[11px] font-condensed font-bold uppercase tracking-wider text-base-text">
-                              Pilih Karyawan <span className="text-rose-500">*</span>
+                              Select Employee <span className="text-rose-500">*</span>
                             </label>
                             {row.empId && (
                               <span className="text-[10px] font-condensed font-bold uppercase text-emerald-400 flex items-center gap-1">
-                                <CheckCircle2 className="w-3 h-3" /> Terpilih
+                                <CheckCircle2 className="w-3 h-3" /> Selected
                               </span>
                             )}
                           </div>
@@ -1017,7 +1017,7 @@ export default function QrProjectPanel({
                                   handleRowChange(row.rowId, { empDropdownOpen: false });
                                 }, 200);
                               }}
-                              placeholder="Ketik nama / NIK / empNo..."
+                              placeholder="Type name / ID / empNo..."
                               className={`w-full bg-base-surface2 border rounded-xl pl-3 pr-9 py-2 text-xs text-base-text placeholder-base-muted/50 focus:outline-hidden transition ${
                                 row.empId
                                   ? 'border-emerald-500/50 bg-emerald-500/5 focus:border-emerald-500 font-medium'
@@ -1031,7 +1031,7 @@ export default function QrProjectPanel({
                                 type="button"
                                 onClick={() => handleClearEmployeeInRow(row.rowId)}
                                 className="absolute right-2.5 top-1/2 -translate-y-1/2 text-base-muted hover:text-rose-400 text-xs p-1 rounded-full hover:bg-base-surface3 transition cursor-pointer"
-                                title="Hapus pilihan karyawan"
+                                title="Clear employee selection"
                               >
                                 ✕
                               </button>
@@ -1051,7 +1051,7 @@ export default function QrProjectPanel({
                                 if (suggestions.length === 0) {
                                   return (
                                     <div className="px-3 py-3 text-center text-xs text-base-muted italic">
-                                      Tidak ada karyawan yang cocok dengan "{row.empQuery}"
+                                      No employees match "{row.empQuery}"
                                     </div>
                                   );
                                 }
@@ -1094,14 +1094,14 @@ export default function QrProjectPanel({
                           {/* Assembly */}
                           <div className="space-y-1">
                             <label className="block text-[11px] font-condensed font-bold uppercase tracking-wider text-base-muted">
-                              Pilih Assembly (Opsional)
+                              Select Assembly (Optional)
                             </label>
                             <select
                               value={row.assemblyId}
                               onChange={(e) => handleSelectAssemblyInRow(row.rowId, e.target.value)}
                               className="w-full bg-base-surface2 border border-base-border rounded-xl px-2.5 py-2 text-xs text-base-text focus:outline-hidden focus:border-base-accent"
                             >
-                              <option value="">-- Bebas / Semua Assembly --</option>
+                              <option value="">-- Any / All Assemblies --</option>
                               {(project.assemblies || []).map((asm) => (
                                 <option key={asm.id} value={asm.id}>
                                   {asm.name}
@@ -1113,7 +1113,7 @@ export default function QrProjectPanel({
                           {/* Task */}
                           <div className="space-y-1">
                             <label className="block text-[11px] font-condensed font-bold uppercase tracking-wider text-base-muted">
-                              Pilih Task (Opsional)
+                              Select Task (Optional)
                             </label>
                             <select
                               value={row.taskId}
@@ -1123,10 +1123,10 @@ export default function QrProjectPanel({
                             >
                               <option value="">
                                 {!row.assemblyId 
-                                  ? '-- Pilih Assembly Dulu --' 
+                                  ? '-- Select Assembly First --' 
                                   : availableTasks.length === 0 
-                                  ? '-- Tidak ada task --' 
-                                  : '-- Bebas / Semua Task --'}
+                                  ? '-- No tasks available --' 
+                                  : '-- Any / All Tasks --'}
                               </option>
                               {availableTasks.map((t) => (
                                 <option key={t.id} value={t.id}>
@@ -1142,7 +1142,7 @@ export default function QrProjectPanel({
                           {/* Hours */}
                           <div className="space-y-1">
                             <label className="block text-[11px] font-condensed font-bold uppercase tracking-wider text-base-text">
-                              Jam Kerja <span className="text-rose-500">*</span>
+                              Work Hours <span className="text-rose-500">*</span>
                             </label>
                             <div className="flex items-center gap-1.5">
                               <input
@@ -1177,7 +1177,7 @@ export default function QrProjectPanel({
                           {/* Category */}
                           <div className="space-y-1">
                             <label className="block text-[11px] font-condensed font-bold uppercase tracking-wider text-base-text">
-                              Kategori Tugas <span className="text-rose-500">*</span>
+                              Task Category <span className="text-rose-500">*</span>
                             </label>
                             <select
                               value={row.category}
@@ -1198,7 +1198,7 @@ export default function QrProjectPanel({
                         <div className="space-y-1">
                           <input
                             type="text"
-                            placeholder="Catatan / keterangan pekerjaan (opsional)..."
+                            placeholder="Work notes / remarks (optional)..."
                             value={row.desc}
                             onChange={(e) => handleRowChange(row.rowId, { desc: e.target.value })}
                             className="w-full bg-base-surface2 border border-base-border rounded-xl px-3 py-1.5 text-xs text-base-text placeholder-base-muted/50 focus:outline-hidden focus:border-base-accent"
@@ -1216,7 +1216,7 @@ export default function QrProjectPanel({
                   className="w-full py-2.5 border border-dashed border-base-border hover:border-base-accent/50 rounded-xl text-xs font-condensed font-bold uppercase tracking-wider text-base-muted hover:text-base-accent flex items-center justify-center gap-1.5 transition cursor-pointer"
                 >
                   <Plus className="w-4 h-4" />
-                  <span>+ Tambah Baris Personil Lain</span>
+                  <span>+ Add Another Worker Row</span>
                 </button>
 
                 {/* Submit All Timesheets Button */}
@@ -1233,8 +1233,8 @@ export default function QrProjectPanel({
                     <UserCheck className="w-4 h-4" />
                     <span>
                       {isSavingTimesheet 
-                        ? 'Menyimpan Timesheet...' 
-                        : `Simpan Timesheet (${timesheetRows.filter((r) => r.empId && r.totalHours > 0).length} Orang)`}
+                        ? 'Saving Timesheet...' 
+                        : `Save Timesheet (${timesheetRows.filter((r) => r.empId && r.totalHours > 0).length} Staff)`}
                     </span>
                   </button>
                 </div>
@@ -1244,16 +1244,16 @@ export default function QrProjectPanel({
               <div className="mt-4 pt-3 border-t border-base-border/60 space-y-2.5">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-condensed font-bold uppercase tracking-wider text-base-muted">
-                    Timesheet Hari Ini di WO Ini ({todayWoTimesheets.length})
+                    Today&apos;s Timesheets for This WO ({todayWoTimesheets.length})
                   </span>
                   <span className="font-mono text-xs text-base-accent font-bold">
-                    Total: {todayWoTimesheets.reduce((s, t) => s + (t.totalHours || 0), 0)} jam
+                    Total: {todayWoTimesheets.reduce((s, t) => s + (t.totalHours || 0), 0)} hrs
                   </span>
                 </div>
 
                 {todayWoTimesheets.length === 0 ? (
                   <div className="p-3 text-center text-xs text-base-muted italic bg-base-surface/50 border border-base-border/50 rounded-xl">
-                    Belum ada timesheet yang dicatat untuk WO ini hari ini.
+                    No timesheets recorded for this WO today.
                   </div>
                 ) : (
                   <div className="space-y-1.5 max-h-48 overflow-y-auto">
@@ -1305,7 +1305,7 @@ export default function QrProjectPanel({
           {activeTab === 'status' && (
             <div className="space-y-4">
               <div className="text-xs text-base-muted font-medium">
-                Pilih status operasional terbaru untuk proyek ini:
+                Select the latest operational status for this project:
               </div>
 
               {/* Status Radio List */}
@@ -1336,7 +1336,7 @@ export default function QrProjectPanel({
                         </div>
                         {opt.id === 'completed' && isSelected && (
                           <div className="mt-2 text-[11px] font-mono text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2 py-1 rounded-md">
-                            Tanggal selesai akan otomatis dicatat sebagai: {todayStr}
+                            Completion date will be automatically recorded as: {todayStr}
                           </div>
                         )}
                       </div>
@@ -1360,10 +1360,10 @@ export default function QrProjectPanel({
                   <Save className="w-4 h-4" />
                   <span>
                     {isSavingStatus
-                      ? 'Menyimpan Status...'
+                      ? 'Saving Status...'
                       : selectedStatus !== project.status
-                      ? `Simpan Status: ${selectedStatus.toUpperCase()}`
-                      : 'Status Tidak Berubah'}
+                      ? `Save Status: ${selectedStatus.toUpperCase()}`
+                      : 'Status Unchanged'}
                   </span>
                 </button>
               </div>

@@ -398,7 +398,7 @@ export function NotificationBell({ projects, activities, currentUser, readNotifi
               Based on active projects · updates live
             </span>
             <span className="text-[10px] text-base-muted font-condensed">
-              {new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })}
+              {new Date().toLocaleDateString('en-US', { day: 'numeric', month: 'short' })}
             </span>
           </div>
 

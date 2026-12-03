@@ -46,7 +46,7 @@ export default function ThemeToggle({ showLabel = true, className = '' }: ThemeT
             ? 'bg-base-surface2 hover:bg-base-surface3 border-base-border text-base-text hover:border-base-border2'
             : 'bg-base-surface hover:bg-base-surface2 border-base-border text-base-text hover:border-base-border2'
         }`}
-        title={isDark ? 'Mode Gelap Aktif (Klik untuk Mode Terang, klik kanan untuk opsi)' : 'Mode Terang Aktif (Klik untuk Mode Gelap)'}
+        title={isDark ? 'Dark Mode Active (Click for Light Mode, right-click for options)' : 'Light Mode Active (Click for Dark Mode)'}
       >
         {/* Animated Icon Container */}
         <div className="relative w-4 h-4 flex items-center justify-center">
@@ -76,7 +76,7 @@ export default function ThemeToggle({ showLabel = true, className = '' }: ThemeT
       {menuOpen && (
         <div className="absolute right-0 top-full mt-2 w-44 rounded-xl bg-base-surface border border-base-border shadow-modal p-1.5 z-50 animate-in fade-in zoom-in-95 duration-150 text-xs">
           <div className="px-2.5 py-1.5 text-[10px] font-condensed font-extrabold uppercase tracking-wider text-base-muted border-b border-base-border/50">
-            Pilihan Tema
+            Theme Options
           </div>
           
           <button
@@ -93,7 +93,7 @@ export default function ThemeToggle({ showLabel = true, className = '' }: ThemeT
           >
             <div className="flex items-center gap-2">
               <Sun className="w-3.5 h-3.5 text-amber-500" />
-              <span>Mode Terang</span>
+              <span>Light Mode</span>
             </div>
             {theme === 'light' && <Check className="w-3.5 h-3.5 text-amber-500" />}
           </button>
@@ -112,7 +112,7 @@ export default function ThemeToggle({ showLabel = true, className = '' }: ThemeT
           >
             <div className="flex items-center gap-2">
               <Moon className="w-3.5 h-3.5 text-amber-400" />
-              <span>Mode Gelap</span>
+              <span>Dark Mode</span>
             </div>
             {theme === 'dark' && <Check className="w-3.5 h-3.5 text-amber-400" />}
           </button>
@@ -131,7 +131,7 @@ export default function ThemeToggle({ showLabel = true, className = '' }: ThemeT
           >
             <div className="flex items-center gap-2">
               <Monitor className="w-3.5 h-3.5 text-base-muted" />
-              <span>Sistem (Auto)</span>
+              <span>System (Auto)</span>
             </div>
             {theme === 'system' && <Check className="w-3.5 h-3.5 text-base-accent" />}
           </button>

@@ -74,7 +74,7 @@ export function ProjectSchedulePage({
               <Calendar className="h-4 w-4 sm:h-5 sm:w-5" />
             </span>
             <h1 className="font-condensed font-black text-lg sm:text-xl tracking-tight text-base-text uppercase whitespace-nowrap shrink-0">
-              Jadwal & Timeline Proyek
+              Project Schedule & Timeline
             </h1>
           </div>
 
@@ -111,7 +111,7 @@ export function ProjectSchedulePage({
               }`}
             >
               <ShieldAlert className={`h-3.5 w-3.5 shrink-0 ${activeSubTab === 'risk' ? 'text-white' : 'text-rose-400'}`} />
-              <span>Analisis Delay Risk</span>
+              <span>Delay Risk Analysis</span>
               {delaySummary.flaggedCount > 0 && (
                 <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono font-extrabold tabular-nums ${
                   activeSubTab === 'risk' ? 'bg-white text-rose-700' : 'bg-rose-500 text-white animate-pulse'
@@ -125,17 +125,17 @@ export function ProjectSchedulePage({
               <button
                 onClick={onNavigateToProgress}
                 className="flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-condensed font-bold uppercase tracking-wide whitespace-nowrap shrink-0 transition-all cursor-pointer text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 ml-0.5 border-l border-base-border pl-2.5"
-                title="Buka Halaman Cepat Update Progress Proyek"
+                title="Open Quick Project Progress Update Page"
               >
                 <TrendingUp className="h-3.5 w-3.5 shrink-0" />
-                <span>Update Progres ↗</span>
+                <span>Update Progress ↗</span>
               </button>
             )}
 
             <button
               onClick={() => setQrScannerOpen(true)}
               className="flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-condensed font-bold uppercase tracking-wide whitespace-nowrap shrink-0 transition-all cursor-pointer bg-[#9b1c2e]/10 hover:bg-[#9b1c2e] hover:text-white text-[#9b1c2e] dark:text-[#f87171] border border-[#9b1c2e]/30 shadow-xs"
-              title="Pindai QR Traveler Tag unit fabrikasi di bengkel"
+              title="Scan workshop fabrication unit QR Traveler Tag"
             >
               <QrCode className="h-3.5 w-3.5 shrink-0" />
               <span>Scan QR Traveler</span>
@@ -144,7 +144,7 @@ export function ProjectSchedulePage({
         </div>
         {!isGanttTab && (
           <p className="text-xs text-base-muted font-sans">
-            Pusat penjadwalan terpadu — beralih antara Gantt Chart interaktif, Timeline milestone, dan analisis prediksi keterlambatan.
+            Unified scheduling hub — switch between interactive Gantt Chart, Milestone Timeline, and predictive delay risk analysis.
           </p>
         )}
       </div>

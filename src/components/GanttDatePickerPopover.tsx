@@ -21,12 +21,12 @@ export interface GanttDatePickerPopoverProps {
   onClose: () => void;
 }
 
-const MONTH_NAMES_ID = [
-  'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
-  'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
+const MONTH_NAMES_EN = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December'
 ];
 
-const DAY_LABELS = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
+const DAY_LABELS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 const pad2 = (n: number) => String(n).padStart(2, '0');
 
@@ -236,7 +236,7 @@ export const GanttDatePickerPopover: React.FC<GanttDatePickerPopoverProps> = ({
       if (parts.length !== 3) return dateValue;
       const dt = new Date(parts[0], parts[1] - 1, parts[2]);
       if (isNaN(dt.getTime())) return dateValue;
-      return dt.toLocaleDateString('id-ID', {
+      return dt.toLocaleDateString('en-US', {
         weekday: 'short',
         day: 'numeric',
         month: 'short',
@@ -250,15 +250,15 @@ export const GanttDatePickerPopover: React.FC<GanttDatePickerPopoverProps> = ({
   // Relative status
   const relativeBadge = useMemo(() => {
     if (!dateValue) return null;
-    if (dateValue === todayStr) return { text: 'Hari Ini', color: 'bg-emerald-500/20 text-emerald-600 dark:text-emerald-400' };
+    if (dateValue === todayStr) return { text: 'Today', color: 'bg-emerald-500/20 text-emerald-600 dark:text-emerald-400' };
     try {
       const t1 = new Date(todayStr).getTime();
       const t2 = new Date(dateValue).getTime();
       const diffDays = Math.round((t2 - t1) / (1000 * 60 * 60 * 24));
-      if (diffDays === 1) return { text: 'Besok', color: 'bg-blue-500/20 text-blue-600 dark:text-blue-400' };
-      if (diffDays === -1) return { text: 'Kemarin', color: 'bg-amber-500/20 text-amber-600 dark:text-amber-400' };
-      if (diffDays > 1) return { text: `+${diffDays} hr`, color: 'bg-indigo-500/20 text-indigo-600 dark:text-indigo-400' };
-      if (diffDays < -1) return { text: `${diffDays} hr`, color: 'bg-slate-500/20 text-slate-600 dark:text-slate-400' };
+      if (diffDays === 1) return { text: 'Tomorrow', color: 'bg-blue-500/20 text-blue-600 dark:text-blue-400' };
+      if (diffDays === -1) return { text: 'Yesterday', color: 'bg-amber-500/20 text-amber-600 dark:text-amber-400' };
+      if (diffDays > 1) return { text: `+${diffDays} d`, color: 'bg-indigo-500/20 text-indigo-600 dark:text-indigo-400' };
+      if (diffDays < -1) return { text: `${diffDays} d`, color: 'bg-slate-500/20 text-slate-600 dark:text-slate-400' };
     } catch {}
     return null;
   }, [dateValue, todayStr]);
@@ -274,7 +274,7 @@ export const GanttDatePickerPopover: React.FC<GanttDatePickerPopoverProps> = ({
 
   const titleText = isBaseline
     ? (field === 'start' ? 'Target Baseline Start' : 'Target Baseline Finish')
-    : (field === 'start' ? 'Tanggal Mulai Aktual' : 'Tanggal Selesai Aktual');
+    : (field === 'start' ? 'Actual Start Date' : 'Actual Finish Date');
 
   if (typeof document === 'undefined') return null;
 
@@ -307,7 +307,7 @@ export const GanttDatePickerPopover: React.FC<GanttDatePickerPopoverProps> = ({
             type="button"
             onClick={onClose}
             className="p-1 rounded-lg hover:bg-base-surface2 text-base-muted hover:text-base-text transition-colors cursor-pointer shrink-0"
-            title="Tutup (Esc)"
+            title="Close (Esc)"
           >
             <X className="h-4 w-4" />
           </button>
@@ -317,7 +317,7 @@ export const GanttDatePickerPopover: React.FC<GanttDatePickerPopoverProps> = ({
         <div className="bg-base-surface2/80 border border-base-border/80 rounded-xl p-2.5 flex items-center justify-between shadow-xs">
           <div className="flex flex-col">
             <span className="text-[9px] font-condensed font-black uppercase tracking-widest text-base-muted">
-              Tanggal Terpilih
+              Selected Date
             </span>
             <div className="text-sm font-black text-base-text capitalize tracking-tight flex items-center gap-1.5 mt-0.5">
               <span>{formattedDisplay}</span>
@@ -341,19 +341,19 @@ export const GanttDatePickerPopover: React.FC<GanttDatePickerPopoverProps> = ({
               type="button"
               onClick={() => navMonth(-1)}
               className="p-1 rounded-lg hover:bg-base-surface3 text-base-muted hover:text-base-text transition-colors cursor-pointer shrink-0"
-              title="Bulan Sebelumnya"
+              title="Previous Month"
             >
               <ChevronLeft className="h-4 w-4" />
             </button>
 
             <div className="flex items-center gap-1.5 flex-1 justify-center min-w-0">
-              {/* Bulan Select */}
+              {/* Month Select */}
               <select
                 value={viewMonth}
                 onChange={(e) => handleMonthChange(parseInt(e.target.value, 10))}
                 className="bg-base-surface hover:bg-base-surface3 border border-base-border focus:border-base-accent rounded-lg px-2 py-1 text-xs font-bold text-base-text outline-none cursor-pointer transition-colors"
               >
-                {MONTH_NAMES_ID.map((mName, idx) => (
+                {MONTH_NAMES_EN.map((mName, idx) => (
                   <option key={`m-${idx + 1}`} value={idx + 1} className="bg-base-surface text-base-text font-bold">
                     {mName}
                   </option>
@@ -378,7 +378,7 @@ export const GanttDatePickerPopover: React.FC<GanttDatePickerPopoverProps> = ({
               type="button"
               onClick={() => navMonth(1)}
               className="p-1 rounded-lg hover:bg-base-surface3 text-base-muted hover:text-base-text transition-colors cursor-pointer shrink-0"
-              title="Bulan Berikutnya"
+              title="Next Month"
             >
               <ChevronRight className="h-4 w-4" />
             </button>
@@ -424,7 +424,7 @@ export const GanttDatePickerPopover: React.FC<GanttDatePickerPopoverProps> = ({
                     onSave(cell.dateStr);
                   }}
                   className={`h-7 rounded-lg flex items-center justify-center transition-all cursor-pointer relative ${cellStyle}`}
-                  title={`${cell.day} ${MONTH_NAMES_ID[cell.month - 1]} ${cell.year}${isToday ? ' (Hari Ini)' : ''}`}
+                  title={`${cell.day} ${MONTH_NAMES_EN[cell.month - 1]} ${cell.year}${isToday ? ' (Today)' : ''}`}
                 >
                   <span>{cell.day}</span>
                   {isToday && !isSelected && (
@@ -443,42 +443,42 @@ export const GanttDatePickerPopover: React.FC<GanttDatePickerPopoverProps> = ({
             onClick={setToday}
             className="px-2 py-0.5 text-[10px] font-condensed font-bold uppercase rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-600 hover:text-white border border-emerald-500/30 transition-all cursor-pointer"
           >
-            Hari Ini
+            Today
           </button>
           <button
             type="button"
             onClick={setTomorrow}
             className="px-2 py-0.5 text-[10px] font-condensed font-bold uppercase rounded-lg bg-base-surface2 hover:bg-base-surface3 text-base-text border border-base-border transition-all cursor-pointer"
           >
-            Besok
+            Tomorrow
           </button>
           <button
             type="button"
             onClick={() => setPlusDays(3)}
             className="px-2 py-0.5 text-[10px] font-condensed font-bold uppercase rounded-lg bg-base-surface2 hover:bg-base-surface3 text-base-text border border-base-border transition-all cursor-pointer"
           >
-            +3 Hari
+            +3 Days
           </button>
           <button
             type="button"
             onClick={() => setPlusDays(7)}
             className="px-2 py-0.5 text-[10px] font-condensed font-bold uppercase rounded-lg bg-base-surface2 hover:bg-base-surface3 text-base-text border border-base-border transition-all cursor-pointer"
           >
-            +1 Mgg
+            +1 Wk
           </button>
           <button
             type="button"
             onClick={() => setPlusDays(14)}
             className="px-2 py-0.5 text-[10px] font-condensed font-bold uppercase rounded-lg bg-base-surface2 hover:bg-base-surface3 text-base-text border border-base-border transition-all cursor-pointer"
           >
-            +2 Mgg
+            +2 Wks
           </button>
           <button
             type="button"
             onClick={() => setPlusDays(30)}
             className="px-2 py-0.5 text-[10px] font-condensed font-bold uppercase rounded-lg bg-base-surface2 hover:bg-base-surface3 text-base-text border border-base-border transition-all cursor-pointer"
           >
-            +1 Bln
+            +1 Mo
           </button>
 
           {field === 'finish' && row.start && (
@@ -486,7 +486,7 @@ export const GanttDatePickerPopover: React.FC<GanttDatePickerPopoverProps> = ({
               type="button"
               onClick={() => setDateValue(row.start!)}
               className="px-2 py-0.5 text-[10px] font-condensed font-bold uppercase rounded-lg bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-600 hover:text-white border border-indigo-500/30 transition-all cursor-pointer truncate max-w-[140px]"
-              title={`Samakan dengan Tanggal Mulai (${row.start})`}
+              title={`Match Start Date (${row.start})`}
             >
               = Start ({row.start})
             </button>
@@ -497,7 +497,7 @@ export const GanttDatePickerPopover: React.FC<GanttDatePickerPopoverProps> = ({
               type="button"
               onClick={() => setDateValue(row.finish!)}
               className="px-2 py-0.5 text-[10px] font-condensed font-bold uppercase rounded-lg bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-600 hover:text-white border border-indigo-500/30 transition-all cursor-pointer truncate max-w-[140px]"
-              title={`Samakan dengan Tanggal Selesai (${row.finish})`}
+              title={`Match Finish Date (${row.finish})`}
             >
               = Finish ({row.finish})
             </button>
@@ -509,17 +509,17 @@ export const GanttDatePickerPopover: React.FC<GanttDatePickerPopoverProps> = ({
           {existingVal && (
             <div className="flex items-center justify-between text-[10.5px] text-base-muted px-0.5">
               <span className="truncate max-w-[170px]">
-                Tersimpan: <strong className="font-mono text-base-text">{existingVal}</strong>
+                Saved: <strong className="font-mono text-base-text">{existingVal}</strong>
               </span>
               <div className="flex items-center gap-1 shrink-0">
                 <button
                   type="button"
                   onClick={onClear}
                   className="text-red-500 hover:text-red-600 hover:underline flex items-center gap-0.5 font-bold cursor-pointer transition-colors"
-                  title="Hapus tanggal task ini"
+                  title="Clear this task date"
                 >
                   <Trash2 className="h-3 w-3" />
-                  <span>Hapus</span>
+                  <span>Delete</span>
                 </button>
                 {onClearBoth && (
                   <>
@@ -528,9 +528,9 @@ export const GanttDatePickerPopover: React.FC<GanttDatePickerPopoverProps> = ({
                       type="button"
                       onClick={onClearBoth}
                       className="text-red-500 hover:text-red-600 hover:underline font-bold cursor-pointer transition-colors"
-                      title="Hapus Start & Finish sekaligus"
+                      title="Clear both Start & Finish"
                     >
-                      Hapus Kedua
+                      Clear Both
                     </button>
                   </>
                 )}
@@ -546,7 +546,7 @@ export const GanttDatePickerPopover: React.FC<GanttDatePickerPopoverProps> = ({
                 className="mr-auto text-[10.5px] text-base-muted hover:text-red-500 hover:underline cursor-pointer transition-colors flex items-center gap-1 font-semibold"
               >
                 <Trash2 className="h-3 w-3" />
-                <span>Kosongkan</span>
+                <span>Clear</span>
               </button>
             )}
 
@@ -555,7 +555,7 @@ export const GanttDatePickerPopover: React.FC<GanttDatePickerPopoverProps> = ({
               onClick={onClose}
               className="px-3.5 py-1.5 text-xs font-condensed font-bold uppercase tracking-wider rounded-xl bg-base-surface2 hover:bg-base-surface3 text-base-text border border-base-border transition-colors cursor-pointer shrink-0"
             >
-              Batal
+              Cancel
             </button>
 
             <button
@@ -565,7 +565,7 @@ export const GanttDatePickerPopover: React.FC<GanttDatePickerPopoverProps> = ({
               className="px-4 py-1.5 text-xs font-condensed font-black uppercase tracking-wider rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white transition-all cursor-pointer flex items-center gap-1.5 shadow-sm active:scale-95 shrink-0"
             >
               <Check className="h-4 w-4" />
-              <span>Simpan</span>
+              <span>Save</span>
             </button>
           </div>
         </div>

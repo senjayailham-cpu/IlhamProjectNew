@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { User, Project, Assembly, Task, MaterialConsumptionLog, MaterialProcessing, ProcessingStageKey, ProcessingStage } from '../types';
+import { User, Project, Assembly, Task, MaterialConsumptionLog, MaterialProcessing, ProcessingStageKey, ProcessingStage, OrgSettings } from '../types';
 import { useAppStore, useUIStore } from '../store';
 import { calcPct, calcTaskCounts, getManHoursForWorkOrder, getManHoursForAssembly, fmtHrs, esc } from '../utils/projectUtils';
 import { ClipboardList, Users, MapPin, Calendar, Clock, BookOpen, AlertTriangle, FileText, ChevronRight, Edit2, Trash2, Plus, Flame, Download, Target, Lock, Layers, BarChart2, QrCode, DollarSign } from 'lucide-react';
@@ -46,6 +46,7 @@ interface SpotlightModalProps {
   canEditProjectParams?: boolean;
   selectedMonth?: string;
   onOpenDepModal?: (rowKey: string) => void;
+  orgSettings?: OrgSettings;
 }
 
 const BAR_COLORS = ['#e8a020', '#4a90d9', '#4caf7d', '#d65c4f', '#9b59b6', '#e67e22', '#1abc9c'];
@@ -77,7 +78,8 @@ export default function SpotlightModal({
   currentUser: propUser = null,
   canEditProjectParams = true,
   selectedMonth,
-  onOpenDepModal
+  onOpenDepModal,
+  orgSettings
 }: SpotlightModalProps) {
   const storeProjects = useAppStore((s) => s.projects);
   const storeTimesheets = useAppStore((s) => s.timesheets);
@@ -163,7 +165,7 @@ export default function SpotlightModal({
         const daysLeft = (100 - currentPct) / dailyRate;
         const forecastD = new Date();
         forecastD.setDate(forecastD.getDate() + Math.ceil(daysLeft));
-        forecastLabel = forecastD.toLocaleDateString('id-ID',
+        forecastLabel = forecastD.toLocaleDateString('en-US',
           { day: 'numeric', month: 'short', year: 'numeric' });
       }
     } else if (currentPct >= 100) {
@@ -309,78 +311,98 @@ export default function SpotlightModal({
       <div className="bg-base-bg border border-base-border2 rounded-none sm:rounded-xl shadow-modal w-full max-w-5xl max-h-screen sm:max-h-[90vh] flex flex-col overflow-hidden animate-in zoom-in-95 ease-out duration-150">
         
         {/* Header Band */}
-        <div className="px-3 py-3 sm:px-5 sm:py-4 border-b border-base-border flex items-start gap-3 bg-linear-to-b from-base-accent-dim/20 to-transparent relative">
-          <div className="h-9 w-9 sm:h-11 sm:w-11 rounded-lg bg-base-accent-dim border border-base-accent/25 flex items-center justify-center flex-shrink-0 shadow-xs">
-            <ClipboardList className="h-4.5 w-4.5 sm:h-5.5 sm:w-5.5 text-base-accent" />
-          </div>
-          <div className="flex-1 min-w-0 pr-6">
-            <h3 className="font-condensed font-extrabold text-xl text-base-text leading-tight truncate">{p.name}</h3>
-            <div className="flex items-center gap-1.5 flex-wrap mt-1.5">
-              <span className={`px-2.5 py-0.5 rounded font-condensed font-extrabold text-[9px] sm:text-[10px] uppercase tracking-wider border ${STATUS_COLORS[p.status]}`}>
-                {p.status}
-              </span>
-              {p.client && (
-                <span className="px-2 py-0.5 text-[9px] sm:text-[10px] rounded font-condensed font-bold uppercase tracking-wider bg-base-blue-dim text-base-blue border border-base-blue/20">
-                  WO: {p.client}
+        <div className="px-4 py-3.5 sm:px-6 sm:py-4 border-b border-base-border flex items-start justify-between gap-3 bg-base-surface shrink-0">
+          <div className="flex items-start gap-3 min-w-0">
+            <div className="h-9 w-9 sm:h-10 sm:w-10 rounded-xl bg-base-accent-dim border border-base-accent/20 flex items-center justify-center shrink-0 mt-0.5">
+              <ClipboardList className="h-4.5 w-4.5 text-base-accent" />
+            </div>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <h3 className="font-condensed font-extrabold text-lg sm:text-xl text-base-text leading-tight truncate">
+                  {p.name}
+                </h3>
+                <span className={`inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider shrink-0 ${
+                  p.status === 'completed'
+                    ? 'text-emerald-600 dark:text-emerald-400'
+                    : p.status === 'active'
+                    ? 'text-base-blue'
+                    : p.status === 'pending'
+                    ? 'text-amber-600 dark:text-amber-400'
+                    : 'text-base-muted'
+                }`}>
+                  <span className={`w-1.5 h-1.5 rounded-full ${
+                    p.status === 'completed'
+                      ? 'bg-emerald-500'
+                      : p.status === 'active'
+                      ? 'bg-base-blue'
+                      : p.status === 'pending'
+                      ? 'bg-amber-500'
+                      : 'bg-base-muted'
+                  }`} />
+                  {p.status}
                 </span>
-              )}
-              {p.customer && (
-                <span className="px-2 py-0.5 text-[9px] sm:text-[10px] rounded font-condensed font-bold uppercase tracking-wider bg-emerald-500/10 text-emerald-500 border border-emerald-500/20">
-                  Customer: {p.customer}
-                </span>
-              )}
-              <span className="px-2 py-0.5 text-[9px] sm:text-[10px] rounded font-condensed font-bold uppercase tracking-wider bg-base-blue-dim text-base-blue border border-base-blue/20">
-                {String(p.category || 'Tray')}
-              </span>
-              <span className="px-2 py-0.5 text-[9px] sm:text-[10px] rounded font-condensed font-bold uppercase tracking-wider bg-base-green-dim text-base-green border border-base-green/20">
-                {String(p.location || 'WS 1')}
-              </span>
+              </div>
+              <p className="text-xs text-base-muted mt-1 truncate">
+                {[
+                  p.client ? `WO ${p.client}` : null,
+                  p.customer || null,
+                  String(p.category || 'Tray'),
+                  String(p.location === 'workshop1' ? 'Workshop 1' : p.location === 'workshop2' ? 'Workshop 2' : p.location || 'Workshop 1')
+                ].filter(Boolean).join(' · ')}
+              </p>
             </div>
           </div>
-          <div className="absolute top-3.5 right-4 flex items-center gap-2">
+
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={() => setIsQrModalOpen(true)}
-              className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-condensed font-bold uppercase tracking-wider bg-base-surface2 hover:bg-base-surface3 text-base-text border border-base-border transition-all cursor-pointer shadow-xs"
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-base-surface2 hover:bg-base-surface3 text-base-text border border-base-border transition-colors cursor-pointer"
               title="View and print Project QR Code"
             >
               <QrCode className="h-3.5 w-3.5 text-base-accent" />
               <span className="hidden sm:inline">QR Code</span>
             </button>
-            <button onClick={onClose} className="p-1 rounded-lg text-base-muted hover:text-base-text hover:bg-base-surface3 transition-all cursor-pointer font-bold text-sm">✕</button>
+            <button
+              type="button"
+              onClick={onClose}
+              className="p-1.5 rounded-lg text-base-muted hover:text-base-text hover:bg-base-surface2 transition-colors cursor-pointer text-sm leading-none"
+              aria-label="Close modal"
+            >
+              ✕
+            </button>
           </div>
         </div>
 
-        {/* Stats segment grid */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 divide-x divide-y sm:divide-y-0 divide-base-border border-b border-base-border text-center bg-base-surface">
-          <div className="py-3">
-            <div className="text-lg sm:text-2xl font-condensed font-extrabold text-base-accent">{pct}%</div>
-            <div className="text-[9px] font-condensed font-bold text-base-muted uppercase tracking-wider mt-0.5">Overall Progress</div>
-          </div>
-          <div className="py-3">
-            <div className="text-lg sm:text-2xl font-condensed font-extrabold text-base-text">{doneTasks}/{totalTasks}</div>
-            <div className="text-[9px] font-condensed font-bold text-base-muted uppercase tracking-wider mt-0.5">Tasks complete</div>
-          </div>
-          <div className="py-3">
-            <div className="text-lg sm:text-2xl font-condensed font-extrabold text-base-text">{asms.length}</div>
-            <div className="text-[9px] font-condensed font-bold text-base-muted uppercase tracking-wider mt-0.5">Assemblies</div>
-          </div>
-          <div className="py-3">
-            <div className={`text-lg sm:text-2.5xl font-condensed font-extrabold ${isOverdue ? 'text-base-red' : 'text-base-text'}`}>
-              {p.due ? p.due.slice(5) : '—'}
+        {/* Single Unified Summary Strip (replaces redundant KPI & decorative bar) */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 divide-x divide-y sm:divide-y-0 divide-base-border border-b border-base-border bg-base-surface shrink-0">
+          <div className="px-4 py-3 flex flex-col justify-center">
+            <div className="flex items-baseline justify-between gap-2">
+              <span className="text-[10px] font-semibold text-base-muted uppercase tracking-wider">Progress</span>
+              <span className="text-lg sm:text-xl font-mono font-bold tabular-nums text-base-accent">{pct}%</span>
             </div>
-            <div className="text-[9px] font-condensed font-bold text-base-muted uppercase tracking-wider mt-0.5">Due date</div>
+            <div className="h-1.5 bg-base-surface2 rounded-full overflow-hidden mt-1.5">
+              <div
+                className="h-full rounded-full bg-linear-to-r from-base-accent2 to-base-accent transition-all duration-500"
+                style={{ width: `${pct}%` }}
+              />
+            </div>
           </div>
-        </div>
-
-        {/* Progress Fill bar (Decorative) */}
-        <div className="p-4 border-b border-base-border bg-base-surface2/50">
-          <div className="flex justify-between items-center text-xs font-condensed font-bold text-base-muted2 mb-1.5">
-            <span>Overall completion progress</span>
-            <span>{pct}%</span>
+          <div className="px-4 py-3 text-center">
+            <div className="text-lg sm:text-xl font-mono font-bold tabular-nums text-base-text">{doneTasks}/{totalTasks}</div>
+            <div className="text-[10px] font-semibold text-base-muted uppercase tracking-wider mt-0.5">Tasks Complete</div>
           </div>
-          <div className="h-2 bg-base-border/20 rounded-full overflow-hidden">
-            <div className="h-full rounded-full bg-linear-to-r from-base-accent2 to-base-accent transition-all duration-500" style={{ width: `${pct}%` }} />
+          <div className="px-4 py-3 text-center">
+            <div className="text-lg sm:text-xl font-mono font-bold tabular-nums text-base-text">{asms.length}</div>
+            <div className="text-[10px] font-semibold text-base-muted uppercase tracking-wider mt-0.5">Sub-Assemblies</div>
+          </div>
+          <div className="px-4 py-3 text-center">
+            <div className={`text-lg sm:text-xl font-mono font-bold tabular-nums ${isOverdue ? 'text-red-600 dark:text-red-400' : 'text-base-text'}`}>
+              {p.due || '—'}
+            </div>
+            <div className="text-[10px] font-semibold text-base-muted uppercase tracking-wider mt-0.5">
+              {isOverdue ? 'Overdue' : 'Due Date'}
+            </div>
           </div>
         </div>
 
@@ -434,49 +456,41 @@ export default function SpotlightModal({
         {/* Center body columns */}
         {activeTab === 'overview' && commandCenterData && (
           <div className="flex-1 overflow-y-auto space-y-2">
-            {/* KPI GRID (4 cards) */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 px-4 pt-4">
+            {/* Actionable Operational KPIs (3 cards, no redundant progress card) */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 px-4 pt-4">
               <div className="bg-base-surface2 border border-base-border rounded-xl p-3">
-                <div className="text-[10px] font-condensed font-bold uppercase tracking-wider text-base-muted mb-1">
-                  Progress
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-base-muted mb-1">
+                  On Site Today
                 </div>
-                <div className="text-xl font-condensed font-black text-base-text">
-                  {commandCenterData.pct}%
+                <div className="text-xl font-mono font-bold tabular-nums text-base-text">
+                  {commandCenterData.onSiteToday} <span className="text-xs font-sans font-normal text-base-muted">personnel</span>
                 </div>
               </div>
               <div className="bg-base-surface2 border border-base-border rounded-xl p-3">
-                <div className="text-[10px] font-condensed font-bold uppercase tracking-wider text-base-muted mb-1">
-                  On site today
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-base-muted mb-1">
+                  Overdue Tasks
                 </div>
-                <div className="text-xl font-condensed font-black text-base-text">
-                  {commandCenterData.onSiteToday}
-                </div>
-              </div>
-              <div className="bg-base-surface2 border border-base-border rounded-xl p-3">
-                <div className="text-[10px] font-condensed font-bold uppercase tracking-wider text-base-muted mb-1">
-                  Overdue tasks
-                </div>
-                <div className={`text-xl font-condensed font-black ${commandCenterData.overdueTasks.length > 0 ? 'text-base-red text-red-500' : 'text-base-text'}`}>
+                <div className={`text-xl font-mono font-bold tabular-nums ${commandCenterData.overdueTasks.length > 0 ? 'text-red-600 dark:text-red-400' : 'text-base-text'}`}>
                   {commandCenterData.overdueTasks.length}
                 </div>
               </div>
               <div className="bg-base-surface2 border border-base-border rounded-xl p-3">
-                <div className="text-[10px] font-condensed font-bold uppercase tracking-wider text-base-muted mb-1">
-                  Forecast
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-base-muted mb-1">
+                  Completion Forecast
                 </div>
-                <div className="text-sm font-condensed font-black text-base-text mt-1.5">
+                <div className="text-sm font-semibold text-base-text mt-1.5">
                   {commandCenterData.forecastLabel}
                 </div>
               </div>
             </div>
 
             {/* TWO-COLUMN PANEL */}
-            <div className="grid grid-cols-1 md:grid-cols-[1.4fr_1fr] gap-2 px-4 pt-2 pb-4">
+            <div className="grid grid-cols-1 md:grid-cols-[1.4fr_1fr] gap-2.5 px-4 pt-2 pb-4">
               {/* LEFT: mini timeline + overdue alerts */}
-              <div className="bg-base-surface2 border border-base-border rounded-xl p-3">
-                <div className="flex items-center gap-1.5 text-[11px] font-condensed font-bold uppercase tracking-wider text-base-text mb-2">
-                  <BarChart2 className="h-3.5 w-3.5 text-base-accent animate-pulse" />
-                  <span>Mini timeline</span>
+              <div className="bg-base-surface2 border border-base-border rounded-xl p-3.5">
+                <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-base-text mb-2.5">
+                  <BarChart2 className="h-3.5 w-3.5 text-base-accent" />
+                  <span>Sub-Assembly Progress</span>
                 </div>
                 {commandCenterData.assemblyProgress.length > 0 ? (
                   <div className="space-y-1.5">
@@ -657,6 +671,7 @@ export default function SpotlightModal({
             onUpdateStage={(mpId, stageKey, stageData) => onUpdateProcessingStage!(p.id, mpId, stageKey, stageData)}
             onDelete={(mpId) => onDeleteMaterialProcessing!(p.id, mpId)}
             setDeleteConfirm={setDeleteConfirm}
+            orgSettings={orgSettings}
           />
         )}
 
@@ -683,8 +698,8 @@ export default function SpotlightModal({
                 .reduce((sum, wl) => sum + wl.amountKg, 0);
               if (totalWire === 0) return null;
               return (
-                <div className="flex items-center gap-1 border-l border-base-border/50 pl-3 text-amber-500">
-                  <Flame className="h-4 w-4 text-amber-500 animate-pulse" />
+                <div className="flex items-center gap-1 border-l border-base-border/50 pl-3 text-amber-600 dark:text-amber-400">
+                  <Flame className="h-4 w-4 text-amber-500" />
                   <span>Consumable: {totalWire.toFixed(1)} kg Total</span>
                 </div>
               );

@@ -72,7 +72,7 @@ interface UIStore {
   // Custom App Background
   backgroundImage: string;
   backgroundOpacity: number;
-  setBackgroundImage: (image: string) => void;
+  setBackgroundImage: (image: string) => boolean;
   setBackgroundOpacity: (opacity: number) => void;
   resetBackground: () => void;
 }
@@ -257,9 +257,20 @@ export const useUIStore = create<UIStore>((set, get) => ({
   backgroundOpacity: getInitialBackgroundOpacity(),
   setBackgroundImage: (backgroundImage) => {
     try {
-      localStorage.setItem('app_background_image', backgroundImage);
-    } catch {}
-    set({ backgroundImage });
+      if (backgroundImage) {
+        localStorage.setItem('app_background_image', backgroundImage);
+      } else {
+        localStorage.removeItem('app_background_image');
+      }
+      const nextOpacity = backgroundImage && get().backgroundOpacity === 0 ? 20 : get().backgroundOpacity;
+      if (backgroundImage && get().backgroundOpacity === 0) {
+        localStorage.setItem('app_background_opacity', String(nextOpacity));
+      }
+      set({ backgroundImage, backgroundOpacity: nextOpacity });
+      return true;
+    } catch {
+      return false;
+    }
   },
   setBackgroundOpacity: (backgroundOpacity) => {
     try {

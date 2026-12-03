@@ -104,27 +104,27 @@ export const EvmsOperationalModals: React.FC<EvmsOperationalModalsProps> = ({
 
   const titles: Record<Exclude<ActiveOperationalModal, null>, { label: string; count: number; icon: React.ReactNode }> = {
     present: {
-      label: 'Personel Hadir Hari Ini',
+      label: 'Personnel Present Today',
       count: presentPersonnelToday.length,
       icon: <Users className="w-5 h-5 text-base-green" />,
     },
     absent: {
-      label: 'Personel Absen / Izin Hari Ini',
+      label: 'Personnel Absent / On Leave Today',
       count: absentPersonnelToday.length,
       icon: <UserX className="w-5 h-5 text-base-red" />,
     },
     'man-hours': {
-      label: 'Log Jam Kerja (Man-Hours)',
+      label: 'Man-Hours Log',
       count: scopedTimesheets.length,
       icon: <Clock className="w-5 h-5 text-base-blue" />,
     },
     overdue: {
-      label: 'Proyek & Pekerjaan Terlambat',
+      label: 'Overdue Projects & Tasks',
       count: overdueProjectsList.length + overdueTasksList.length,
       icon: <AlertTriangle className="w-5 h-5 text-base-red" />,
     },
     'problem-center': {
-      label: 'Pusat Kendala Operasional',
+      label: 'Operational Issue Center',
       count: totalActiveProblems,
       icon: <Siren className={`w-5 h-5 ${totalActiveProblems > 0 ? 'text-base-red' : 'text-base-green'}`} />,
     },
@@ -155,7 +155,7 @@ export const EvmsOperationalModals: React.FC<EvmsOperationalModalsProps> = ({
             type="button"
             onClick={onClose}
             className="p-1.5 rounded-lg hover:bg-base-surface3 text-base-muted hover:text-base-text transition-colors cursor-pointer"
-            aria-label="Tutup"
+            aria-label="Close"
           >
             <X className="w-5 h-5" />
           </button>
@@ -172,7 +172,7 @@ export const EvmsOperationalModals: React.FC<EvmsOperationalModalsProps> = ({
                   : 'bg-base-surface border-base-border text-base-muted hover:text-base-text'
               }`}
             >
-              Proyek Overdue ({overdueProjectsList.length})
+              Overdue Projects ({overdueProjectsList.length})
             </button>
             <button
               type="button"
@@ -183,7 +183,7 @@ export const EvmsOperationalModals: React.FC<EvmsOperationalModalsProps> = ({
                   : 'bg-base-surface border-base-border text-base-muted hover:text-base-text'
               }`}
             >
-              Task Overdue ({overdueTasksList.length})
+              Overdue Tasks ({overdueTasksList.length})
             </button>
           </div>
         )}
@@ -191,18 +191,18 @@ export const EvmsOperationalModals: React.FC<EvmsOperationalModalsProps> = ({
         <div className="overflow-y-auto flex-1 p-5 text-xs text-base-text">
           {activeModal === 'present' && (
             presentPersonnelToday.length === 0 ? (
-              <EmptyState label="Belum ada catatan kehadiran untuk hari ini." />
+              <EmptyState label="No attendance records logged for today yet." />
             ) : (
               <div className="border border-base-border rounded-xl overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                   <thead>
                     <tr className="bg-base-surface2 border-b border-base-border text-[11px] font-condensed font-bold uppercase tracking-wider text-base-muted">
-                      <th className="py-2.5 px-4">Nama</th>
-                      <th className="py-2.5 px-4">Posisi</th>
-                      <th className="py-2.5 px-4">Lokasi</th>
+                      <th className="py-2.5 px-4">Name</th>
+                      <th className="py-2.5 px-4">Position</th>
+                      <th className="py-2.5 px-4">Location</th>
                       <th className="py-2.5 px-4">Status</th>
                       <th className="py-2.5 px-4">Work Order</th>
-                      <th className="py-2.5 px-4 text-right">Jam</th>
+                      <th className="py-2.5 px-4 text-right">Hours</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-base-border">
@@ -215,11 +215,11 @@ export const EvmsOperationalModals: React.FC<EvmsOperationalModalsProps> = ({
                           <td className="py-2.5 px-4 text-base-muted">{emp?.location || '—'}</td>
                           <td className="py-2.5 px-4">
                             <span className={`px-2 py-0.5 rounded text-[10px] font-condensed font-bold uppercase ${ts.status === 'late' ? 'bg-base-accent-dim text-base-accent' : 'bg-base-green-dim text-base-green'}`}>
-                              {ts.status === 'late' ? 'Terlambat' : 'Hadir'}
+                              {ts.status === 'late' ? 'Late' : 'Present'}
                             </span>
                           </td>
                           <td className="py-2.5 px-4 font-mono">{ts.workOrder || '—'}</td>
-                          <td className="py-2.5 px-4 text-right font-mono font-bold tabular-nums">{ts.totalHours} Jam</td>
+                          <td className="py-2.5 px-4 text-right font-mono font-bold tabular-nums">{ts.totalHours} Hrs</td>
                         </tr>
                       );
                     })}
@@ -231,16 +231,16 @@ export const EvmsOperationalModals: React.FC<EvmsOperationalModalsProps> = ({
 
           {activeModal === 'absent' && (
             absentPersonnelToday.length === 0 ? (
-              <EmptyState label="Tidak ada personel absen/izin pada hari ini." />
+              <EmptyState label="No personnel absent or on leave today." />
             ) : (
               <div className="border border-base-border rounded-xl overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                   <thead>
                     <tr className="bg-base-surface2 border-b border-base-border text-[11px] font-condensed font-bold uppercase tracking-wider text-base-muted">
-                      <th className="py-2.5 px-4">Nama</th>
-                      <th className="py-2.5 px-4">Posisi</th>
+                      <th className="py-2.5 px-4">Name</th>
+                      <th className="py-2.5 px-4">Position</th>
                       <th className="py-2.5 px-4">Status</th>
-                      <th className="py-2.5 px-4">Keterangan</th>
+                      <th className="py-2.5 px-4">Notes</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-base-border">
@@ -252,7 +252,7 @@ export const EvmsOperationalModals: React.FC<EvmsOperationalModalsProps> = ({
                           <td className="py-2.5 px-4 text-base-muted">{emp?.position || ts.position || '—'}</td>
                           <td className="py-2.5 px-4">
                             <span className="px-2 py-0.5 rounded text-[10px] font-condensed font-bold uppercase bg-base-red-dim text-base-red">
-                              {ts.status === 'leave' ? 'Izin / Cuti' : 'Absen'}
+                              {ts.status === 'leave' ? 'Leave' : 'Absent'}
                             </span>
                           </td>
                           <td className="py-2.5 px-4 text-base-muted">{ts.desc || '—'}</td>
@@ -267,18 +267,18 @@ export const EvmsOperationalModals: React.FC<EvmsOperationalModalsProps> = ({
 
           {activeModal === 'man-hours' && (
             scopedTimesheets.length === 0 ? (
-              <EmptyState label="Belum ada catatan man-hours pada periode & lokasi terpilih." />
+              <EmptyState label="No man-hour records found for the selected period & location." />
             ) : (
               <div className="border border-base-border rounded-xl overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                   <thead>
                     <tr className="bg-base-surface2 border-b border-base-border text-[11px] font-condensed font-bold uppercase tracking-wider text-base-muted">
-                      <th className="py-2.5 px-4">Tanggal</th>
-                      <th className="py-2.5 px-4">Nama</th>
+                      <th className="py-2.5 px-4">Date</th>
+                      <th className="py-2.5 px-4">Name</th>
                       <th className="py-2.5 px-4">Work Order</th>
                       <th className="py-2.5 px-4">Assembly</th>
-                      <th className="py-2.5 px-4 text-right">Jam</th>
-                      <th className="py-2.5 px-4">Aktivitas</th>
+                      <th className="py-2.5 px-4 text-right">Hours</th>
+                      <th className="py-2.5 px-4">Activity</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-base-border">
@@ -288,7 +288,7 @@ export const EvmsOperationalModals: React.FC<EvmsOperationalModalsProps> = ({
                         <td className="py-2.5 px-4 font-semibold whitespace-nowrap">{ts.empName}</td>
                         <td className="py-2.5 px-4 font-mono">{ts.workOrder || '—'}</td>
                         <td className="py-2.5 px-4 text-base-muted max-w-[160px] truncate">{ts.assemblyName || '—'}</td>
-                        <td className="py-2.5 px-4 text-right font-mono font-bold text-base-blue tabular-nums">{ts.totalHours} Jam</td>
+                        <td className="py-2.5 px-4 text-right font-mono font-bold text-base-blue tabular-nums">{ts.totalHours} Hrs</td>
                         <td className="py-2.5 px-4 text-base-muted max-w-[220px] truncate">{ts.desc || '—'}</td>
                       </tr>
                     ))}
@@ -301,18 +301,18 @@ export const EvmsOperationalModals: React.FC<EvmsOperationalModalsProps> = ({
           {activeModal === 'overdue' && (
             overdueTab === 'projects' ? (
               overdueProjectsList.length === 0 ? (
-                <EmptyState label="Tidak ada proyek melewati target selesai." />
+                <EmptyState label="No projects have passed their due date." />
               ) : (
                 <div className="border border-base-border rounded-xl overflow-x-auto">
                   <table className="w-full text-left border-collapse">
                     <thead>
                       <tr className="bg-base-surface2 border-b border-base-border text-[11px] font-condensed font-bold uppercase tracking-wider text-base-muted">
                         <th className="py-2.5 px-4">WO</th>
-                        <th className="py-2.5 px-4">Proyek</th>
-                        <th className="py-2.5 px-4">Target Selesai</th>
-                        <th className="py-2.5 px-4 text-center">Terlambat</th>
-                        <th className="py-2.5 px-4 text-center">Progres</th>
-                        <th className="py-2.5 px-4 text-right">Aksi</th>
+                        <th className="py-2.5 px-4">Project</th>
+                        <th className="py-2.5 px-4">Due Date</th>
+                        <th className="py-2.5 px-4 text-center">Overdue</th>
+                        <th className="py-2.5 px-4 text-center">Progress</th>
+                        <th className="py-2.5 px-4 text-right">Action</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-base-border">
@@ -322,7 +322,7 @@ export const EvmsOperationalModals: React.FC<EvmsOperationalModalsProps> = ({
                           <td className="py-2.5 px-4 font-semibold">{p.name}</td>
                           <td className="py-2.5 px-4 font-mono text-base-red">{p.due}</td>
                           <td className="py-2.5 px-4 text-center font-mono font-bold text-base-red">
-                            {daysDiff(todayStr, p.due || '')} hari
+                            {daysDiff(todayStr, p.due || '')} days
                           </td>
                           <td className="py-2.5 px-4 text-center font-mono font-bold">{calcPct(p)}%</td>
                           <td className="py-2.5 px-4 text-right">
@@ -335,7 +335,7 @@ export const EvmsOperationalModals: React.FC<EvmsOperationalModalsProps> = ({
                                 }}
                                 className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-base-red-dim text-base-red hover:bg-base-red hover:text-white font-condensed font-bold uppercase text-[11px] cursor-pointer"
                               >
-                                Detail <ArrowRight className="w-3 h-3" />
+                                Details <ArrowRight className="w-3 h-3" />
                               </button>
                             )}
                           </td>
@@ -346,18 +346,18 @@ export const EvmsOperationalModals: React.FC<EvmsOperationalModalsProps> = ({
                 </div>
               )
             ) : overdueTasksList.length === 0 ? (
-              <EmptyState label="Tidak ada task melewati tanggal selesai." />
+              <EmptyState label="No tasks have passed their finish date." />
             ) : (
               <div className="border border-base-border rounded-xl overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                   <thead>
                     <tr className="bg-base-surface2 border-b border-base-border text-[11px] font-condensed font-bold uppercase tracking-wider text-base-muted">
                       <th className="py-2.5 px-4">Task</th>
-                      <th className="py-2.5 px-4">Proyek · Assembly</th>
+                      <th className="py-2.5 px-4">Project · Assembly</th>
                       <th className="py-2.5 px-4">PIC</th>
                       <th className="py-2.5 px-4">Target</th>
-                      <th className="py-2.5 px-4 text-center">Progres</th>
-                      <th className="py-2.5 px-4 text-right">Aksi</th>
+                      <th className="py-2.5 px-4 text-center">Progress</th>
+                      <th className="py-2.5 px-4 text-right">Action</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-base-border">
@@ -380,7 +380,7 @@ export const EvmsOperationalModals: React.FC<EvmsOperationalModalsProps> = ({
                               }}
                               className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-base-red-dim text-base-red hover:bg-base-red hover:text-white font-condensed font-bold uppercase text-[11px] cursor-pointer"
                             >
-                              Detail <ArrowRight className="w-3 h-3" />
+                              Details <ArrowRight className="w-3 h-3" />
                             </button>
                           )}
                         </td>
@@ -396,8 +396,8 @@ export const EvmsOperationalModals: React.FC<EvmsOperationalModalsProps> = ({
             totalActiveProblems === 0 ? (
               <div className="py-14 text-center space-y-2">
                 <CheckCircle2 className="w-10 h-10 text-base-green mx-auto" />
-                <div className="font-condensed font-bold text-base">Semua Operasional Normal</div>
-                <p className="text-base-muted">Tidak ada masalah terbuka, stok habis, atau keterlambatan proses aktif.</p>
+                <div className="font-condensed font-bold text-base">All Operations Normal</div>
+                <p className="text-base-muted">No open issues, stockouts, or active processing delays.</p>
               </div>
             ) : (
               <div className="space-y-4">
@@ -405,7 +405,7 @@ export const EvmsOperationalModals: React.FC<EvmsOperationalModalsProps> = ({
                   <div className="border border-base-border rounded-xl p-4 space-y-2">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="font-condensed font-bold uppercase tracking-wider text-base-red flex items-center gap-1.5">
-                        <Package className="w-4 h-4" /> Stok Habis &amp; Minimum ({outOfStockItems.length + lowStockItems.length})
+                        <Package className="w-4 h-4" /> Out of Stock &amp; Low Stock ({outOfStockItems.length + lowStockItems.length})
                       </span>
                       <div className="flex items-center gap-3">
                         <button
@@ -421,7 +421,7 @@ export const EvmsOperationalModals: React.FC<EvmsOperationalModalsProps> = ({
                           className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-base-accent text-white text-xs font-condensed font-bold uppercase tracking-wider hover:bg-base-accent/90 cursor-pointer whitespace-nowrap"
                         >
                           <ShoppingCart className="w-3.5 h-3.5" />
-                          <span>Order Restock Cepat</span>
+                          <span>Quick Restock Order</span>
                         </button>
                         {onNavigate && (
                           <button
@@ -432,7 +432,7 @@ export const EvmsOperationalModals: React.FC<EvmsOperationalModalsProps> = ({
                             }}
                             className="text-xs font-condensed font-bold uppercase text-base-accent hover:underline cursor-pointer"
                           >
-                            Buka Modul Material
+                            Open Materials Module
                           </button>
                         )}
                       </div>
@@ -457,7 +457,7 @@ export const EvmsOperationalModals: React.FC<EvmsOperationalModalsProps> = ({
                   <div className="border border-base-border rounded-xl p-4 space-y-2">
                     <div className="flex items-center justify-between">
                       <span className="font-condensed font-bold uppercase tracking-wider text-base-accent">
-                        Laporan Problem Lapangan Terbuka ({openProblemReports.length})
+                        Open Field Problem Reports ({openProblemReports.length})
                       </span>
                       {onNavigate && (
                         <button
@@ -468,7 +468,7 @@ export const EvmsOperationalModals: React.FC<EvmsOperationalModalsProps> = ({
                           }}
                           className="text-xs font-condensed font-bold uppercase text-base-accent hover:underline cursor-pointer"
                         >
-                          Buka Shop Floor
+                          Open Shop Floor
                         </button>
                       )}
                     </div>
@@ -478,7 +478,7 @@ export const EvmsOperationalModals: React.FC<EvmsOperationalModalsProps> = ({
                           <div className="min-w-0">
                             <div className="font-semibold truncate">{pr.description}</div>
                             <div className="text-[11px] text-base-muted font-mono">
-                              {pr.projectName || 'Umum'} · {pr.category} · PIC: {pr.assignedPosition}
+                              {pr.projectName || 'General'} · {pr.category} · PIC: {pr.assignedPosition}
                             </div>
                           </div>
                           <span className="text-[11px] font-mono text-base-muted shrink-0">{pr.date?.slice(0, 10)}</span>
@@ -492,7 +492,7 @@ export const EvmsOperationalModals: React.FC<EvmsOperationalModalsProps> = ({
                   <div className="border border-base-border rounded-xl p-4 space-y-2">
                     <div className="flex items-center justify-between">
                       <span className="font-condensed font-bold uppercase tracking-wider text-base-red">
-                        Inspeksi QC Punchlist / Ditolak ({punchlistInspections.length})
+                        Rejected / Punchlist QC Inspections ({punchlistInspections.length})
                       </span>
                       {onNavigate && (
                         <button
@@ -503,7 +503,7 @@ export const EvmsOperationalModals: React.FC<EvmsOperationalModalsProps> = ({
                           }}
                           className="text-xs font-condensed font-bold uppercase text-base-accent hover:underline cursor-pointer"
                         >
-                          Buka Modul QC
+                          Open QC Module
                         </button>
                       )}
                     </div>
@@ -513,7 +513,7 @@ export const EvmsOperationalModals: React.FC<EvmsOperationalModalsProps> = ({
                 {overdueProcList.length > 0 && (
                   <div className="border border-base-border rounded-xl p-4">
                     <span className="font-condensed font-bold uppercase tracking-wider text-base-muted">
-                      Proses Material Stagnan &gt; 7 Hari: <strong className="text-base-text">{overdueProcList.length} item</strong>
+                      Stagnant Material Processing &gt; 7 Days: <strong className="text-base-text">{overdueProcList.length} items</strong>
                     </span>
                   </div>
                 )}
@@ -669,7 +669,7 @@ export const EditBacModal: React.FC<EditBacModalProps> = ({
           <div className="flex items-center gap-2">
             <Wallet className="w-4 h-4 text-base-accent" />
             <h3 className="font-condensed font-black text-base uppercase tracking-wider text-base-text">
-              Atur Anggaran BAC &amp; Estimasi BOM Proyek
+              Set Project BAC Budget &amp; BOM Estimate
             </h3>
           </div>
           <button
@@ -690,19 +690,19 @@ export const EditBacModal: React.FC<EditBacModalProps> = ({
               </div>
             </div>
             <div className="text-right font-mono">
-              <div className="text-[11px] text-base-muted">BAC Tersimpan</div>
+              <div className="text-[11px] text-base-muted">Saved BAC</div>
               <div className="font-bold text-base-text">
-                {project.budgetCost ? formatCurrency(project.budgetCost, currency, exchangeRates) : 'Belum Ditetapkan'}
+                {project.budgetCost ? formatCurrency(project.budgetCost, currency, exchangeRates) : 'Not Set'}
               </div>
             </div>
           </div>
 
-          {/* KALKULATOR OTOMATIS BOM + MAN-HOURS */}
+          {/* AUTOMATIC BOM + MAN-HOURS CALCULATOR */}
           <div className="p-4 rounded-xl border border-base-border bg-base-surface2/60 space-y-3">
             <div className="flex items-center justify-between gap-2">
               <div className="font-condensed font-extrabold uppercase tracking-wider text-base-text flex items-center gap-1.5">
                 <Calculator className="w-4 h-4 text-base-accent" />
-                Kalkulator BAC Otomatis (Material BOM + Man-Hours)
+                Auto BAC Calculator (BOM Materials + Man-Hours)
               </div>
               {liveEstimate && liveEstimate.recommendedBac > 0 && (
                 <button
@@ -710,7 +710,7 @@ export const EditBacModal: React.FC<EditBacModalProps> = ({
                   onClick={handleApplyRecommendation}
                   className="px-3 py-1 rounded-lg bg-base-accent text-white font-condensed font-bold uppercase tracking-wider text-[11px] hover:opacity-90 cursor-pointer whitespace-nowrap"
                 >
-                  Terapkan Rekomendasi ke Form
+                  Apply Recommendation to Form
                 </button>
               )}
             </div>
@@ -718,17 +718,17 @@ export const EditBacModal: React.FC<EditBacModalProps> = ({
             <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
               <div className="sm:col-span-2 space-y-1">
                 <label className="block text-[11px] font-condensed font-bold uppercase text-base-muted">
-                  Template BOM
+                  BOM Template
                 </label>
                 <select
                   value={selectedBomId}
                   onChange={(e) => setSelectedBomId(e.target.value)}
                   className="w-full px-2.5 py-1.5 rounded-lg bg-base-surface border border-base-border text-base-text focus:outline-none focus:border-base-accent"
                 >
-                  <option value="">— Tanpa BOM / Manual —</option>
+                  <option value="">— No BOM / Manual —</option>
                   {bomTemplates.map((b) => (
                     <option key={b.id} value={b.id}>
-                      {b.name} {b.gaNumber ? `(GA: ${b.gaNumber})` : ''} · {b.items?.length || 0} item
+                      {b.name} {b.gaNumber ? `(GA: ${b.gaNumber})` : ''} · {b.items?.length || 0} items
                     </option>
                   ))}
                 </select>
@@ -736,7 +736,7 @@ export const EditBacModal: React.FC<EditBacModalProps> = ({
 
               <div className="space-y-1">
                 <label className="block text-[11px] font-condensed font-bold uppercase text-base-muted">
-                  Multiplier Unit
+                  Unit Multiplier
                 </label>
                 <input
                   type="number"
@@ -750,7 +750,7 @@ export const EditBacModal: React.FC<EditBacModalProps> = ({
 
               <div className="space-y-1">
                 <label className="block text-[11px] font-condensed font-bold uppercase text-base-muted">
-                  Tarif Jam (Rp)
+                  Hourly Rate (IDR)
                 </label>
                 <input
                   type="number"
@@ -766,32 +766,32 @@ export const EditBacModal: React.FC<EditBacModalProps> = ({
             {liveEstimate && (
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2 border-t border-base-border font-mono tabular-nums">
                 <div className="p-2.5 rounded-lg bg-base-surface border border-base-border">
-                  <div className="text-[10px] font-sans text-base-muted">Estimasi Material BOM</div>
+                  <div className="text-[10px] font-sans text-base-muted">Est. BOM Material</div>
                   <div className="text-sm font-bold text-base-text mt-0.5">
                     {formatCurrency(liveEstimate.estimatedMaterialCost, currency, exchangeRates)}
                   </div>
                   <div className="text-[10px] font-sans text-base-muted">
-                    {liveEstimate.itemCount} item · {liveEstimate.totalWeightKg.toLocaleString('id-ID')} kg
+                    {liveEstimate.itemCount} items · {liveEstimate.totalWeightKg.toLocaleString('en-US')} kg
                   </div>
                 </div>
 
                 <div className="p-2.5 rounded-lg bg-base-surface border border-base-border">
-                  <div className="text-[10px] font-sans text-base-muted">Estimasi Tenaga Kerja</div>
+                  <div className="text-[10px] font-sans text-base-muted">Est. Labor Cost</div>
                   <div className="text-sm font-bold text-base-text mt-0.5">
                     {formatCurrency(liveEstimate.estimatedLaborCost, currency, exchangeRates)}
                   </div>
                   <div className="text-[10px] font-sans text-base-muted">
-                    {liveEstimate.targetBudgetHours} Jam × {formatCurrency(liveEstimate.avgHourlyRate, currency, exchangeRates)}
+                    {liveEstimate.targetBudgetHours} Hrs × {formatCurrency(liveEstimate.avgHourlyRate, currency, exchangeRates)}
                   </div>
                 </div>
 
                 <div className="p-2.5 rounded-lg bg-base-surface border border-base-accent/40">
-                  <div className="text-[10px] font-sans text-base-accent font-semibold">Rekomendasi Total BAC</div>
+                  <div className="text-[10px] font-sans text-base-accent font-semibold">Recommended Total BAC</div>
                   <div className="text-sm font-black text-base-accent mt-0.5">
                     {formatCurrency(liveEstimate.recommendedBac, currency, exchangeRates)}
                   </div>
                   <div className="text-[10px] font-sans text-base-muted">
-                    {liveEstimate.pricedFromMasterCount}/{liveEstimate.itemCount} harga dari Master
+                    {liveEstimate.pricedFromMasterCount}/{liveEstimate.itemCount} priced from Master
                   </div>
                 </div>
               </div>
@@ -800,7 +800,7 @@ export const EditBacModal: React.FC<EditBacModalProps> = ({
             {liveEstimate && liveEstimate.categoryBreakdown.length > 0 && (
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-base-muted pt-1">
                 <span className="inline-flex items-center gap-1 font-semibold text-base-text">
-                  <Layers className="w-3 h-3" /> Rincian BOM:
+                  <Layers className="w-3 h-3" /> BOM Breakdown:
                 </span>
                 {liveEstimate.categoryBreakdown.map((cat) => (
                   <span key={cat.category} className="font-mono tabular-nums">
@@ -811,11 +811,11 @@ export const EditBacModal: React.FC<EditBacModalProps> = ({
             )}
           </div>
 
-          {/* FORM INPUT NILAI BAC FINAL */}
+          {/* FINAL BAC INPUT FORM */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <label className="block font-condensed font-bold uppercase tracking-wider text-base-muted">
-                Target Anggaran Total / BAC ({currency})
+                Target Total Budget / BAC ({currency})
               </label>
               <input
                 type="number"
@@ -823,14 +823,14 @@ export const EditBacModal: React.FC<EditBacModalProps> = ({
                 step="any"
                 value={budgetCostDisplay}
                 onChange={(e) => setBudgetCostDisplay(e.target.value)}
-                placeholder="Contoh: 150000000"
+                placeholder="e.g. 150000000"
                 className="w-full px-3 py-2 rounded-lg bg-base-surface2 border border-base-border text-base-text font-mono font-bold focus:outline-none focus:border-base-accent"
               />
             </div>
 
             <div className="space-y-1.5">
               <label className="block font-condensed font-bold uppercase tracking-wider text-base-muted">
-                Target Anggaran Jam Kerja (Jam)
+                Target Work Hours Budget (Hrs)
               </label>
               <input
                 type="number"
@@ -838,14 +838,14 @@ export const EditBacModal: React.FC<EditBacModalProps> = ({
                 step="any"
                 value={budgetHoursInput}
                 onChange={(e) => setBudgetHoursInput(e.target.value)}
-                placeholder="Contoh: 1200"
+                placeholder="e.g. 1200"
                 className="w-full px-3 py-2 rounded-lg bg-base-surface2 border border-base-border text-base-text font-mono font-bold focus:outline-none focus:border-base-accent"
               />
             </div>
 
             <div className="space-y-1.5">
               <label className="block font-condensed font-bold uppercase tracking-wider text-base-muted">
-                Alokasi Anggaran Material ({currency})
+                Material Budget Allocation ({currency})
               </label>
               <input
                 type="number"
@@ -853,14 +853,14 @@ export const EditBacModal: React.FC<EditBacModalProps> = ({
                 step="any"
                 value={budgetMaterialDisplay}
                 onChange={(e) => setBudgetMaterialDisplay(e.target.value)}
-                placeholder="Opsional"
+                placeholder="Optional"
                 className="w-full px-3 py-2 rounded-lg bg-base-surface2 border border-base-border text-base-text font-mono focus:outline-none focus:border-base-accent"
               />
             </div>
 
             <div className="space-y-1.5">
               <label className="block font-condensed font-bold uppercase tracking-wider text-base-muted">
-                Alokasi Anggaran Tenaga Kerja ({currency})
+                Labor Budget Allocation ({currency})
               </label>
               <input
                 type="number"
@@ -868,7 +868,7 @@ export const EditBacModal: React.FC<EditBacModalProps> = ({
                 step="any"
                 value={budgetLaborDisplay}
                 onChange={(e) => setBudgetLaborDisplay(e.target.value)}
-                placeholder="Opsional"
+                placeholder="Optional"
                 className="w-full px-3 py-2 rounded-lg bg-base-surface2 border border-base-border text-base-text font-mono focus:outline-none focus:border-base-accent"
               />
             </div>
@@ -880,13 +880,13 @@ export const EditBacModal: React.FC<EditBacModalProps> = ({
               onClick={onClose}
               className="px-3.5 py-2 rounded-lg border border-base-border text-base-muted hover:text-base-text font-condensed font-bold uppercase tracking-wider cursor-pointer"
             >
-              Batal
+              Cancel
             </button>
             <button
               type="submit"
               className="px-4 py-2 rounded-lg bg-base-accent text-white font-condensed font-bold uppercase tracking-wider hover:opacity-90 cursor-pointer"
             >
-              Simpan BAC Proyek
+              Save Project BAC
             </button>
           </div>
         </form>

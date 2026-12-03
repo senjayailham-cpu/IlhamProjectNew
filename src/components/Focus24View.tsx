@@ -548,7 +548,7 @@ export default function Focus24View({
                   : 'bg-[#9b1c2e] hover:bg-[#b02236] cursor-pointer'
               }`}
             >
-              {isUploading ? 'Uploading Reference Foto...' : 'Submit Escalation'}
+              {isUploading ? 'Uploading Reference Photo...' : 'Submit Escalation'}
             </button>
           </div>
         </form>
@@ -927,9 +927,9 @@ export default function Focus24View({
 
       <ConfirmDialog
         isOpen={Boolean(reopenTargetId)}
-        title="Buka Kembali Masalah (Re-open)?"
-        message="Status laporan ini akan dikembalikan ke Open dan catatan penyelesaian sebelumnya akan direset."
-        confirmLabel="Ya, Buka Kembali"
+        title="Re-open Issue?"
+        message="This report's status will be returned to Open and previous resolution notes will be cleared."
+        confirmLabel="Yes, Re-open"
         tone="warning"
         onCancel={() => setReopenTargetId(null)}
         onConfirm={() => {

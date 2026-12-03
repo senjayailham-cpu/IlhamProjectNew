@@ -49,7 +49,7 @@ export const OperationalAlertStrip: React.FC<OperationalAlertStripProps> = ({
     <div className="bg-base-surface border border-base-border rounded-xl p-4">
       <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
         <span className="font-condensed font-extrabold text-xs uppercase tracking-wider text-base-muted">
-          Kesiapan Operasional &amp; Eskalasi Lapangan
+          Operational Readiness &amp; Field Escalations
         </span>
         <div className="flex items-center gap-2 shrink-0">
           <button
@@ -70,108 +70,108 @@ export const OperationalAlertStrip: React.FC<OperationalAlertStripProps> = ({
             }`}
           >
             <Siren className="w-3.5 h-3.5" />
-            <span>Pusat Masalah ({totalActiveProblems})</span>
+            <span>Issue Center ({totalActiveProblems})</span>
           </button>
         </div>
       </div>
 
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
-        {/* Hadir Hari Ini */}
+        {/* Present Today */}
         <button
           type="button"
           onClick={() => onOpenModal('present')}
           className="text-left p-3 rounded-lg border border-base-border bg-base-surface2/60 hover:bg-base-surface2 transition-colors cursor-pointer"
         >
           <div className="flex items-center justify-between text-[11px] font-condensed font-bold uppercase tracking-wider text-base-muted mb-1">
-            <span>Hadir Hari Ini</span>
+            <span>Present Today</span>
             <Users className="w-3.5 h-3.5 text-base-green shrink-0" />
           </div>
           <div className="font-mono font-bold text-base text-base-text tabular-nums">
             {presentCount}/{totalEmployees}
           </div>
-          <div className="text-[11px] text-base-muted tabular-nums">{attendancePct}% kehadiran</div>
+          <div className="text-[11px] text-base-muted tabular-nums">{attendancePct}% attendance</div>
         </button>
 
-        {/* Absen / Izin */}
+        {/* Absent / Leave */}
         <button
           type="button"
           onClick={() => onOpenModal('absent')}
           className="text-left p-3 rounded-lg border border-base-border bg-base-surface2/60 hover:bg-base-surface2 transition-colors cursor-pointer"
         >
           <div className="flex items-center justify-between text-[11px] font-condensed font-bold uppercase tracking-wider text-base-muted mb-1">
-            <span>Absen / Izin</span>
+            <span>Absent / Leave</span>
             <UserX className="w-3.5 h-3.5 text-base-muted shrink-0" />
           </div>
           <div className={`font-mono font-bold text-base tabular-nums ${absentCount > 0 ? 'text-base-red' : 'text-base-text'}`}>
-            {absentCount} Orang
+            {absentCount} Staff
           </div>
-          <div className="text-[11px] text-base-muted">Lihat rincian</div>
+          <div className="text-[11px] text-base-muted">View details</div>
         </button>
 
-        {/* Jam Kerja Periode */}
+        {/* Man-Hours Log */}
         <button
           type="button"
           onClick={() => onOpenModal('man-hours')}
           className="text-left p-3 rounded-lg border border-base-border bg-base-surface2/60 hover:bg-base-surface2 transition-colors cursor-pointer"
         >
           <div className="flex items-center justify-between text-[11px] font-condensed font-bold uppercase tracking-wider text-base-muted mb-1">
-            <span>Log Man-Hours</span>
+            <span>Man-Hours Log</span>
             <Clock className="w-3.5 h-3.5 text-base-blue shrink-0" />
           </div>
           <div className="font-mono font-bold text-base text-base-text tabular-nums">
-            {Math.round(totalManHours).toLocaleString('id-ID')} Jam
+            {Math.round(totalManHours).toLocaleString('en-US')} Hrs
           </div>
-          <div className="text-[11px] text-base-muted">Periode terpilih</div>
+          <div className="text-[11px] text-base-muted">Selected period</div>
         </button>
 
-        {/* Proyek & Task Overdue */}
+        {/* Overdue Projects & Tasks */}
         <button
           type="button"
           onClick={() => onOpenModal('overdue')}
           className="text-left p-3 rounded-lg border border-base-border bg-base-surface2/60 hover:bg-base-surface2 transition-colors cursor-pointer"
         >
           <div className="flex items-center justify-between text-[11px] font-condensed font-bold uppercase tracking-wider text-base-muted mb-1">
-            <span>Keterlambatan</span>
+            <span>Overdue</span>
             <AlertTriangle className={`w-3.5 h-3.5 shrink-0 ${overdueProjectsCount > 0 ? 'text-base-red' : 'text-base-muted'}`} />
           </div>
           <div className={`font-mono font-bold text-base tabular-nums ${overdueProjectsCount > 0 ? 'text-base-red' : 'text-base-text'}`}>
-            {overdueProjectsCount} Proyek
+            {overdueProjectsCount} Projects
           </div>
-          <div className="text-[11px] text-base-muted tabular-nums">{overdueTasksCount} task overdue</div>
+          <div className="text-[11px] text-base-muted tabular-nums">{overdueTasksCount} overdue tasks</div>
         </button>
 
-        {/* Antrean QC / RFI */}
+        {/* QC / RFI Queue */}
         <button
           type="button"
           onClick={() => onNavigate?.('inspections')}
           className="text-left p-3 rounded-lg border border-base-border bg-base-surface2/60 hover:bg-base-surface2 transition-colors cursor-pointer"
         >
           <div className="flex items-center justify-between text-[11px] font-condensed font-bold uppercase tracking-wider text-base-muted mb-1">
-            <span>Antrean QC / RFI</span>
+            <span>QC / RFI Queue</span>
             <ClipboardCheck className="w-3.5 h-3.5 text-base-accent shrink-0" />
           </div>
           <div className={`font-mono font-bold text-base tabular-nums ${pendingInspectionsCount > 0 ? 'text-base-accent' : 'text-base-text'}`}>
             {pendingInspectionsCount} Pending
           </div>
           <div className="text-[11px] text-base-muted">
-            {openProblemsCount} problem terbuka
+            {openProblemsCount} open issues
           </div>
         </button>
 
-        {/* Material Kritis & MR */}
+        {/* Critical Materials & MR */}
         <button
           type="button"
           onClick={() => onNavigate?.('materials')}
           className="text-left p-3 rounded-lg border border-base-border bg-base-surface2/60 hover:bg-base-surface2 transition-colors cursor-pointer"
         >
           <div className="flex items-center justify-between text-[11px] font-condensed font-bold uppercase tracking-wider text-base-muted mb-1">
-            <span>Material &amp; MR</span>
+            <span>Materials &amp; MR</span>
             <Package className={`w-3.5 h-3.5 shrink-0 ${criticalMaterialCount > 0 ? 'text-base-red' : 'text-base-muted'}`} />
           </div>
           <div className={`font-mono font-bold text-base tabular-nums ${criticalMaterialCount > 0 ? 'text-base-red' : 'text-base-text'}`}>
-            {criticalMaterialCount} Kritis
+            {criticalMaterialCount} Critical
           </div>
-          <div className="text-[11px] text-base-muted tabular-nums">{pendingMrCount} MR menunggu</div>
+          <div className="text-[11px] text-base-muted tabular-nums">{pendingMrCount} pending MRs</div>
         </button>
       </div>
     </div>

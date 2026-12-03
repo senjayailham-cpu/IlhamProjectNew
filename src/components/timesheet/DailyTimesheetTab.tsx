@@ -129,7 +129,7 @@ export const DailyTimesheetTab: React.FC<DailyTimesheetTabProps> = ({
 
   const handleExportExcel = () => {
     if (dayEntries.length === 0) {
-      setExportNotice('Tidak ada data timesheet untuk diexport pada tanggal / filter ini.');
+      setExportNotice('No timesheet data available to export for this date / filter.');
       return;
     }
     setExportNotice(null);
@@ -313,7 +313,7 @@ export const DailyTimesheetTab: React.FC<DailyTimesheetTabProps> = ({
             onClick={() => setExportNotice(null)}
             className="text-[11px] font-bold uppercase hover:underline cursor-pointer shrink-0"
           >
-            Tutup
+            Close
           </button>
         </div>
       )}
@@ -399,7 +399,7 @@ export const DailyTimesheetTab: React.FC<DailyTimesheetTabProps> = ({
                   : 'bg-base-surface2 text-base-muted border-base-border hover:text-base-text'
               }`}
             >
-              Semua ({auditCounts?.all ?? unfilteredDayEntriesCount})
+              All ({auditCounts?.all ?? unfilteredDayEntriesCount})
             </button>
             <button
               type="button"
@@ -410,7 +410,7 @@ export const DailyTimesheetTab: React.FC<DailyTimesheetTabProps> = ({
                   : 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/25 hover:bg-amber-500/20'
               }`}
             >
-              Overtime (&gt;8j) ({auditCounts?.overtime ?? 0})
+              Overtime (&gt;8h) ({auditCounts?.overtime ?? 0})
             </button>
             <button
               type="button"
@@ -421,7 +421,7 @@ export const DailyTimesheetTab: React.FC<DailyTimesheetTabProps> = ({
                   : 'bg-base-red-dim text-base-red border-base-red/25 hover:bg-base-red/20'
               }`}
             >
-              Telat / Alpa / Izin ({auditCounts?.issues ?? 0})
+              Late / Absent / Leave ({auditCounts?.issues ?? 0})
             </button>
           </div>
         )}
@@ -600,7 +600,7 @@ export const DailyTimesheetTab: React.FC<DailyTimesheetTabProps> = ({
                                     className="px-2.5 py-1 rounded-lg bg-base-surface2 border border-base-border text-xs font-semibold text-base-red hover:bg-base-red/10 flex items-center gap-1 cursor-pointer"
                                   >
                                     <Trash2 className="h-3 w-3" />
-                                    <span>Hapus</span>
+                                    <span>Delete</span>
                                   </button>
                                 )}
                               </div>
@@ -642,7 +642,7 @@ export const DailyTimesheetTab: React.FC<DailyTimesheetTabProps> = ({
                                               ? 'bg-base-red-dim text-base-red'
                                               : 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
                                           }`}
-                                          title={`Akumulasi jam hari ini: ${fmtHrs(empDayTotal)}h`}
+                                          title={`Cumulative hours today: ${fmtHrs(empDayTotal)}h`}
                                         >
                                           Σ {fmtHrs(empDayTotal)}h · OT
                                         </span>

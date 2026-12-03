@@ -90,11 +90,11 @@ export function ColdStorageArchiveModal({
                   Cold Storage Archive
                 </h2>
                 <span className="px-2 py-0.5 rounded-full bg-base-accent/10 border border-base-accent/20 text-base-accent text-[10px] font-condensed font-bold uppercase tracking-wider">
-                  Data Historis Proyek Selesai
+                  Historical Completed Projects
                 </span>
               </div>
               <p className="text-xs text-base-muted font-sans mt-0.5">
-                Penyimpanan proyek selesai jangka panjang untuk analisis histori, audit tonase, dan pembelajaran AI.
+                Long-term archive of completed projects for historical analysis, tonnage audits, and AI insights.
               </p>
             </div>
           </div>
@@ -112,15 +112,15 @@ export function ColdStorageArchiveModal({
           <div className="p-3 bg-base-surface2 border border-base-border rounded-xl flex items-center gap-3">
             <Database className="h-5 w-5 text-base-accent" />
             <div>
-              <div className="text-[10px] font-condensed font-bold text-base-muted uppercase tracking-wider">Total Proyek Diarsip</div>
-              <div className="text-base font-black text-base-text font-mono">{archivedProjects.length} Proyek</div>
+              <div className="text-[10px] font-condensed font-bold text-base-muted uppercase tracking-wider">Total Archived Projects</div>
+              <div className="text-base font-black text-base-text font-mono">{archivedProjects.length} {archivedProjects.length === 1 ? 'Project' : 'Projects'}</div>
             </div>
           </div>
 
           <div className="p-3 bg-base-surface2 border border-base-border rounded-xl flex items-center gap-3">
             <Layers className="h-5 w-5 text-base-accent" />
             <div>
-              <div className="text-[10px] font-condensed font-bold text-base-muted uppercase tracking-wider">Total Tonase Historis</div>
+              <div className="text-[10px] font-condensed font-bold text-base-muted uppercase tracking-wider">Total Historical Tonnage</div>
               <div className="text-base font-black text-base-text font-mono">{totalArchivedTon.toFixed(2)} Ton</div>
             </div>
           </div>
@@ -128,7 +128,7 @@ export function ColdStorageArchiveModal({
           <div className="p-3 bg-base-surface2 border border-base-border rounded-xl flex items-center gap-3">
             <Sparkles className="h-5 w-5 text-base-accent" />
             <div>
-              <div className="text-[10px] font-condensed font-bold text-base-muted uppercase tracking-wider">Status Pembelajaran AI</div>
+              <div className="text-[10px] font-condensed font-bold text-base-muted uppercase tracking-wider">AI Training Status</div>
               <div className="text-xs font-bold text-base-accent font-condensed uppercase tracking-wide flex items-center gap-1">
                 <CheckCircle2 className="h-3.5 w-3.5" />
                 <span>Ready for AI Training</span>
@@ -143,7 +143,7 @@ export function ColdStorageArchiveModal({
             <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-base-muted" />
             <input
               type="text"
-              placeholder="Cari proyek tersimpan berdasarkan nama, kode, client, atau customer..."
+              placeholder="Search archived projects by name, code, WO, or customer..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="w-full bg-base-surface2 border border-base-border rounded-xl pl-10 pr-4 py-2 text-xs text-base-text focus:outline-none focus:ring-1 focus:ring-base-accent font-sans"
@@ -153,9 +153,9 @@ export function ColdStorageArchiveModal({
           {filtered.length === 0 ? (
             <div className="flex-1 flex flex-col items-center justify-center p-12 text-center border-2 border-dashed border-base-border/50 rounded-2xl bg-base-surface2/30 my-4">
               <Archive className="h-10 w-10 text-base-muted/40 mb-3" />
-              <h3 className="font-condensed font-bold text-sm uppercase text-base-text">Tidak Ada Proyek di Cold Storage</h3>
+              <h3 className="font-condensed font-bold text-sm uppercase text-base-text">No Projects in Cold Storage</h3>
               <p className="text-xs text-base-muted max-w-sm mt-1">
-                Proyek yang ditandai selesai (*COMPLETED*) dapat dipindahkan ke Cold Storage untuk pengarsipan jangka panjang.
+                Projects marked as COMPLETED can be moved to Cold Storage for long-term archiving.
               </p>
             </div>
           ) : (
@@ -195,17 +195,17 @@ export function ColdStorageArchiveModal({
                           <span className="font-semibold text-base-text truncate block">{p.client || p.customer || '-'}</span>
                         </div>
                         <div>
-                          <span className="block text-[9px] font-condensed font-bold uppercase text-base-muted/70">Total Tonase</span>
+                          <span className="block text-[9px] font-condensed font-bold uppercase text-base-muted/70">Total Tonnage</span>
                           <span className="font-mono font-bold text-base-text">{(weightKg / 1000).toFixed(2)} Ton</span>
                         </div>
                         <div>
-                          <span className="block text-[9px] font-condensed font-bold uppercase text-base-muted/70">Diarsip Pada</span>
+                          <span className="block text-[9px] font-condensed font-bold uppercase text-base-muted/70">Archived On</span>
                           <span className="font-mono text-base-text">
-                            {p.archivedAt ? new Date(p.archivedAt).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) : '-'}
+                            {p.archivedAt ? new Date(p.archivedAt).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' }) : '-'}
                           </span>
                         </div>
                         <div>
-                          <span className="block text-[9px] font-condensed font-bold uppercase text-base-muted/70">Diarsip Oleh</span>
+                          <span className="block text-[9px] font-condensed font-bold uppercase text-base-muted/70">Archived By</span>
                           <span className="font-semibold text-base-text truncate block">{p.archivedBy || 'Manager'}</span>
                         </div>
                       </div>
@@ -220,7 +220,7 @@ export function ColdStorageArchiveModal({
                         className="flex items-center gap-1.5 px-3 py-1.5 bg-base-surface hover:bg-base-surface2 border border-base-border text-base-accent hover:text-white rounded-lg text-xs font-condensed font-bold uppercase tracking-wider transition-all cursor-pointer"
                       >
                         <Sparkles className="h-3.5 w-3.5" />
-                        <span>Analisis AI</span>
+                        <span>AI Analysis</span>
                       </button>
 
                       {canRestore && (
@@ -230,7 +230,7 @@ export function ColdStorageArchiveModal({
                           className="flex items-center gap-1.5 px-3 py-1.5 bg-base-accent/10 hover:bg-base-accent text-base-accent hover:text-white border border-base-accent/30 rounded-lg text-xs font-condensed font-bold uppercase tracking-wider transition-all cursor-pointer disabled:opacity-50"
                         >
                           <RefreshCw className={`h-3.5 w-3.5 ${isRestoringId === p.id ? 'animate-spin' : ''}`} />
-                          <span>Restore Ke Aktif</span>
+                          <span>Restore to Active</span>
                         </button>
                       )}
                     </div>
@@ -253,22 +253,22 @@ export function ColdStorageArchiveModal({
               <div className="flex items-center gap-2 mb-3">
                 <Sparkles className="h-5 w-5 text-base-accent animate-pulse" />
                 <h4 className="font-condensed font-black text-sm uppercase tracking-wider text-base-text">
-                  Rangkuman Pembelajaran AI — {selectedProject.name} ({selectedProject.client || selectedProject.gaNumber || selectedProject.name || selectedProject.id})
+                  AI Insights Summary — {selectedProject.name} ({selectedProject.client || selectedProject.gaNumber || selectedProject.name || selectedProject.id})
                 </h4>
               </div>
 
               <div className="space-y-3 text-xs text-base-muted leading-relaxed font-sans">
                 <div className="p-3 bg-base-surface border border-base-border rounded-xl">
-                  <div className="font-bold text-base-text uppercase font-condensed mb-1">📊 Performa Jadwal & Tonase Historis</div>
+                  <div className="font-bold text-base-text uppercase font-condensed mb-1">📊 Historical Schedule & Tonnage Performance</div>
                   <p>
-                    Proyek ini diselesaikan dengan bobot total <strong>{(getProjectWeightKg(selectedProject) / 1000).toFixed(2)} Ton</strong> terbagi dalam {selectedProject.assemblies?.length || 0} sub-assembly. Data jadwal dan realisasi produksi proyek ini dapat dimanfaatkan oleh Gemini API untuk memprediksi risiko estimasi durasi proyek serupa di masa depan.
+                    This project was completed with a total weight of <strong>{(getProjectWeightKg(selectedProject) / 1000).toFixed(2)} Ton</strong> across {selectedProject.assemblies?.length || 0} sub-assemblies. Historical schedule and production actuals from this project can inform duration risk predictions for similar future projects.
                   </p>
                 </div>
 
                 <div className="p-3 bg-base-surface border border-base-border rounded-xl">
-                  <div className="font-bold text-base-text uppercase font-condensed mb-1">💡 Catatan Pengarsipan</div>
+                  <div className="font-bold text-base-text uppercase font-condensed mb-1">💡 Archive Notes</div>
                   <p className="italic text-base-muted">
-                    "{selectedProject.archivedReason || 'Proyek telah selesai diproduksi dan dipindahkan ke Cold Storage.'}"
+                    "{selectedProject.archivedReason || 'Production completed and moved to Cold Storage.'}"
                   </p>
                 </div>
               </div>
@@ -283,7 +283,7 @@ export function ColdStorageArchiveModal({
             onClick={onClose}
             className="px-4 py-2 bg-base-surface hover:bg-base-surface2 border border-base-border text-base-text rounded-xl font-condensed font-bold uppercase tracking-wider cursor-pointer"
           >
-            Tutup
+            Close
           </button>
         </div>
       </div>

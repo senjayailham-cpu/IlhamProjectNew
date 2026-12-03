@@ -71,11 +71,11 @@ export const EvmsChartsSection: React.FC<EvmsChartsSectionProps> = ({
       <div className="bg-base-surface border border-base-border rounded-xl p-3.5 shadow-modal text-xs min-w-[220px] space-y-2">
         <div className="flex items-center justify-between gap-3 border-b border-base-border pb-1.5">
           <span className="font-condensed font-bold uppercase tracking-wider text-base-text">
-            Hari {pt.day} · {monthLabel}
+            Day {pt.day} · {monthLabel}
           </span>
           {pt.dayNum === evalDayNum && (
             <span className="text-[10px] font-condensed font-bold uppercase text-base-accent">
-              Evaluasi
+              Evaluation
             </span>
           )}
         </div>
@@ -84,7 +84,7 @@ export const EvmsChartsSection: React.FC<EvmsChartsSectionProps> = ({
           <div className="flex items-center justify-between gap-4">
             <span className="text-base-muted font-sans flex items-center gap-1.5">
               <span className="w-2 h-2 rounded-full bg-blue-500" />
-              PV (Rencana)
+              PV (Planned)
             </span>
             <span className="font-bold text-base-text">
               {formatEvmsValue(pt.pv, unitMode, currency, exchangeRates, true)}
@@ -94,20 +94,20 @@ export const EvmsChartsSection: React.FC<EvmsChartsSectionProps> = ({
           <div className="flex items-center justify-between gap-4">
             <span className="text-base-muted font-sans flex items-center gap-1.5">
               <span className="w-2 h-2 rounded-full bg-emerald-500" />
-              EV (Nilai Hasil)
+              EV (Earned Value)
             </span>
             <span className="font-bold text-base-green">
-              {hasActual ? formatEvmsValue(pt.ev, unitMode, currency, exchangeRates, true) : 'Mendatang'}
+              {hasActual ? formatEvmsValue(pt.ev, unitMode, currency, exchangeRates, true) : 'Upcoming'}
             </span>
           </div>
 
           <div className="flex items-center justify-between gap-4">
             <span className="text-base-muted font-sans flex items-center gap-1.5">
               <span className="w-2 h-2 rounded-full bg-amber-500" />
-              AC (Biaya Aktual)
+              AC (Actual Cost)
             </span>
             <span className="font-bold text-base-accent">
-              {hasActual ? formatEvmsValue(pt.ac, unitMode, currency, exchangeRates, true) : 'Mendatang'}
+              {hasActual ? formatEvmsValue(pt.ac, unitMode, currency, exchangeRates, true) : 'Upcoming'}
             </span>
           </div>
         </div>
@@ -157,7 +157,7 @@ export const EvmsChartsSection: React.FC<EvmsChartsSectionProps> = ({
           <span>CPI: <strong>{item.rawCpi.toFixed(2)}</strong></span>
         </div>
         <div className={`text-[11px] font-condensed font-bold uppercase ${style.textClass}`}>
-          Status: {item.healthLabel} · Klik titik untuk Spotlight
+          Status: {item.healthLabel} · Click point for Spotlight
         </div>
       </div>
     );
@@ -171,25 +171,25 @@ export const EvmsChartsSection: React.FC<EvmsChartsSectionProps> = ({
           <div>
             <h3 className="font-condensed font-extrabold text-sm uppercase tracking-wider text-base-text flex items-center gap-2">
               <TrendingUp className="w-4 h-4 text-base-accent" />
-              Kurva-S EVMS (PV vs EV vs AC)
+              EVMS S-Curve (PV vs EV vs AC)
             </h3>
             <p className="text-xs text-base-muted">
-              Akumulasi nilai rencana, hasil pekerjaan, dan biaya aktual · {monthLabel}
+              Cumulative planned value, earned value, and actual cost · {monthLabel}
             </p>
           </div>
 
           <div className="flex items-center gap-4 text-xs text-base-muted shrink-0">
             <span className="flex items-center gap-1.5">
               <span className="w-3 h-0.5 bg-blue-500 inline-block" />
-              PV Rencana
+              PV Planned
             </span>
             <span className="flex items-center gap-1.5">
               <span className="w-3 h-0.5 bg-emerald-500 inline-block" />
-              EV Hasil
+              EV Earned
             </span>
             <span className="flex items-center gap-1.5">
               <span className="w-3 h-0.5 bg-amber-500 inline-block" />
-              AC Aktual
+              AC Actual
             </span>
           </div>
         </div>
@@ -197,7 +197,7 @@ export const EvmsChartsSection: React.FC<EvmsChartsSectionProps> = ({
         <div className="h-[290px] w-full">
           {summary.projectCount === 0 ? (
             <div className="h-full flex items-center justify-center text-xs text-base-muted border border-dashed border-base-border rounded-lg">
-              Tidak ada proyek aktif pada periode &amp; lokasi yang dipilih.
+              No active projects in the selected period &amp; location.
             </div>
           ) : (
             <ResponsiveContainer width="100%" height="100%">
@@ -225,7 +225,7 @@ export const EvmsChartsSection: React.FC<EvmsChartsSectionProps> = ({
                     stroke="var(--accent)"
                     strokeDasharray="4 4"
                     label={{
-                      value: isCurrentSelectedMonth ? 'Hari Ini' : `H-${evalDayNum}`,
+                      value: isCurrentSelectedMonth ? 'Today' : `D-${evalDayNum}`,
                       position: 'top',
                       fill: 'var(--accent)',
                       fontSize: 10,
@@ -237,7 +237,7 @@ export const EvmsChartsSection: React.FC<EvmsChartsSectionProps> = ({
                 <Line
                   type="monotone"
                   dataKey="pv"
-                  name="PV (Rencana)"
+                  name="PV (Planned)"
                   stroke="#3b82f6"
                   strokeWidth={2}
                   strokeDasharray="5 4"
@@ -247,7 +247,7 @@ export const EvmsChartsSection: React.FC<EvmsChartsSectionProps> = ({
                 <Line
                   type="monotone"
                   dataKey="ev"
-                  name="EV (Nilai Hasil)"
+                  name="EV (Earned Value)"
                   stroke="#10b981"
                   strokeWidth={2.5}
                   dot={false}
@@ -257,7 +257,7 @@ export const EvmsChartsSection: React.FC<EvmsChartsSectionProps> = ({
                 <Line
                   type="monotone"
                   dataKey="ac"
-                  name="AC (Biaya Aktual)"
+                  name="AC (Actual Cost)"
                   stroke="#f59e0b"
                   strokeWidth={2.5}
                   dot={false}
@@ -276,31 +276,31 @@ export const EvmsChartsSection: React.FC<EvmsChartsSectionProps> = ({
           <div>
             <h3 className="font-condensed font-extrabold text-sm uppercase tracking-wider text-base-text flex items-center gap-2">
               <Crosshair className="w-4 h-4 text-base-accent" />
-              Kuadran Kinerja Portofolio
+              Portfolio Performance Quadrant
             </h3>
             <p className="text-xs text-base-muted">
-              Sumbu X: SPI (Jadwal) · Sumbu Y: CPI (Biaya)
+              X-Axis: SPI (Schedule) · Y-Axis: CPI (Cost)
             </p>
           </div>
           <div className="text-xs font-mono tabular-nums text-base-muted shrink-0">
-            {scatterData.length} proyek
+            {scatterData.length} projects
           </div>
         </div>
 
         <div className="relative h-[240px] w-full">
           {/* Quadrant Corner Labels */}
           <div className="pointer-events-none absolute inset-x-10 top-1 flex justify-between text-[10px] font-condensed font-bold uppercase tracking-wider opacity-75">
-            <span className="text-base-accent">Hemat · Terlambat</span>
-            <span className="text-base-green">Optimal (Hemat · Cepat)</span>
+            <span className="text-base-accent">Under Budget · Behind</span>
+            <span className="text-base-green">Optimal (Under Budget · Ahead)</span>
           </div>
           <div className="pointer-events-none absolute inset-x-10 bottom-7 flex justify-between text-[10px] font-condensed font-bold uppercase tracking-wider opacity-75">
-            <span className="text-base-red">Kritis (Boros · Terlambat)</span>
-            <span className="text-base-blue">Boros · Cepat</span>
+            <span className="text-base-red">Critical (Over Budget · Behind)</span>
+            <span className="text-base-blue">Over Budget · Ahead</span>
           </div>
 
           {scatterData.length === 0 ? (
             <div className="h-full flex items-center justify-center text-xs text-base-muted border border-dashed border-base-border rounded-lg">
-              Belum ada proyek dengan metrik EVMS aktif.
+              No projects with active EVMS metrics yet.
             </div>
           ) : (
             <ResponsiveContainer width="100%" height="100%">
@@ -355,15 +355,15 @@ export const EvmsChartsSection: React.FC<EvmsChartsSectionProps> = ({
           </div>
           <div>
             <div className="font-mono font-bold text-base-accent">{summary.healthCounts.efficient_behind}</div>
-            <div className="text-[11px] text-base-muted">Terlambat</div>
+            <div className="text-[11px] text-base-muted">Behind</div>
           </div>
           <div>
             <div className="font-mono font-bold text-base-blue">{summary.healthCounts.overbudget_ahead}</div>
-            <div className="text-[11px] text-base-muted">Boros</div>
+            <div className="text-[11px] text-base-muted">Over Budget</div>
           </div>
           <div>
             <div className="font-mono font-bold text-base-red">{summary.healthCounts.critical}</div>
-            <div className="text-[11px] text-base-muted">Kritis</div>
+            <div className="text-[11px] text-base-muted">Critical</div>
           </div>
         </div>
       </div>

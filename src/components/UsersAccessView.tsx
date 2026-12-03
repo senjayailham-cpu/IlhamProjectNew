@@ -696,7 +696,7 @@ export default function UsersAccessView({
           }`}
         >
           <UserCheck className="w-4 h-4" />
-          <span>Daftar User & Hak Akses</span>
+          <span>Users &amp; Permissions</span>
           <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono font-normal ${
             viewMode === 'directory' ? 'bg-white/20 text-white' : 'bg-base-surface3 text-base-muted'
           }`}>
@@ -713,7 +713,7 @@ export default function UsersAccessView({
           }`}
         >
           <History className="w-4 h-4" />
-          <span>Catatan Login & Logout</span>
+          <span>Login &amp; Logout Audit Logs</span>
           <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse ml-0.5" title="Live Audit Active"></span>
         </button>
       </div>

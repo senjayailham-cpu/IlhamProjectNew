@@ -10,6 +10,7 @@ import {
   OrgSettings
 } from '../../types';
 import ConfirmDialog from '../common/ConfirmDialog';
+import { computeAssemblyMaterialReadiness } from '../../utils/materialPipelineUtils';
 import {
   Plus,
   Trash2,
@@ -82,6 +83,7 @@ export function SpotlightProcessingTab({
   const [formMaterialType, setFormMaterialType] = useState('SS304');
   const [formQty, setFormQty] = useState(1);
   const [formUnit, setFormUnit] = useState('pcs');
+  const [formStockingMode, setFormStockingMode] = useState<'warehouse' | 'wip_only'>('warehouse');
   const [formActiveStages, setFormActiveStages] = useState<ProcessingStageKey[]>([
     'nesting',
     'cnc',
@@ -138,24 +140,26 @@ export function SpotlightProcessingTab({
     const list = asms.map(asm => {
       const items = asmMap.get(asm.id) || [];
       const totalQty = items.reduce((sum, item) => sum + (item.qty || 0), 0);
-      const completedCount = items.filter(item => item.isCompleted || item.overallPct >= 100).length;
-      const avgProgress = items.length > 0
-        ? Math.round(items.reduce((sum, item) => sum + (item.overallPct || 0), 0) / items.length)
-        : 0;
+      const readiness = computeAssemblyMaterialReadiness(asm, items);
 
       return {
         id: asm.id,
         name: asm.name,
         itemCount: items.length,
         totalQty,
-        completedCount,
-        avgProgress
+        completedCount: readiness.completedParts,
+        stockedCount: readiness.stockedParts,
+        readinessPct: readiness.readinessPct,
+        totalKg: readiness.totalKg,
+        avgProgress: readiness.avgStagePct
       };
     });
 
     if (unlinkedItems.length > 0) {
       const totalQty = unlinkedItems.reduce((sum, item) => sum + (item.qty || 0), 0);
       const completedCount = unlinkedItems.filter(item => item.isCompleted || item.overallPct >= 100).length;
+      const stockedCount = unlinkedItems.filter(item => item.isStocked).length;
+      const totalKg = Math.round(unlinkedItems.reduce((sum, item) => sum + ((item.qty || 0) * (item.massKg || 0)), 0) * 10) / 10;
       const avgProgress = Math.round(
         unlinkedItems.reduce((sum, item) => sum + (item.overallPct || 0), 0) / unlinkedItems.length
       );
@@ -166,6 +170,9 @@ export function SpotlightProcessingTab({
         itemCount: unlinkedItems.length,
         totalQty,
         completedCount,
+        stockedCount,
+        readinessPct: Math.round((completedCount / unlinkedItems.length) * 100),
+        totalKg,
         avgProgress
       });
     }
@@ -189,7 +196,7 @@ export function SpotlightProcessingTab({
     });
   }, [projectMaterials, selectedAssemblyFilter, project.assemblies]);
 
-  // Overall Processing Statistics (% Selesai, % Sedang Proses, % Total Progress)
+  // Overall Processing Statistics
   const overallStats = useMemo(() => {
     const totalItems = projectMaterials.length;
     if (totalItems === 0) {
@@ -197,11 +204,13 @@ export function SpotlightProcessingTab({
         overallPct: 0,
         completedCount: 0,
         completedPct: 0,
+        stockedCount: 0,
         inProgressCount: 0,
         inProgressPct: 0,
         pendingCount: 0,
         pendingPct: 0,
-        totalQty: 0
+        totalQty: 0,
+        totalKg: 0
       };
     }
 
@@ -211,6 +220,7 @@ export function SpotlightProcessingTab({
     const completedCount = projectMaterials.filter(
       item => item.isCompleted || (item.overallPct || 0) >= 100
     ).length;
+    const stockedCount = projectMaterials.filter(item => item.isStocked).length;
     const inProgressCount = projectMaterials.filter(
       item => !item.isCompleted && (item.overallPct || 0) > 0 && (item.overallPct || 0) < 100
     ).length;
@@ -218,16 +228,21 @@ export function SpotlightProcessingTab({
       item => (item.overallPct || 0) === 0
     ).length;
     const totalQty = projectMaterials.reduce((sum, item) => sum + (item.qty || 0), 0);
+    const totalKg = Math.round(
+      projectMaterials.reduce((sum, item) => sum + ((item.qty || 0) * (item.massKg || 0)), 0) * 10
+    ) / 10;
 
     return {
       overallPct,
       completedCount,
       completedPct: Math.round((completedCount / totalItems) * 100),
+      stockedCount,
       inProgressCount,
       inProgressPct: Math.round((inProgressCount / totalItems) * 100),
       pendingCount,
       pendingPct: Math.round((pendingCount / totalItems) * 100),
-      totalQty
+      totalQty,
+      totalKg
     };
   }, [projectMaterials]);
 
@@ -270,6 +285,7 @@ export function SpotlightProcessingTab({
       material: formMaterialType,
       qty: formQty,
       unit: formUnit,
+      stockingMode: formStockingMode,
       activeStages: formActiveStages,
       stages: initialStages,
       overallPct: 0,
@@ -287,6 +303,7 @@ export function SpotlightProcessingTab({
     setFormMaterialType('SS304');
     setFormQty(1);
     setFormUnit('pcs');
+    setFormStockingMode('warehouse');
     setFormActiveStages(['nesting', 'cnc', 'bending', 'machining']);
     setShowQuickAdd(false);
   };
@@ -392,7 +409,7 @@ export function SpotlightProcessingTab({
       {/* OVERALL MATERIAL PROCESSING PROGRESS KPI CARDS */}
       <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
         {/* Total Overall Progress Card */}
-        <div className="sm:col-span-1 bg-base-surface2 border border-base-border/80 rounded-xl p-3.5 flex flex-col justify-between space-y-2">
+        <div className="sm:col-span-1 bg-base-surface2 border border-base-border/80 rounded-xl p-3.5 flex flex-col justify-between space-y-2 tabular-nums">
           <div className="flex items-center justify-between">
             <span className="text-[10px] font-condensed font-extrabold uppercase tracking-wider text-base-muted flex items-center gap-1">
               <TrendingUp className="h-3.5 w-3.5 text-base-accent" /> Total Progress MP
@@ -400,8 +417,13 @@ export function SpotlightProcessingTab({
             <span className="text-[10px] font-mono text-base-muted">{projectMaterials.length} items</span>
           </div>
           <div>
-            <div className="text-2xl font-black font-mono text-base-text">
-              {overallStats.overallPct}<span className="text-sm font-bold text-base-accent">%</span>
+            <div className="flex items-baseline justify-between">
+              <div className="text-2xl font-black font-mono text-base-text">
+                {overallStats.overallPct}<span className="text-sm font-bold text-base-accent">%</span>
+              </div>
+              {overallStats.totalKg > 0 && (
+                <span className="text-[10px] font-mono text-base-muted">{overallStats.totalKg.toLocaleString()} kg</span>
+              )}
             </div>
             <div className="w-full bg-base-surface3 rounded-full h-1.5 mt-1.5 overflow-hidden">
               <div
@@ -412,52 +434,54 @@ export function SpotlightProcessingTab({
           </div>
         </div>
 
-        {/* Selesai / Siap (100%) Card */}
-        <div className="bg-base-surface2 border border-base-border/80 rounded-xl p-3.5 flex flex-col justify-between space-y-1.5">
+        {/* Completed / Ready (100%) Card */}
+        <div className="bg-base-surface2 border border-base-border/80 rounded-xl p-3.5 flex flex-col justify-between space-y-1.5 tabular-nums">
           <div className="flex items-center justify-between">
             <span className="text-[10px] font-condensed font-extrabold uppercase tracking-wider text-emerald-500 flex items-center gap-1">
-              <CheckCircle2 className="h-3.5 w-3.5" /> Selesai / Siap
+              <CheckCircle2 className="h-3.5 w-3.5" /> Completed / Stocked
             </span>
             <span className="text-[10px] font-mono font-bold text-emerald-500 bg-emerald-500/10 px-1.5 py-0.5 rounded border border-emerald-500/20">
               {overallStats.completedPct}%
             </span>
           </div>
           <div className="text-xl font-bold font-mono text-base-text">
-            {overallStats.completedCount} <span className="text-xs font-normal text-base-muted">item</span>
+            {overallStats.completedCount} <span className="text-xs font-normal text-base-muted">items</span>
           </div>
-          <p className="text-[9.5px] text-base-muted">Telah mencapai 100% progress</p>
+          <p className="text-[9.5px] text-base-muted">
+            {overallStats.stockedCount > 0 ? `${overallStats.stockedCount} auto-stocked in Warehouse` : 'Reached 100% stage progress'}
+          </p>
         </div>
 
-        {/* Sedang Proses Card */}
+        {/* In Progress Card */}
         <div className="bg-base-surface2 border border-base-border/80 rounded-xl p-3.5 flex flex-col justify-between space-y-1.5">
           <div className="flex items-center justify-between">
             <span className="text-[10px] font-condensed font-extrabold uppercase tracking-wider text-amber-500 flex items-center gap-1">
-              <Clock className="h-3.5 w-3.5" /> Sedang Proses
+              <Clock className="h-3.5 w-3.5" /> In Progress
             </span>
             <span className="text-[10px] font-mono font-bold text-amber-500 bg-amber-500/10 px-1.5 py-0.5 rounded border border-amber-500/20">
               {overallStats.inProgressPct}%
             </span>
           </div>
           <div className="text-xl font-bold font-mono text-base-text">
-            {overallStats.inProgressCount} <span className="text-xs font-normal text-base-muted">item</span>
+            {overallStats.inProgressCount} <span className="text-xs font-normal text-base-muted">items</span>
           </div>
-          <p className="text-[9.5px] text-base-muted">Dalam tahap pengerjaan (1% - 99%)</p>
+          <p className="text-[9.5px] text-base-muted">Currently being processed (1% - 99%)</p>
         </div>
 
-        {/* Belum Mulai Card */}
+        {/* Not Started Card */}
         <div className="bg-base-surface2 border border-base-border/80 rounded-xl p-3.5 flex flex-col justify-between space-y-1.5">
           <div className="flex items-center justify-between">
             <span className="text-[10px] font-condensed font-extrabold uppercase tracking-wider text-base-muted flex items-center gap-1">
-              <PieChart className="h-3.5 w-3.5" /> Belum Mulai
+              <PieChart className="h-3.5 w-3.5" /> Not Started
             </span>
             <span className="text-[10px] font-mono font-bold text-base-muted bg-base-surface3 px-1.5 py-0.5 rounded border border-base-border/50">
               {overallStats.pendingPct}%
             </span>
           </div>
           <div className="text-xl font-bold font-mono text-base-text">
-            {overallStats.pendingCount} <span className="text-xs font-normal text-base-muted">item</span>
+            {overallStats.pendingCount} <span className="text-xs font-normal text-base-muted">items</span>
           </div>
-          <p className="text-[9.5px] text-base-muted">Masih 0% / belum diproses</p>
+          <p className="text-[9.5px] text-base-muted">Still at 0% / not yet started</p>
         </div>
       </div>
 
@@ -573,6 +597,20 @@ export function SpotlightProcessingTab({
                 <option value="set">set</option>
               </select>
             </div>
+
+            <div className="col-span-2 sm:col-span-4 space-y-1">
+              <label className="text-[10px] font-condensed font-bold uppercase tracking-wider text-base-muted2">
+                Completion Destination (100%)
+              </label>
+              <select
+                value={formStockingMode}
+                onChange={e => setFormStockingMode(e.target.value as 'warehouse' | 'wip_only')}
+                className="w-full px-2.5 py-1.5 bg-base-surface2 border border-base-border rounded outline-none text-base-text text-xs font-sans"
+              >
+                <option value="warehouse">Auto-Stock to Warehouse Finished Parts</option>
+                <option value="wip_only">WIP Assembly Only (Do not add to Warehouse)</option>
+              </select>
+            </div>
           </div>
 
           {/* Active Stages checkboxes row */}
@@ -631,7 +669,7 @@ export function SpotlightProcessingTab({
                 Assembly BOM Processing Summary ({assemblySummaries.length} Assemblies)
               </h5>
               <p className="text-[10px] text-base-muted">
-                Jumlah item material dan total progress pengerjaan per assembly
+                Material item count and overall processing progress per assembly
               </p>
             </div>
           </div>
@@ -647,7 +685,7 @@ export function SpotlightProcessingTab({
 
         {assemblySummaries.length === 0 ? (
           <div className="text-xs text-base-muted italic py-3 text-center bg-base-surface rounded-lg border border-base-border/40">
-            Belum ada assembly / data material processing untuk project ini.
+            No assemblies or material processing data for this project yet.
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
@@ -676,15 +714,18 @@ export function SpotlightProcessingTab({
                         {asm.name}
                       </span>
                     </div>
-                    <span className="px-1.5 py-0.5 rounded text-[9px] font-mono font-bold shrink-0 bg-base-surface2 text-base-muted border border-base-border/50">
+                    <span className="px-1.5 py-0.5 rounded text-[9px] font-mono font-bold shrink-0 bg-base-surface2 text-base-muted border border-base-border/50 tabular-nums">
                       {asm.itemCount} item{asm.itemCount !== 1 ? 's' : ''} ({asm.totalQty} pcs)
                     </span>
                   </div>
 
                   <div>
-                    <div className="flex items-center justify-between text-[10px] font-mono mb-1">
+                    <div className="flex items-center justify-between text-[10px] font-mono mb-1 tabular-nums">
                       <span className="text-base-muted font-sans text-[9.5px]">
-                        Selesai: <strong className="text-base-text font-mono">{asm.completedCount}/{asm.itemCount}</strong>
+                        Done: <strong className="text-base-text font-mono">{asm.completedCount}/{asm.itemCount}</strong>
+                        {asm.stockedCount > 0 && (
+                          <span className="ml-1.5 text-emerald-500 font-mono font-bold">· WH:{asm.stockedCount}</span>
+                        )}
                       </span>
                       <span
                         className={`font-bold ${
@@ -720,6 +761,7 @@ export function SpotlightProcessingTab({
               <th className="px-3 py-2.5 text-center w-10">#</th>
               <th className="px-3 py-2.5">Material Details</th>
               <th className="px-3 py-2.5 text-center w-20">Qty</th>
+              <th className="px-3 py-2.5 text-center w-28">Stock / State</th>
               {stageKeys.map(stageKey => {
                 const s = getStageDisplay(stageKey);
                 return (
@@ -738,7 +780,7 @@ export function SpotlightProcessingTab({
           <tbody className="divide-y divide-base-border text-xs">
             {filteredMaterials.length === 0 ? (
               <tr>
-                <td colSpan={5 + stageKeys.length} className="px-3 py-8 text-center text-base-muted">
+                <td colSpan={5 + stageKeys.length + (isReadOnly ? 0 : 1)} className="px-3 py-8 text-center text-base-muted">
                   {projectMaterials.length === 0
                     ? "No materials tracked for this project's shop floor yet."
                     : "No materials match the selected assembly filter."}
@@ -758,7 +800,7 @@ export function SpotlightProcessingTab({
 
                 return (
                   <tr key={mp.id} className={`transition-colors ${rowBg}`}>
-                    <td className="px-3 py-3 text-center font-semibold text-base-muted">
+                    <td className="px-3 py-3 text-center font-semibold text-base-muted tabular-nums">
                       {idx + 1}
                     </td>
                     <td className="px-3 py-3">
@@ -774,8 +816,27 @@ export function SpotlightProcessingTab({
                         )}
                       </div>
                     </td>
-                    <td className="px-3 py-3 text-center font-bold text-base-text font-mono">
+                    <td className="px-3 py-3 text-center font-bold text-base-text font-mono tabular-nums">
                       {mp.qty} <span className="text-[10px] text-base-muted font-normal">{mp.unit}</span>
+                    </td>
+                    <td className="px-3 py-3 text-center">
+                      {mp.isStocked ? (
+                        <span className="inline-flex px-1.5 py-0.5 rounded text-[9px] font-mono font-bold bg-emerald-500/15 text-emerald-500 border border-emerald-500/30 tabular-nums">
+                          WH +{mp.stockedQty ?? mp.qty}
+                        </span>
+                      ) : mp.isCompleted || mp.overallPct >= 100 ? (
+                        <span className="inline-flex px-1.5 py-0.5 rounded text-[9px] font-condensed font-bold uppercase bg-sky-500/15 text-sky-400 border border-sky-500/30">
+                          WIP Ready
+                        </span>
+                      ) : mp.rawDeducted ? (
+                        <span className="inline-flex px-1.5 py-0.5 rounded text-[9px] font-condensed font-bold uppercase bg-amber-500/15 text-amber-500 border border-amber-500/30">
+                          Raw Issued
+                        </span>
+                      ) : (
+                        <span className="inline-flex px-1.5 py-0.5 rounded text-[9px] font-condensed font-bold uppercase bg-base-surface2 text-base-muted border border-base-border">
+                          {mp.stockingMode === 'wip_only' ? 'WIP Only' : 'Staging'}
+                        </span>
+                      )}
                     </td>
 
                     {/* Stage cells */}
@@ -1040,8 +1101,8 @@ export function SpotlightProcessingTab({
       <ConfirmDialog
         isOpen={Boolean(localDeleteTarget)}
         title="Remove Material Processing"
-        message={`Apakah Anda yakin ingin menghapus tracking material processing untuk "${localDeleteTarget?.materialName || ''}"?`}
-        confirmLabel="Ya, Hapus"
+        message={`Are you sure you want to remove material processing tracking for "${localDeleteTarget?.materialName || ''}"?`}
+        confirmLabel="Yes, Remove"
         tone="danger"
         onCancel={() => setLocalDeleteTarget(null)}
         onConfirm={() => {

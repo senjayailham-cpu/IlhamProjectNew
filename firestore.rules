@@ -72,6 +72,7 @@ service cloud.firestore {
               (perm == 'addDifficulty' && (getUserRole() == 'admin' || getUserRole() == 'manager' || getUserRole() == 'coordinator' || getUserRole() == 'project control')) ||
               (perm == 'addTaskInline' && (getUserRole() == 'admin' || getUserRole() == 'manager' || getUserRole() == 'coordinator' || getUserRole() == 'project control')) ||
               (perm == 'manageUsers' && (getUserRole() == 'admin')) ||
+              (perm == 'manageOrgSettings' && (getUserRole() == 'admin')) ||
               (perm == 'exportData' && (getUserRole() == 'admin' || getUserRole() == 'manager')) ||
               (perm == 'importData' && (getUserRole() == 'admin'))
             )
@@ -211,8 +212,13 @@ service cloud.firestore {
       allow delete: if isAdmin() || hasRole(['manager']);
     }
 
+    match /system_config/orgSettings {
+      allow read: if isSignedIn();
+      allow write: if isAdmin() || hasPermission('manageOrgSettings');
+    }
+
     match /system_config/{configId} {
-      allow read, write: if isAdmin() || isSignedIn();
+      allow read, write: if isSignedIn() && configId != 'orgSettings';
     }
   }
 }

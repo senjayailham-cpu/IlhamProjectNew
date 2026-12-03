@@ -171,6 +171,7 @@ export default function MaterialsView({
 
   // Tab 1 — Stock State & Filters
   const [stockSearch, setStockSearch] = useState('');
+  const [stockTypeFilter, setStockTypeFilter] = useState<'all' | 'raw_material' | 'processed_part'>('all');
   const [stockCategoryFilter, setStockCategoryFilter] = useState<string>('');
   const [isAddingMaterial, setIsAddingMaterial] = useState(false);
   const [editingStockId, setEditingStockId] = useState<string | null>(null);
@@ -181,6 +182,7 @@ export default function MaterialsView({
   const [newMatName, setNewMatName] = useState('');
   const [newMatPartNumber, setNewMatPartNumber] = useState('');
   const [newMatCategory, setNewMatCategory] = useState<MaterialCategory>('Other');
+  const [newMatStockType, setNewMatStockType] = useState<'raw_material' | 'processed_part' | 'general'>('raw_material');
   const [newMatUnit, setNewMatUnit] = useState<MaterialUnit>('pcs');
   const [newMatCurrentStock, setNewMatCurrentStock] = useState('0');
   const [newMatMinStock, setNewMatMinStock] = useState('0');
@@ -243,35 +245,55 @@ export default function MaterialsView({
     return projects.find(p => p.id === logProjectId);
   }, [projects, logProjectId]);
 
+  const getEffectiveStockType = (m: MaterialItem): 'raw_material' | 'processed_part' | 'general' => {
+    if (m.stockType) return m.stockType;
+    if (m.sourceMpId || (m.notes && m.notes.toLowerCase().includes('auto-stocked'))) {
+      return 'processed_part';
+    }
+    return 'raw_material';
+  };
+
   // Stock Summary calculations for category 'Other'
   const stockSummary = useMemo(() => {
     const list = materials.filter(m => m.category === 'Other');
     const total = list.length;
     let low = 0;
     let out = 0;
+    let rawCount = 0;
+    let processedCount = 0;
     list.forEach(m => {
+      const sType = getEffectiveStockType(m);
+      if (sType === 'processed_part') processedCount++;
+      else rawCount++;
       if (m.currentStock === 0) {
         out++;
       } else if (m.currentStock < m.minStock) {
         low++;
       }
     });
-    return { total, low, out };
+    return { total, low, out, rawCount, processedCount };
   }, [materials]);
 
   // Filtered Stock Items (Strictly Material Stock where category is 'Other')
   const filteredMaterials = useMemo(() => {
     return materials.filter(m => {
       if (m.category !== 'Other') return false;
+      if (stockTypeFilter !== 'all') {
+        const sType = getEffectiveStockType(m);
+        if (stockTypeFilter === 'processed_part' && sType !== 'processed_part') return false;
+        if (stockTypeFilter === 'raw_material' && sType === 'processed_part') return false;
+      }
       const q = stockSearch.toLowerCase().trim();
       if (!q) return true;
-      const matchSearch = m.name.toLowerCase().includes(q) || 
+      const matchSearch = m.name.toLowerCase().includes(q) ||
                           (m.partNumber && m.partNumber.toLowerCase().includes(q)) ||
+                          (m.projectName && m.projectName.toLowerCase().includes(q)) ||
+                          (m.workOrder && m.workOrder.toLowerCase().includes(q)) ||
                           (m.location && m.location.toLowerCase().includes(q)) ||
                           (m.notes && m.notes.toLowerCase().includes(q));
       return matchSearch;
     });
-  }, [materials, stockSearch]);
+  }, [materials, stockSearch, stockTypeFilter]);
 
   // Filtered Requests (newest first)
   const filteredRequests = useMemo(() => {
@@ -324,7 +346,7 @@ export default function MaterialsView({
 
       const wsGuide = XLSX.utils.aoa_to_sheet([guideHeaders, ...guideRows]);
       wsGuide['!cols'] = [{ wch: 20 }, { wch: 12 }, { wch: 15 }, { wch: 60 }];
-      XLSX.utils.book_append_sheet(wb, wsGuide, 'Panduan');
+      XLSX.utils.book_append_sheet(wb, wsGuide, 'Guide');
 
       XLSX.writeFile(wb, 'Material_Stock_Template.xlsx');
     } catch (err: any) {
@@ -471,6 +493,7 @@ export default function MaterialsView({
       name: newMatName.trim(),
       partNumber: newMatPartNumber.trim() || undefined,
       category: 'Other',
+      stockType: newMatStockType,
       unit: newMatUnit,
       currentStock: currentStockNum,
       minStock: minStockNum,
@@ -482,6 +505,7 @@ export default function MaterialsView({
     setNewMatName('');
     setNewMatPartNumber('');
     setNewMatCategory('Other');
+    setNewMatStockType('raw_material');
     setNewMatUnit('pcs');
     setNewMatCurrentStock('0');
     setNewMatMinStock('0');
@@ -768,10 +792,30 @@ export default function MaterialsView({
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto px-4 md:px-0">
-      {/* NOTICE BANNER */}
-      <div className="bg-blue-500/10 border border-blue-500/30 rounded-lg p-3 mb-4 text-sm text-blue-400 flex items-center gap-2">
-        <span>ℹ</span>
-        <span>Raw Materials are managed inside Mat. Processing — linked directly to each project.</span>
+      {/* PIPELINE STATUS STRIP */}
+      <div className="bg-base-surface border border-base-border rounded-lg px-3.5 py-2.5 text-xs text-base-muted flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <Layers className="h-3.5 w-3.5 text-base-accent shrink-0" />
+          <span>
+            Warehouse tracks both <strong className="text-base-text">Raw Materials</strong> (checked against BOM) and <strong className="text-base-text">Processed Parts</strong> (auto-stocked when Mat. Processing hits 100%).
+          </span>
+        </div>
+        <div className="flex items-center gap-2 font-mono text-[11px] tabular-nums">
+          <button
+            type="button"
+            onClick={() => { setActiveTab('stock'); setStockTypeFilter('raw_material'); }}
+            className="px-2 py-0.5 rounded bg-base-surface2 border border-base-border hover:border-base-accent text-base-text cursor-pointer"
+          >
+            Raw: {stockSummary.rawCount}
+          </button>
+          <button
+            type="button"
+            onClick={() => { setActiveTab('stock'); setStockTypeFilter('processed_part'); }}
+            className="px-2 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/25 hover:border-emerald-500 text-emerald-500 cursor-pointer"
+          >
+            Processed: {stockSummary.processedCount}
+          </button>
+        </div>
       </div>
 
       {/* HEADER TITLE */}
@@ -927,14 +971,17 @@ export default function MaterialsView({
 
                 <div>
                   <label className="block text-[10px] uppercase font-bold text-base-muted mb-1 font-condensed">
-                    Category
+                    Warehouse Stock Type
                   </label>
-                  <input
-                    type="text"
-                    disabled
-                    value="Raw Material (Other)"
-                    className="w-full bg-base-surface2/50 border border-base-border rounded-lg px-3 py-2 text-xs outline-none font-semibold text-base-muted"
-                  />
+                  <select
+                    value={newMatStockType}
+                    onChange={e => setNewMatStockType(e.target.value as 'raw_material' | 'processed_part' | 'general')}
+                    className="w-full bg-base-surface2 border border-base-border rounded-lg px-3 py-2 text-xs focus:border-base-accent outline-none font-semibold text-base-text"
+                  >
+                    <option value="raw_material">Raw Material (Plate / Bar / Stock)</option>
+                    <option value="processed_part">Processed / Finished Part</option>
+                    <option value="general">General Warehouse Item</option>
+                  </select>
                 </div>
 
                 <div>
@@ -1036,13 +1083,42 @@ export default function MaterialsView({
                 <Search className="absolute left-3 top-2.5 h-4 w-4 text-base-muted pointer-events-none" />
                 <input
                   type="text"
-                  placeholder="Search stock by name, part number, location..."
+                  placeholder="Search name, part no, project, location..."
                   value={stockSearch}
                   onChange={e => setStockSearch(e.target.value)}
                   className="w-full bg-base-surface2 border border-base-border rounded-lg pl-9 pr-3 py-2 text-xs focus:border-base-accent outline-none font-semibold text-base-text"
                 />
               </div>
 
+              <div className="inline-flex bg-base-surface2 border border-base-border rounded-lg p-0.5 text-[11px] font-condensed font-bold uppercase tabular-nums shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setStockTypeFilter('all')}
+                  className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer ${
+                    stockTypeFilter === 'all' ? 'bg-base-accent text-white' : 'text-base-muted hover:text-base-text'
+                  }`}
+                >
+                  All ({stockSummary.total})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setStockTypeFilter('raw_material')}
+                  className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer ${
+                    stockTypeFilter === 'raw_material' ? 'bg-base-accent text-white' : 'text-base-muted hover:text-base-text'
+                  }`}
+                >
+                  Raw ({stockSummary.rawCount})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setStockTypeFilter('processed_part')}
+                  className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer ${
+                    stockTypeFilter === 'processed_part' ? 'bg-emerald-600 text-white' : 'text-base-muted hover:text-base-text'
+                  }`}
+                >
+                  Processed ({stockSummary.processedCount})
+                </button>
+              </div>
             </div>
 
             <div className="flex flex-wrap items-center gap-2 w-full md:w-auto justify-end">
@@ -1070,7 +1146,7 @@ export default function MaterialsView({
                   className="w-full sm:w-auto px-4 py-2 bg-amber-500 text-slate-950 hover:bg-amber-600 rounded-lg text-xs font-condensed font-bold uppercase tracking-wide flex items-center justify-center gap-1.5 transition-all cursor-pointer shadow-xs whitespace-nowrap shrink-0"
                 >
                   <ShoppingCart className="h-3.5 w-3.5" />
-                  <span>Order Cepat</span>
+                  <span>Quick Order</span>
                 </button>
               )}
 
@@ -1114,12 +1190,12 @@ export default function MaterialsView({
                 </div>
                 <div className="space-y-1">
                   <p className="font-condensed font-black uppercase text-sm text-base-text tracking-wider">
-                    {stockSearch ? 'Material Tidak Ditemukan' : 'Belum Ada Stok Material'}
+                    {stockSearch ? 'Material Not Found' : 'No Material Stock Yet'}
                   </p>
                   <p className="text-xs text-base-muted">
                     {stockSearch
-                      ? `Tidak ada item yang cocok dengan "${stockSearch}".`
-                      : 'Tambahkan item material baru atau impor daftar stok dari template Excel.'}
+                      ? `No items match "${stockSearch}".`
+                      : 'Add a new material item or import stock lists from an Excel template.'}
                   </p>
                 </div>
                 <div className="flex flex-wrap justify-center gap-2 pt-1">
@@ -1129,7 +1205,7 @@ export default function MaterialsView({
                       onClick={() => setStockSearch('')}
                       className="px-4 py-2 bg-base-surface2 border border-base-border rounded-xl text-xs font-condensed font-bold uppercase text-base-text cursor-pointer"
                     >
-                      Reset Pencarian
+                      Reset Search
                     </button>
                   ) : (
                     canManageMaterials && (
@@ -1139,7 +1215,7 @@ export default function MaterialsView({
                         className="px-4 py-2 bg-base-accent text-white rounded-xl text-xs font-condensed font-bold uppercase flex items-center gap-1.5 cursor-pointer"
                       >
                         <Plus className="h-4 w-4" />
-                        <span>Tambah Material</span>
+                        <span>Add Material</span>
                       </button>
                     )
                   )}
@@ -1171,12 +1247,21 @@ export default function MaterialsView({
                           className="w-full bg-transparent font-bold text-sm text-base-text outline-none border-b border-transparent focus:border-base-accent pb-0.5"
                         />
                         <div className="flex items-center gap-2 flex-wrap">
+                          <span
+                            className={`px-1.5 py-0.5 rounded text-[9px] font-condensed font-bold uppercase tracking-wider border ${
+                              getEffectiveStockType(m) === 'processed_part'
+                                ? 'bg-emerald-500/10 text-emerald-500 border-emerald-500/25'
+                                : 'bg-base-surface2 text-base-muted border-base-border'
+                            }`}
+                          >
+                            {getEffectiveStockType(m) === 'processed_part' ? 'Processed Part' : 'Raw Stock'}
+                          </span>
                           <span className="text-[11px] font-mono font-bold text-base-accent">
                             {m.partNumber || 'No Part No.'}
                           </span>
                           {m.projectName && (
                             <span className="text-[10px] font-mono text-base-muted truncate">
-                              📦 {m.projectName}
+                              {m.workOrder ? `${m.workOrder} · ` : ''}{m.projectName}
                             </span>
                           )}
                         </div>
@@ -1184,7 +1269,7 @@ export default function MaterialsView({
 
                       <div className="flex items-center gap-1.5 shrink-0">
                         <span
-                          className={`px-2 py-0.5 rounded-full text-[9px] font-condensed font-extrabold uppercase tracking-wider border ${
+                          className={`px-2 py-0.5 rounded text-[9px] font-condensed font-extrabold uppercase tracking-wider border ${
                             isOut
                               ? 'bg-red-500/15 text-red-500 border-red-500/30'
                               : isLow
@@ -1192,7 +1277,7 @@ export default function MaterialsView({
                                 : 'bg-emerald-500/15 text-emerald-500 border-emerald-500/30'
                           }`}
                         >
-                          {isOut ? 'Habis' : isLow ? 'Tipis' : 'Aman'}
+                          {isOut ? 'Out' : isLow ? 'Low' : 'Healthy'}
                         </span>
                         {canRequestMaterial && (
                           <button
@@ -1203,7 +1288,7 @@ export default function MaterialsView({
                               })
                             }
                             className="px-2 py-1 rounded-lg bg-base-accent/10 text-base-accent hover:bg-base-accent hover:text-white text-[10px] font-condensed font-bold uppercase cursor-pointer"
-                            title={`Order cepat ${m.name}`}
+                            title={`Quick order ${m.name}`}
                           >
                             Order
                           </button>
@@ -1231,14 +1316,14 @@ export default function MaterialsView({
                     <div className="grid grid-cols-2 gap-2.5 bg-base-surface2/70 p-2.5 rounded-xl border border-base-border/60">
                       <div>
                         <span className="text-[9px] font-condensed font-bold uppercase tracking-wider text-base-muted block mb-1">
-                          Stok Saat Ini ({m.unit})
+                          Current Stock ({m.unit})
                         </span>
                         <div className="flex items-center gap-1">
                           <button
                             type="button"
                             onClick={() => handleMobileFieldChange('currentStock', Math.max(0, m.currentStock - 1))}
                             className="w-8 h-8 rounded-lg bg-base-surface border border-base-border text-base-text font-bold hover:bg-base-surface3 cursor-pointer shrink-0"
-                            aria-label="Kurangi stok"
+                            aria-label="Decrease stock"
                           >
                             −
                           </button>
@@ -1255,7 +1340,7 @@ export default function MaterialsView({
                             type="button"
                             onClick={() => handleMobileFieldChange('currentStock', m.currentStock + 1)}
                             className="w-8 h-8 rounded-lg bg-base-surface border border-base-border text-base-text font-bold hover:bg-base-surface3 cursor-pointer shrink-0"
-                            aria-label="Tambah stok"
+                            aria-label="Increase stock"
                           >
                             +
                           </button>
@@ -1264,7 +1349,7 @@ export default function MaterialsView({
 
                       <div>
                         <span className="text-[9px] font-condensed font-bold uppercase tracking-wider text-base-muted block mb-1">
-                          Min. Alert & Lokasi
+                          Min. Alert & Location
                         </span>
                         <div className="flex items-center gap-1.5">
                           <input
@@ -1279,7 +1364,7 @@ export default function MaterialsView({
                             type="text"
                             value={m.location || ''}
                             onChange={(e) => handleMobileFieldChange('location', e.target.value)}
-                            placeholder="Lokasi..."
+                            placeholder="Location..."
                             className="flex-1 min-w-0 h-8 px-2 bg-base-surface border border-base-border rounded-lg text-xs text-base-text outline-none focus:border-base-accent"
                           />
                         </div>
@@ -1296,36 +1381,39 @@ export default function MaterialsView({
             <table className="w-full text-left border-collapse text-xs min-w-[900px]">
               <thead>
                 <tr className="bg-base-surface2 text-base-muted font-condensed font-bold uppercase tracking-wider border-b border-base-border">
-                  <th className="px-3 py-2.5 w-[22%]">Material Name</th>
-                  <th className="px-3 py-2.5 w-[14%]">Part Number</th>
-                  <th className="px-3 py-2.5 w-[9%]">Unit</th>
-                  <th className="px-3 py-2.5 w-[11%] text-right">Current Stock</th>
-                  <th className="px-3 py-2.5 w-[11%] text-right">Min Stock Threshold</th>
-                  <th className="px-3 py-2.5 w-[12%]">Location</th>
-                  <th className="px-3 py-2.5 w-[15%]">Notes</th>
+                  <th className="px-3 py-2.5 w-[21%]">Material Name</th>
+                  <th className="px-3 py-2.5 w-[13%]">Type & Origin</th>
+                  <th className="px-3 py-2.5 w-[12%]">Part Number</th>
+                  <th className="px-3 py-2.5 w-[7%]">Unit</th>
+                  <th className="px-3 py-2.5 w-[10%] text-right">Current Stock</th>
+                  <th className="px-3 py-2.5 w-[10%] text-right">Min Stock</th>
+                  <th className="px-3 py-2.5 w-[11%]">Location</th>
+                  <th className="px-3 py-2.5 w-[10%]">Notes</th>
                   <th className="px-3 py-2.5 w-[6%] text-center">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-base-border text-base-text text-[11px] font-semibold">
                 {filteredMaterials.length === 0 ? (
                   <tr>
-                    <td colSpan={8} className="px-6 py-12 text-center">
+                    <td colSpan={9} className="px-6 py-12 text-center">
                       <div className="flex flex-col items-center justify-center space-y-2.5">
                         <div className="w-11 h-11 rounded-xl bg-base-accent/10 border border-base-accent/20 flex items-center justify-center text-base-accent">
                           <Package className="h-5 w-5" />
                         </div>
                         <p className="font-condensed font-bold uppercase tracking-wider text-sm text-base-text">
-                          {stockSearch ? 'Material Tidak Ditemukan' : 'Belum Ada Stok Material'}
+                          {stockSearch || stockTypeFilter !== 'all' ? 'No Matching Stock Items' : 'No Material Stock Yet'}
                         </p>
                         <p className="text-xs text-base-muted max-w-md">
                           {stockSearch
-                            ? `Tidak ada item stok yang cocok dengan filter "${stockSearch}".`
-                            : 'Mulai catat inventaris material Anda dengan menambahkan item baru atau mengimpor dari Excel.'}
+                            ? `No stock items match filter "${stockSearch}".`
+                            : stockTypeFilter === 'processed_part'
+                              ? 'Completed Material Processing parts (100%) marked for Warehouse auto-stocking will appear here.'
+                              : 'Start tracking your material inventory by adding a new item or importing from Excel.'}
                         </p>
-                        {stockSearch ? (
+                        {(stockSearch || stockTypeFilter !== 'all') ? (
                           <button
                             type="button"
-                            onClick={() => setStockSearch('')}
+                            onClick={() => { setStockSearch(''); setStockTypeFilter('all'); }}
                             className="px-3.5 py-1.5 bg-base-surface2 border border-base-border rounded-lg text-xs font-condensed font-bold uppercase text-base-text hover:bg-base-surface3 cursor-pointer"
                           >
                             Reset Filter
@@ -1338,7 +1426,7 @@ export default function MaterialsView({
                               className="px-4 py-1.5 bg-base-accent text-white rounded-lg text-xs font-condensed font-bold uppercase flex items-center gap-1.5 hover:bg-base-accent/90 cursor-pointer"
                             >
                               <Plus className="h-3.5 w-3.5" />
-                              <span>Tambah Material Pertama</span>
+                              <span>Add First Material</span>
                             </button>
                           )
                         )}
@@ -1349,6 +1437,7 @@ export default function MaterialsView({
                   filteredMaterials.map(m => {
                     const isLow = m.currentStock > 0 && m.currentStock < m.minStock;
                     const isOut = m.currentStock === 0;
+                    const sType = getEffectiveStockType(m);
 
                     const handleFieldChange = (field: keyof MaterialItem, val: any) => {
                       if (!onUpdateMaterial) return;
@@ -1374,16 +1463,31 @@ export default function MaterialsView({
                             placeholder="Material Name"
                             className="w-full h-9 px-3 py-1 bg-transparent hover:bg-base-surface2/40 focus:bg-base-surface border-none outline-none font-bold text-base-text text-xs focus:ring-1 focus:ring-amber-500"
                           />
-                          {m.projectName && (
-                            <div className="px-3 pb-1 -mt-1">
-                              <span className="text-[10px] text-base-muted font-mono">
-                                📦 {m.projectName}
-                              </span>
-                            </div>
-                          )}
                         </td>
 
-                        {/* 2. Part Number */}
+                        {/* 2. Type & Origin */}
+                        <td className="px-2.5 py-1.5 border-r border-base-border">
+                          <div className="flex flex-col gap-0.5 min-w-0">
+                            <span
+                              className={`inline-flex w-fit px-1.5 py-0.5 rounded text-[9px] font-condensed font-bold uppercase tracking-wider border ${
+                                sType === 'processed_part'
+                                  ? 'bg-emerald-500/10 text-emerald-500 border-emerald-500/25'
+                                  : sType === 'general'
+                                    ? 'bg-slate-500/10 text-base-muted border-base-border'
+                                    : 'bg-base-surface2 text-base-text border-base-border'
+                              }`}
+                            >
+                              {sType === 'processed_part' ? 'Processed' : sType === 'general' ? 'General' : 'Raw Stock'}
+                            </span>
+                            {(m.workOrder || m.projectName) && (
+                              <span className="text-[10px] font-mono text-base-muted truncate" title={`${m.workOrder || ''} ${m.projectName || ''}`}>
+                                {m.workOrder ? `${m.workOrder} · ` : ''}{m.projectName}
+                              </span>
+                            )}
+                          </div>
+                        </td>
+
+                        {/* 3. Part Number */}
                         <td className="p-0 border-r border-base-border">
                           <input
                             type="text"
@@ -1470,7 +1574,7 @@ export default function MaterialsView({
                                   })
                                 }
                                 className="p-1 hover:bg-base-accent/15 text-base-accent rounded transition-colors cursor-pointer"
-                                title={`Order cepat ${m.name}`}
+                                title={`Quick order ${m.name}`}
                               >
                                 <ShoppingCart className="h-3.5 w-3.5" />
                               </button>
@@ -1802,7 +1906,7 @@ export default function MaterialsView({
                   className="px-4 py-2 bg-amber-500 text-slate-950 hover:bg-amber-600 rounded-lg text-xs font-condensed font-bold uppercase tracking-wide flex items-center justify-center gap-1.5 transition-all cursor-pointer shadow-xs whitespace-nowrap shrink-0"
                 >
                   <ShoppingCart className="h-4 w-4" />
-                  <span>Order Cepat</span>
+                  <span>Quick Order</span>
                 </button>
                 <button
                   onClick={() => setIsCreatingRequest(true)}
@@ -1827,14 +1931,14 @@ export default function MaterialsView({
                   <thead>
                     <tr className="bg-base-surface2 border-b border-base-border text-[10px] font-condensed font-bold uppercase tracking-wider text-base-muted sticky top-0 z-10">
                       <th className="py-2.5 px-4">MR No</th>
-                      <th className="py-2.5 px-4">Tanggal</th>
+                      <th className="py-2.5 px-4">Date</th>
                       <th className="py-2.5 px-4">WO No</th>
                       <th className="py-2.5 px-4">Project & Assembly</th>
                       <th className="py-2.5 px-4">Requested Materials</th>
                       <th className="py-2.5 px-4">Requestor</th>
                       <th className="py-2.5 px-4 text-center">Urgency</th>
                       <th className="py-2.5 px-4 text-center">Status</th>
-                      <th className="py-2.5 px-4 text-center">Aksi</th>
+                      <th className="py-2.5 px-4 text-center">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-base-border text-base-text bg-base-surface">

@@ -707,7 +707,7 @@ export default function ManpowerBoardView({
                 type="button"
                 onClick={() => openAddTimesheet()}
                 className="px-3 h-8 rounded-lg bg-base-accent hover:bg-base-accent2 text-white text-xs font-condensed font-bold uppercase tracking-wider transition-all flex items-center gap-1.5 cursor-pointer shadow-xs whitespace-nowrap shrink-0"
-                title="Input timesheet harian langsung dari Manpower Board"
+                title="Log daily timesheet directly from Manpower Board"
               >
                 <Plus className="h-3.5 w-3.5" />
                 <span>Input Timesheet</span>
@@ -761,7 +761,7 @@ export default function ManpowerBoardView({
                 type="text"
                 value={boardSearchQuery}
                 onChange={(e) => setBoardSearchQuery(e.target.value)}
-                placeholder="Cari proyek, WO, atau pekerja..."
+                placeholder="Search project, WO, or worker..."
                 className="w-full pl-8 pr-7 py-1.5 bg-base-surface2 border border-base-border rounded-lg text-xs text-base-text placeholder:text-base-muted focus:outline-none focus:border-base-accent"
               />
               {boardSearchQuery && (
@@ -769,7 +769,7 @@ export default function ManpowerBoardView({
                   type="button"
                   onClick={() => setBoardSearchQuery('')}
                   className="absolute right-2 top-1/2 -translate-y-1/2 text-base-muted hover:text-base-text cursor-pointer"
-                  title="Hapus pencarian"
+                  title="Clear search"
                 >
                   <X className="h-3 w-3" />
                 </button>
@@ -782,7 +782,7 @@ export default function ManpowerBoardView({
                 setExpandAllSignal(prev => ({ expanded: !prev.expanded, version: prev.version + 1 }))
               }
               className="px-2.5 py-1.5 rounded-lg bg-base-surface2 hover:bg-base-surface3 border border-base-border text-[11px] font-condensed font-bold uppercase tracking-wider text-base-text flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
-              title="Buka atau tutup semua nama pekerja di kartu"
+              title="Expand or collapse all worker names in cards"
             >
               <ChevronsUpDown className="h-3.5 w-3.5 text-base-muted" />
               <span>{expandAllSignal.expanded ? 'Collapse All' : 'Expand All'}</span>
@@ -878,7 +878,7 @@ export default function ManpowerBoardView({
               </p>
               <p className="text-xs text-base-muted">
                 {boardSearchQuery
-                  ? `Tidak ada pekerja/proyek cocok dengan "${boardSearchQuery}".`
+                  ? `No workers or projects match "${boardSearchQuery}".`
                   : selectedCraft !== 'All'
                     ? `No ${selectedCraft}s are allocated on ${selectedDate}.`
                     : `No attendance logged for ${selectedDate}.`}
@@ -938,7 +938,7 @@ export default function ManpowerBoardView({
               </p>
               <p className="text-xs text-base-muted">
                 {boardSearchQuery
-                  ? `Tidak ada pekerja cocok dengan "${boardSearchQuery}".`
+                  ? `No workers match "${boardSearchQuery}".`
                   : selectedCraft !== 'All'
                     ? `All ${selectedCraft}s are allocated to projects on ${selectedDate}.`
                     : `All personnel are allocated to projects on ${selectedDate}.`}
@@ -1527,7 +1527,7 @@ function ProjectAllocationCard({ data, expandAllSignal, onWorkerClick }: Project
                     type="button"
                     onClick={() => onWorkerClick?.(w.empId)}
                     disabled={!onWorkerClick}
-                    title={onWorkerClick ? `Klik untuk edit/split timesheet ${w.empName}` : w.empName}
+                    title={onWorkerClick ? `Click to edit/split timesheet for ${w.empName}` : w.empName}
                     className={`flex items-center justify-between text-[11px] text-base-text bg-base-surface border border-base-border/40 rounded-lg px-2 py-1 min-w-0 shadow-sm text-left ${
                       onWorkerClick ? 'hover:border-base-accent/60 cursor-pointer transition-colors' : ''
                     }`}

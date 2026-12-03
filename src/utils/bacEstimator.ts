@@ -53,12 +53,12 @@ export interface BomBacEstimate {
 }
 
 const CATEGORY_LABELS: Record<BomItem['category'], string> = {
-  plate: 'Pelat Baja',
-  structural: 'Struktural / Profil',
+  plate: 'Steel Plate',
+  structural: 'Structural / Profile',
   hardware: 'Hardware & Fastener',
-  welding_consumable: 'Kawat Las & Consumable',
-  paint: 'Cat & Coating',
-  other: 'Lainnya',
+  welding_consumable: 'Welding Wire & Consumable',
+  paint: 'Paint & Coating',
+  other: 'Other',
 };
 
 export function getPortfolioAvgHourlyRate(employees: Employee[] = []): number {
@@ -314,7 +314,7 @@ export function estimateProjectBacFromBom(
     if (!catMap.has(cat)) {
       catMap.set(cat, {
         category: cat,
-        label: CATEGORY_LABELS[cat] || 'Lainnya',
+        label: CATEGORY_LABELS[cat] || 'Other',
         itemCount: 0,
         weightKg: 0,
         cost: 0,

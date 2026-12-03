@@ -1,10 +1,12 @@
 import React from 'react';
-import { motion } from 'motion/react';
 import { Project, TimesheetEntry, WireLog, Assembly, Task, MaterialConsumptionLog, OrgSettings } from '../types';
-import { Search, Plus, Download, BookOpen, Edit, Clock, Flame, Archive, RotateCcw, Upload, Trash2, List, Calendar, Gauge, CheckCircle2, AlertTriangle, Layers, TrendingUp, QrCode, DollarSign, CheckSquare } from 'lucide-react';
+import {
+  Search, Plus, Download, Edit, Archive, RotateCcw, Upload, Trash2,
+  List, Gauge, QrCode, DollarSign, CheckSquare, MoreHorizontal, Eye, X, FolderOpen
+} from 'lucide-react';
 import { ResponsiveContainer, RadialBarChart, RadialBar, PolarAngleAxis } from 'recharts';
-import { calcPct, calcTaskCounts, fmtHrs, getManHoursForWorkOrder } from '../utils/projectUtils';
-import { calcProjectRiskScore, getRiskBadgeClasses } from '../utils/riskScore';
+import { calcPct, calcTaskCounts, fmtHrs, getManHoursForWorkOrder, exportProjectsCSV } from '../utils/projectUtils';
+import { calcProjectRiskScore } from '../utils/riskScore';
 import { downloadProjectPDF } from '../utils/pdfGenerator';
 import { useAuth } from '../hooks/useAuth';
 import { useAppStore, useUIStore } from '../store';
@@ -215,6 +217,28 @@ export function ProjectsPage({
   const [coldStorageOpen, setColdStorageOpen] = React.useState(false);
   const [qrModalProject, setQrModalProject] = React.useState<Project | null>(null);
   const [selectedProjectIds, setSelectedProjectIds] = React.useState<string[]>([]);
+  const [selectionMode, setSelectionMode] = React.useState(false);
+  const [openRowMenuId, setOpenRowMenuId] = React.useState<string | null>(null);
+  const [toolbarMenuOpen, setToolbarMenuOpen] = React.useState(false);
+
+  React.useEffect(() => {
+    const handleDocClick = () => {
+      setOpenRowMenuId(null);
+      setToolbarMenuOpen(false);
+    };
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setOpenRowMenuId(null);
+        setToolbarMenuOpen(false);
+      }
+    };
+    document.addEventListener('click', handleDocClick);
+    document.addEventListener('keydown', handleEsc);
+    return () => {
+      document.removeEventListener('click', handleDocClick);
+      document.removeEventListener('keydown', handleEsc);
+    };
+  }, []);
 
   const handleToggleSelectProject = (pid: string, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
@@ -225,6 +249,7 @@ export function ProjectsPage({
 
   const handleClearSelection = () => {
     setSelectedProjectIds([]);
+    setSelectionMode(false);
   };
 
   const handleExecuteBulkDelete = () => {
@@ -232,52 +257,51 @@ export function ProjectsPage({
     if (bulkDeleteProjects) {
       bulkDeleteProjects(selectedProjectIds);
       setSelectedProjectIds([]);
+      setSelectionMode(false);
     }
   };
 
   const renderFloatingBulkBar = (totalCount = selectedProjectIds.length, onSelectAll?: () => void, allSelected = false) => {
     if (selectedProjectIds.length === 0) return null;
     return (
-      <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 bg-base-surface/95 backdrop-blur-md border-2 border-base-accent shadow-2xl rounded-2xl px-5 py-3 flex items-center gap-4 flex-wrap animate-in slide-in-from-bottom-5 duration-200">
-        <div className="flex items-center gap-2">
-          <span className="w-2.5 h-2.5 rounded-full bg-base-accent animate-ping" />
-          <span className="text-xs font-condensed font-extrabold uppercase tracking-wider text-base-text">
-            {selectedProjectIds.length} Proyek Dipilih
-          </span>
-        </div>
+      <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 bg-base-surface border border-base-border2 shadow-modal rounded-xl px-4 py-2.5 flex items-center gap-3 flex-wrap">
+        <span className="text-xs font-semibold tabular-nums text-base-text whitespace-nowrap">
+          {selectedProjectIds.length} selected
+        </span>
 
-        <div className="h-4 w-[1px] bg-base-border" />
+        <div className="h-4 w-px bg-base-border" />
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
           {onSelectAll && (
             <button
               type="button"
               onClick={onSelectAll}
-              className="px-2.5 py-1 text-xs font-condensed font-bold uppercase tracking-wider bg-base-surface2 hover:bg-base-surface3 rounded-lg text-base-text border border-base-border transition cursor-pointer"
+              className="px-2.5 py-1.5 text-xs font-medium bg-base-surface2 hover:bg-base-surface3 rounded-lg text-base-text border border-base-border transition-colors cursor-pointer whitespace-nowrap"
             >
-              {allSelected ? 'Batal Pilih Semua' : `Pilih Semua (${totalCount})`}
+              {allSelected ? 'Deselect All' : `Select All (${totalCount})`}
             </button>
           )}
           <button
             type="button"
             onClick={handleClearSelection}
-            className="px-2.5 py-1 text-xs font-condensed font-bold uppercase tracking-wider text-base-muted hover:text-base-text transition cursor-pointer"
+            className="px-2.5 py-1.5 text-xs font-medium text-base-muted hover:text-base-text transition-colors cursor-pointer whitespace-nowrap"
           >
-            Batal
+            Cancel
           </button>
         </div>
 
-        <div className="h-4 w-[1px] bg-base-border" />
-
         {can('deleteProject') && (
-          <button
-            type="button"
-            onClick={handleExecuteBulkDelete}
-            className="px-4 py-1.5 bg-red-600 hover:bg-red-700 text-white rounded-xl text-xs font-condensed font-black uppercase tracking-wider flex items-center gap-2 shadow-md transition cursor-pointer active:scale-95"
-          >
-            <Trash2 className="w-4 h-4" />
-            <span>Hapus {selectedProjectIds.length} Proyek Sekaligus</span>
-          </button>
+          <>
+            <div className="h-4 w-px bg-base-border" />
+            <button
+              type="button"
+              onClick={handleExecuteBulkDelete}
+              className="px-3.5 py-1.5 bg-red-600 hover:bg-red-700 text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>Delete ({selectedProjectIds.length})</span>
+            </button>
+          </>
         )}
       </div>
     );
@@ -713,27 +737,27 @@ export function ProjectsPage({
         { wch: 20 }  // Customer
       ];
 
-      const guideHeaders = ['Nama Kolom', 'Wajib', 'Format/Tipe', 'Keterangan'];
+      const guideHeaders = ['Column Name', 'Required', 'Format/Type', 'Description'];
       const guideRows = [
-        ['Project Name', 'Ya', 'Teks', 'Nama project utama (misal: Austin Batam Project A)'],
-        ['Work Order', 'Ya', 'Teks', 'Nomor Work Order unik'],
-        ['Start Date', 'Ya', 'YYYY-MM-DD', 'Tanggal mulai project'],
-        ['Due Date', 'Ya', 'YYYY-MM-DD', 'Tanggal tenggat project'],
-        ['Category', 'Ya', 'Tray / Non-Tray', 'Kategori project ("Tray" atau "Non-Tray")'],
-        ['Location', 'Tidak', 'Teks', 'Lokasi pengerjaan project'],
-        ['Budget Hours', 'Tidak', 'Angka', 'Total budget man-hours project'],
-        ['Target Month', 'Tidak', 'YYYY-MM', 'Bulan target pengerjaan (misal: 2026-07)'],
-        ['Assembly Name', 'Ya', 'Teks', 'Nama assembly/grup di dalam project'],
-        ['Assembly Budget Hours', 'Tidak', 'Angka', 'Budget man-hours untuk assembly ini'],
-        ['Assembly Start', 'Tidak', 'YYYY-MM-DD', 'Opsional. Jika kosong, otomatis dihitung dari tanggal task termuda di assembly tsb'],
-        ['Assembly Finish', 'Tidak', 'YYYY-MM-DD', 'Opsional. Jika kosong, otomatis dihitung dari tanggal task terlambat di assembly tsb'],
-        ['Task Name', 'Ya', 'Teks', 'Nama task di dalam assembly'],
-        ['Is Milestone', 'Tidak', 'Yes / No', 'Apakah task ini berupa milestone (Yes jika ya, default No)'],
-        ['Task Start', 'Ya', 'YYYY-MM-DD', 'Tanggal mulai task'],
-        ['Task Finish', 'Ya', 'YYYY-MM-DD', 'Tanggal selesai task'],
-        ['Difficulty', 'Tidak', 'Angka', 'Bobot tingkat kesulitan task (default: 1)'],
-        ['GA Number', 'Tidak', 'Teks', 'Nomor identitas jenis produk/desain. Project dengan GA Number sama dianggap produk sejenis dengan material yang sama, walau nama project & client berbeda (misal: GA17733)'],
-        ['Customer', 'Tidak', 'Teks', 'Nama customer/end-user akhir dari project ini (contoh: PT Chevron Pacific, Rio Tinto, BHP). Bisa berbeda dengan Work Order yang merupakan nama perusahaan pemberi order langsung.']
+        ['Project Name', 'Yes', 'Text', 'Main project name (e.g., Austin Batam Project A)'],
+        ['Work Order', 'Yes', 'Text', 'Unique Work Order number'],
+        ['Start Date', 'Yes', 'YYYY-MM-DD', 'Project start date'],
+        ['Due Date', 'Yes', 'YYYY-MM-DD', 'Project due date'],
+        ['Category', 'Yes', 'Tray / Non-Tray', 'Project category ("Tray" or "Non-Tray")'],
+        ['Location', 'No', 'Text', 'Project workshop/site location'],
+        ['Budget Hours', 'No', 'Number', 'Total project budget man-hours'],
+        ['Target Month', 'No', 'YYYY-MM', 'Target execution month (e.g., 2026-07)'],
+        ['Assembly Name', 'Yes', 'Text', 'Assembly/group name within the project'],
+        ['Assembly Budget Hours', 'No', 'Number', 'Budget man-hours for this assembly'],
+        ['Assembly Start', 'No', 'YYYY-MM-DD', 'Optional. If empty, auto-calculated from the earliest task date in the assembly'],
+        ['Assembly Finish', 'No', 'YYYY-MM-DD', 'Optional. If empty, auto-calculated from the latest task date in the assembly'],
+        ['Task Name', 'Yes', 'Text', 'Task name inside the assembly'],
+        ['Is Milestone', 'No', 'Yes / No', 'Whether this task is a milestone (Yes if milestone, default No)'],
+        ['Task Start', 'Yes', 'YYYY-MM-DD', 'Task start date'],
+        ['Task Finish', 'Yes', 'YYYY-MM-DD', 'Task finish date'],
+        ['Difficulty', 'No', 'Number', 'Task difficulty weight (default: 1)'],
+        ['GA Number', 'No', 'Text', 'Product/design identity number. Projects with the same GA Number share standard product materials even with different project & client names (e.g., GA17733)'],
+        ['Customer', 'No', 'Text', 'End-customer name for this project (e.g., PT Chevron Pacific, Rio Tinto, BHP). May differ from Work Order / direct issuer.']
       ];
 
       const wb = XLSX.utils.book_new();
@@ -741,7 +765,7 @@ export function ProjectsPage({
       const wsData = [headers, ...sampleRows];
       const ws = XLSX.utils.aoa_to_sheet(wsData);
       ws['!cols'] = cols;
-      XLSX.utils.book_append_sheet(wb, ws, 'Template Import');
+      XLSX.utils.book_append_sheet(wb, ws, 'Import Template');
 
       const wsGuideData = [guideHeaders, ...guideRows];
       const wsGuide = XLSX.utils.aoa_to_sheet(wsGuideData);
@@ -751,7 +775,7 @@ export function ProjectsPage({
         { wch: 15 },
         { wch: 80 }
       ];
-      XLSX.utils.book_append_sheet(wb, wsGuide, 'Panduan');
+      XLSX.utils.book_append_sheet(wb, wsGuide, 'Guide');
 
       XLSX.writeFile(wb, 'Austin_Batam_Project_Template.xlsx');
     } catch (err: any) {
@@ -783,1249 +807,1029 @@ export function ProjectsPage({
   const countArchive = projects.filter(p => p.isArchived === true).length;
   const dynamicCategories = orgSettings?.projectCategories && orgSettings.projectCategories.length > 0 ? orgSettings.projectCategories : ['tray', 'nontray'];
 
-  const renderTabPills = () => (
-    <div className="flex flex-wrap bg-base-surface border border-base-border p-1.5 rounded-2xl shadow-xs self-start gap-1.5">
+  const activePendingProjects = projects.filter(p => !p.isArchived && (p.status === 'active' || p.status === 'pending' || p.status === 'on-hold'));
+
+  // Unified scope selection across all filter tabs
+  const tabBaseProjects = React.useMemo(() => {
+    if (projectFilterTab === 'current') return activePendingProjects;
+    if (projectFilterTab === 'completed') return projects.filter(p => p.status === 'completed' && !p.isArchived);
+    if (projectFilterTab === 'archive') return projects.filter(p => p.isArchived === true);
+
+    const isDynamicCat = dynamicCategories.some((cat: any) => {
+      const catKey = typeof cat === 'string' ? cat : (cat.key || cat.label || String(cat));
+      return catKey === projectFilterTab;
+    });
+    if (isDynamicCat) {
+      return projects.filter(p => p.category === projectFilterTab && p.status !== 'completed' && !p.isArchived);
+    }
+    return activePendingProjects;
+  }, [projects, projectFilterTab, dynamicCategories, activePendingProjects]);
+
+  const monthOptionsMap: Record<string, string> = {};
+  tabBaseProjects.forEach(p => {
+    if (p.due) {
+      const d = new Date(p.due + 'T00:00:00');
+      if (!isNaN(d.getTime())) {
+        const k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+        monthOptionsMap[k] = d.toLocaleDateString('en-GB', { month: 'short', year: 'numeric' });
+      }
+    }
+    if (p.start) {
+      const d = new Date(p.start + 'T00:00:00');
+      if (!isNaN(d.getTime())) {
+        const k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+        monthOptionsMap[k] = d.toLocaleDateString('en-GB', { month: 'short', year: 'numeric' });
+      }
+    }
+  });
+  const sortedMonthFilterKeys = Object.keys(monthOptionsMap).sort();
+
+  const rawFilteredProjects = tabBaseProjects
+    .filter(p => {
+      if (currentTabMonthFilter) {
+        const startStr = p.start || '';
+        const dueStr = p.due || '';
+        const matchesStart = startStr.slice(0, 7) === currentTabMonthFilter;
+        const matchesDue = dueStr.slice(0, 7) === currentTabMonthFilter;
+        const filterStart = `${currentTabMonthFilter}-01`;
+        const filterEnd = `${currentTabMonthFilter}-31`;
+        const spansFilter = Boolean(startStr && dueStr && startStr <= filterEnd && dueStr >= filterStart);
+        if (!matchesStart && !matchesDue && !spansFilter) return false;
+      }
+      return true;
+    })
+    .filter(p => {
+      if (!projectSearchQuery.trim()) return true;
+      const q = projectSearchQuery.toLowerCase();
+      return (
+        p.name.toLowerCase().includes(q) ||
+        p.client.toLowerCase().includes(q) ||
+        (p.customer && p.customer.toLowerCase().includes(q)) ||
+        (p.gaNumber && p.gaNumber.toLowerCase().includes(q))
+      );
+    });
+
+  const filteredProjects = [...rawFilteredProjects].sort((a, b) => {
+    if (projectSortBy === 'risk') {
+      const riskA = calcProjectRiskScore(a, {
+        timesheets: scopedTimesheetsForPage,
+        inspections,
+        problemReports,
+        materialProcessing: a.materialProcessing
+      });
+      const riskB = calcProjectRiskScore(b, {
+        timesheets: scopedTimesheetsForPage,
+        inspections,
+        problemReports,
+        materialProcessing: b.materialProcessing
+      });
+      if (riskB.score !== riskA.score) return riskB.score - riskA.score;
+      return (a.due || '9999-12-31').localeCompare(b.due || '9999-12-31');
+    }
+    if (projectSortBy === 'deadline') {
+      return (a.due || '9999-12-31').localeCompare(b.due || '9999-12-31');
+    }
+    if (projectSortBy === 'priority') {
+      const priorityWeight = { high: 3, medium: 2, low: 1 };
+      const weightA = priorityWeight[a.priority as keyof typeof priorityWeight] || 2;
+      const weightB = priorityWeight[b.priority as keyof typeof priorityWeight] || 2;
+      if (weightA !== weightB) return weightB - weightA;
+      return (a.due || '9999-12-31').localeCompare(b.due || '9999-12-31');
+    }
+    if (projectSortBy === 'alphabetical') {
+      return a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
+    }
+    return 0;
+  });
+
+  const areAllFilteredSelected = filteredProjects.length > 0 && filteredProjects.every(p => selectedProjectIds.includes(p.id));
+  const showSelectionColumn = can('deleteProject') && (selectionMode || selectedProjectIds.length > 0);
+
+  const handleToggleSelectAll = () => {
+    if (areAllFilteredSelected) {
+      const filteredSet = new Set(filteredProjects.map(p => p.id));
+      setSelectedProjectIds(prev => prev.filter(id => !filteredSet.has(id)));
+    } else {
+      const newIds = new Set([...selectedProjectIds, ...filteredProjects.map(p => p.id)]);
+      setSelectedProjectIds(Array.from(newIds));
+    }
+  };
+
+  // Compact summary metrics for the active scope
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const scopeCount = tabBaseProjects.length;
+  let overdueCount = 0;
+  let totalPctSum = 0;
+  let totalBudgetHours = 0;
+  let totalUsedHours = 0;
+
+  tabBaseProjects.forEach(p => {
+    totalPctSum += calcPct(p);
+    if (p.due && p.due < todayIso && p.status !== 'completed') {
+      overdueCount++;
+    }
+    if (p.budgetHours) {
+      totalBudgetHours += p.budgetHours;
+    }
+    totalUsedHours += getManHoursForWorkOrder(p.client, scopedTimesheetsForPage);
+  });
+  const avgProgress = scopeCount > 0 ? Math.round(totalPctSum / scopeCount) : 0;
+
+  const formatLoc = (loc?: string) => {
+    if (loc === 'workshop1') return 'W1';
+    if (loc === 'workshop2') return 'W2';
+    return loc || '';
+  };
+
+  const renderSegmentedTabs = () => (
+    <div className="flex flex-wrap items-center gap-1 bg-base-surface border border-base-border p-1 rounded-xl">
       <button
+        type="button"
         onClick={() => handleSetFilterTab('current')}
-        className={`px-4 py-2 rounded-xl text-sm font-condensed font-bold uppercase transition-all flex items-center gap-2 cursor-pointer ${
+        className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 ${
           projectFilterTab === 'current'
             ? 'bg-base-accent text-white shadow-xs'
-            : 'text-base-muted hover:text-base-text hover:bg-base-surface2/60'
+            : 'text-base-muted hover:text-base-text hover:bg-base-surface2'
         }`}
       >
         <span>Current</span>
-        <span className={`text-xs px-2 py-0.5 rounded-full font-mono font-bold ${
-          projectFilterTab === 'current' ? 'bg-white/20 text-white' : 'bg-base-surface2 text-base-muted'
-        }`}>
+        <span className={`font-mono tabular-nums text-[11px] ${projectFilterTab === 'current' ? 'text-white/85' : 'text-base-muted'}`}>
           {countCurrent}
         </span>
       </button>
+
       <button
+        type="button"
         onClick={() => handleSetFilterTab('completed')}
-        className={`px-4 py-2 rounded-xl text-sm font-condensed font-bold uppercase transition-all flex items-center gap-2 cursor-pointer ${
+        className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 ${
           projectFilterTab === 'completed'
             ? 'bg-base-accent text-white shadow-xs'
-            : 'text-base-muted hover:text-base-text hover:bg-base-surface2/60'
+            : 'text-base-muted hover:text-base-text hover:bg-base-surface2'
         }`}
       >
         <span>Completed</span>
-        <span className={`text-xs px-2 py-0.5 rounded-full font-mono font-bold ${
-          projectFilterTab === 'completed' ? 'bg-white/20 text-white' : 'bg-base-surface2 text-base-muted'
-        }`}>
+        <span className={`font-mono tabular-nums text-[11px] ${projectFilterTab === 'completed' ? 'text-white/85' : 'text-base-muted'}`}>
           {countCompleted}
         </span>
       </button>
+
       {dynamicCategories.map((cat: any) => {
         const catStr = typeof cat === 'string' ? cat : (cat.label || cat.key || String(cat));
         const catKey = typeof cat === 'string' ? cat : (cat.key || catStr);
         const catCount = projects.filter(p => p.category === catKey && p.status !== 'completed' && !p.isArchived).length;
+        const active = projectFilterTab === catKey;
         return (
           <button
+            type="button"
             key={catKey}
             onClick={() => handleSetFilterTab(catKey)}
-            className={`px-4 py-2 rounded-xl text-sm font-condensed font-bold uppercase transition-all flex items-center gap-2 cursor-pointer ${
-              projectFilterTab === catKey ? 'bg-base-accent text-white shadow-xs' : 'text-base-muted hover:text-base-text hover:bg-base-surface2/60'
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold capitalize transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 ${
+              active
+                ? 'bg-base-accent text-white shadow-xs'
+                : 'text-base-muted hover:text-base-text hover:bg-base-surface2'
             }`}
           >
             <span>{catStr}</span>
-            <span className={`text-xs px-2 py-0.5 rounded-full font-mono font-bold ${projectFilterTab === catKey ? 'bg-white/20 text-white' : 'bg-base-surface2 text-base-muted'}`}>
+            <span className={`font-mono tabular-nums text-[11px] ${active ? 'text-white/85' : 'text-base-muted'}`}>
               {catCount}
             </span>
           </button>
         );
       })}
+
       <button
+        type="button"
         onClick={() => handleSetFilterTab('archive')}
-        className={`px-4 py-2 rounded-xl text-sm font-condensed font-bold uppercase transition-all flex items-center gap-2 cursor-pointer ${
+        className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 ${
           projectFilterTab === 'archive'
             ? 'bg-base-accent text-white shadow-xs'
-            : 'text-base-muted hover:text-base-text hover:bg-base-surface2/60'
+            : 'text-base-muted hover:text-base-text hover:bg-base-surface2'
         }`}
       >
         <span>Archive</span>
-        <span className={`text-xs px-2 py-0.5 rounded-full font-mono font-bold ${
-          projectFilterTab === 'archive' ? 'bg-white/20 text-white' : 'bg-base-surface2 text-base-muted'
-        }`}>
+        <span className={`font-mono tabular-nums text-[11px] ${projectFilterTab === 'archive' ? 'text-white/85' : 'text-base-muted'}`}>
           {countArchive}
         </span>
       </button>
     </div>
   );
 
-  if (projectFilterTab === 'current') {
-    const activePendingProjects = projects.filter(p => !p.isArchived && (p.status === 'active' || p.status === 'pending' || p.status === 'on-hold'));
+  return (
+    <div className="space-y-4 animate-fade-in">
+      {/* Row 1: Tabs + Quiet Inline Summary Strip */}
+      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+        {renderSegmentedTabs()}
 
-    const monthOptionsMap: Record<string, string> = {};
-    activePendingProjects.forEach(p => {
-      if (p.due) {
-        const d = new Date(p.due + 'T00:00:00');
-        if (!isNaN(d.getTime())) {
-          const k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-          monthOptionsMap[k] = d.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
-        }
-      }
-      if (p.start) {
-        const d = new Date(p.start + 'T00:00:00');
-        if (!isNaN(d.getTime())) {
-          const k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-          monthOptionsMap[k] = d.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
-        }
-      }
-    });
-    const sortedMonthFilterKeys = Object.keys(monthOptionsMap).sort();
-
-    const rawFilteredProjects = activePendingProjects
-      .filter(p => {
-        if (currentTabMonthFilter) {
-          const startStr = p.start || '';
-          const dueStr = p.due || '';
-          const matchesStart = startStr.slice(0, 7) === currentTabMonthFilter;
-          const matchesDue = dueStr.slice(0, 7) === currentTabMonthFilter;
-
-          const filterStart = `${currentTabMonthFilter}-01`;
-          const filterEnd = `${currentTabMonthFilter}-31`;
-          const spansFilter = (startStr && dueStr && startStr <= filterEnd && dueStr >= filterStart);
-
-          if (!matchesStart && !matchesDue && !spansFilter) return false;
-        }
-        return true;
-      })
-      .filter(p => {
-        if (!projectSearchQuery.trim()) return true;
-        const q = projectSearchQuery.toLowerCase();
-        return (
-          p.name.toLowerCase().includes(q) ||
-          p.client.toLowerCase().includes(q) ||
-          (p.customer && p.customer.toLowerCase().includes(q)) ||
-          (p.gaNumber && p.gaNumber.toLowerCase().includes(q))
-        );
-      });
-
-    const filteredProjects = [...rawFilteredProjects].sort((a, b) => {
-      if (projectSortBy === 'risk') {
-        const riskA = calcProjectRiskScore(a, {
-          timesheets: scopedTimesheetsForPage,
-          inspections,
-          problemReports,
-          materialProcessing: a.materialProcessing
-        });
-        const riskB = calcProjectRiskScore(b, {
-          timesheets: scopedTimesheetsForPage,
-          inspections,
-          problemReports,
-          materialProcessing: b.materialProcessing
-        });
-        if (riskB.score !== riskA.score) {
-          return riskB.score - riskA.score; // High risk first
-        }
-        // Secondary sort by deadline
-        const dateA = a.due || '9999-12-31';
-        const dateB = b.due || '9999-12-31';
-        return dateA.localeCompare(dateB);
-      }
-      if (projectSortBy === 'deadline') {
-        const dateA = a.due || '9999-12-31';
-        const dateB = b.due || '9999-12-31';
-        return dateA.localeCompare(dateB);
-      }
-      if (projectSortBy === 'priority') {
-        const priorityWeight = { high: 3, medium: 2, low: 1 };
-        const weightA = priorityWeight[a.priority as keyof typeof priorityWeight] || 2;
-        const weightB = priorityWeight[b.priority as keyof typeof priorityWeight] || 2;
-        if (weightA !== weightB) {
-          return weightB - weightA; // High priority first
-        }
-        // Secondary sort by deadline
-        const dateA = a.due || '9999-12-31';
-        const dateB = b.due || '9999-12-31';
-        return dateA.localeCompare(dateB);
-      }
-      if (projectSortBy === 'alphabetical') {
-        return a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
-      }
-      return 0;
-    });
-
-    const areAllFilteredSelected = filteredProjects.length > 0 && filteredProjects.every(p => selectedProjectIds.includes(p.id));
-
-    const handleToggleSelectAll = () => {
-      if (areAllFilteredSelected) {
-        const filteredSet = new Set(filteredProjects.map(p => p.id));
-        setSelectedProjectIds(prev => prev.filter(id => !filteredSet.has(id)));
-      } else {
-        const newIds = new Set([...selectedProjectIds, ...filteredProjects.map(p => p.id)]);
-        setSelectedProjectIds(Array.from(newIds));
-      }
-    };
-
-    const todayIso = new Date().toISOString().slice(0, 10);
-    const totalActiveCount = activePendingProjects.length;
-    let overdueCount = 0;
-    let totalPctSum = 0;
-    let totalBudgetHours = 0;
-    let totalUsedHours = 0;
-
-    activePendingProjects.forEach(p => {
-      totalPctSum += calcPct(p);
-      if (p.due && p.due < todayIso && p.status !== 'completed') {
-        overdueCount++;
-      }
-      if (p.budgetHours) {
-        totalBudgetHours += p.budgetHours;
-      }
-      totalUsedHours += getManHoursForWorkOrder(p.client, scopedTimesheetsForPage);
-    });
-
-    const avgProgress = totalActiveCount > 0 ? Math.round(totalPctSum / totalActiveCount) : 0;
-
-    return (
-      <div className="space-y-6 animate-fade-in">
-        {renderTabPills()}
-
-        {/* Executive KPI Overview Cards */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5">
-          <div className="bg-base-surface border border-base-border rounded-xl p-4 shadow-xs flex items-center gap-3.5">
-            <div className="w-11 h-11 rounded-xl bg-base-accent/10 border border-base-accent/20 flex items-center justify-center text-base-accent shrink-0">
-              <Layers className="w-5 h-5" />
-            </div>
-            <div className="min-w-0">
-              <div className="text-2xl font-bold font-mono text-base-text leading-tight">{totalActiveCount}</div>
-              <div className="text-xs font-semibold text-base-muted mt-0.5">Active Schedules</div>
-            </div>
+        <div className="flex flex-wrap items-center bg-base-surface border border-base-border rounded-xl px-4 py-2 gap-x-5 gap-y-1.5 text-xs">
+          <div className="flex items-center gap-2">
+            <span className="text-base-muted">Projects</span>
+            <span className="font-mono tabular-nums font-bold text-base-text">{scopeCount}</span>
           </div>
-
-          <div className="bg-base-surface border border-base-border rounded-xl p-4 shadow-xs flex items-center gap-3.5">
-            <div className="w-11 h-11 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-600 shrink-0">
-              <TrendingUp className="w-5 h-5" />
-            </div>
-            <div className="min-w-0">
-              <div className="text-2xl font-bold font-mono text-emerald-600 leading-tight">{avgProgress}%</div>
-              <div className="text-xs font-semibold text-base-muted mt-0.5">Average Progress</div>
-            </div>
+          <span className="hidden sm:inline h-3.5 w-px bg-base-border" aria-hidden="true" />
+          <div className="flex items-center gap-2">
+            <span className="text-base-muted">Avg. Progress</span>
+            <span className="font-mono tabular-nums font-bold text-emerald-600 dark:text-emerald-400">{avgProgress}%</span>
           </div>
-
-          <div className="bg-base-surface border border-base-border rounded-xl p-4 shadow-xs flex items-center gap-3.5">
-            <div className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 ${
-              overdueCount > 0 
-                ? 'bg-rose-500/10 border border-rose-500/20 text-rose-500' 
-                : 'bg-emerald-500/10 border border-emerald-500/20 text-emerald-500'
-            }`}>
-              {overdueCount > 0 ? <AlertTriangle className="w-5 h-5" /> : <CheckCircle2 className="w-5 h-5" />}
-            </div>
-            <div className="min-w-0">
-              <div className={`text-2xl font-bold font-mono leading-tight ${overdueCount > 0 ? 'text-rose-500' : 'text-base-text'}`}>
-                {overdueCount}
+          {projectFilterTab !== 'completed' && projectFilterTab !== 'archive' && (
+            <>
+              <span className="hidden sm:inline h-3.5 w-px bg-base-border" aria-hidden="true" />
+              <div className="flex items-center gap-2">
+                <span className="text-base-muted">Overdue</span>
+                <span className={`font-mono tabular-nums font-bold ${overdueCount > 0 ? 'text-red-600 dark:text-red-400' : 'text-base-text'}`}>
+                  {overdueCount}
+                </span>
               </div>
-              <div className="text-xs font-semibold text-base-muted mt-0.5">
-                {overdueCount > 0 ? 'Overdue Due Dates' : 'All Dates On Track'}
-              </div>
-            </div>
-          </div>
-
-          <div className="bg-base-surface border border-base-border rounded-xl p-4 shadow-xs flex items-center gap-3.5">
-            <div className="w-11 h-11 rounded-xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-blue-500 shrink-0">
-              <Clock className="w-5 h-5" />
-            </div>
-            <div className="min-w-0">
-              <div className="text-2xl font-bold font-mono text-base-text leading-tight">{Math.round(totalUsedHours)}h</div>
-              <div className="text-xs font-semibold text-base-muted mt-0.5">
-                {totalBudgetHours > 0 ? `Logged of ${Math.round(totalBudgetHours)}h Plan` : 'Man-Hours Logged'}
-              </div>
-            </div>
+            </>
+          )}
+          <span className="hidden sm:inline h-3.5 w-px bg-base-border" aria-hidden="true" />
+          <div className="flex items-center gap-2">
+            <span className="text-base-muted">Hours</span>
+            <span className="font-mono tabular-nums font-bold text-base-text">
+              {Math.round(totalUsedHours)}h
+              {totalBudgetHours > 0 ? <span className="text-base-muted font-normal"> / {Math.round(totalBudgetHours)}h</span> : null}
+            </span>
           </div>
         </div>
+      </div>
 
-        <div className="flex justify-between items-center flex-wrap gap-4">
-          <div className="flex items-center gap-4 flex-wrap flex-1 min-w-[280px]">
-            <h2 className="font-condensed font-extrabold text-xl uppercase tracking-wider text-base-text">
-              Current <span className="text-base-accent">Schedules</span>
-            </h2>
-
-            {/* Interactive View Toggle: List vs Radial Gauge */}
-            <div className="relative flex bg-base-surface border border-base-border rounded-xl p-1 shadow-xs select-none">
+      {/* Row 2: Unified Single-Line Toolbar */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2 flex-1 min-w-0">
+          {/* Search Input */}
+          <div id="project-search-container" className="relative w-full sm:w-64 md:w-72">
+            <span className="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none text-base-muted">
+              <Search className="h-4 w-4" />
+            </span>
+            <input
+              id="current-projects-search-input"
+              type="text"
+              value={projectSearchQuery}
+              onChange={(e) => setProjectSearchQuery(e.target.value)}
+              placeholder="Search project, WO, customer..."
+              className="w-full pl-9 pr-8 py-2 bg-base-surface border border-base-border rounded-xl text-sm select-text focus:border-base-accent outline-none text-base-text placeholder:text-base-muted/70 transition-colors"
+            />
+            {projectSearchQuery && (
               <button
-                onClick={() => handleSetViewMode('list')}
-                className={`relative z-10 flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-condensed font-bold uppercase tracking-wider transition-colors duration-200 cursor-pointer ${
-                  viewMode === 'list'
-                    ? 'text-white font-extrabold'
-                    : 'text-base-muted hover:text-base-text'
-                }`}
-                title="Standard List View"
+                type="button"
+                id="current-projects-clear-search-btn"
+                onClick={() => setProjectSearchQuery('')}
+                className="absolute inset-y-0 right-0 flex items-center pr-2.5 text-base-muted hover:text-base-text cursor-pointer"
+                title="Clear search"
+                aria-label="Clear search"
               >
-                {viewMode === 'list' && (
-                  <motion.div
-                    layoutId="activeTabPill"
-                    className="absolute inset-0 bg-base-accent rounded-lg -z-10 shadow-xs"
-                    transition={{ type: 'spring', stiffness: 380, damping: 30 }}
-                  />
-                )}
-                <List className="h-4 w-4" />
-                <span>List</span>
+                <X className="w-3.5 h-3.5" />
               </button>
-              <button
-                onClick={() => handleSetViewMode('radial')}
-                className={`relative z-10 flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-condensed font-bold uppercase tracking-wider transition-colors duration-200 cursor-pointer ${
-                  viewMode === 'radial'
-                    ? 'text-white font-extrabold'
-                    : 'text-base-muted hover:text-base-text'
-                }`}
-                title="Radial Gauge Visualization"
-              >
-                {viewMode === 'radial' && (
-                  <motion.div
-                    layoutId="activeTabPill"
-                    className="absolute inset-0 bg-base-accent rounded-lg -z-10 shadow-xs"
-                    transition={{ type: 'spring', stiffness: 380, damping: 30 }}
-                  />
-                )}
-                <Gauge className="h-4 w-4" />
-                <span>Radial Gauge</span>
-              </button>
-              <button
-                onClick={() => handleSetViewMode('cost')}
-                className={`relative z-10 flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-condensed font-bold uppercase tracking-wider transition-colors duration-200 cursor-pointer ${
-                  viewMode === 'cost'
-                    ? 'text-white font-extrabold'
-                    : 'text-base-muted hover:text-base-text'
-                }`}
-                title="Job Order Cost Control & Financial Sheet"
-              >
-                {viewMode === 'cost' && (
-                  <motion.div
-                    layoutId="activeTabPill"
-                    className="absolute inset-0 bg-base-accent rounded-lg -z-10 shadow-xs"
-                    transition={{ type: 'spring', stiffness: 380, damping: 30 }}
-                  />
-                )}
-                <DollarSign className="h-4 w-4" />
-                <span>Cost Sheet</span>
-              </button>
-            </div>
-
-            {/* Real-time Search Box */}
-            <div id="project-search-container" className="relative w-full sm:max-w-xs md:max-w-sm">
-              <span className="absolute inset-y-0 left-0 flex items-center pl-3.5 pointer-events-none text-base-muted">
-                <Search className="h-4 w-4" />
-              </span>
-              <input
-                id="current-projects-search-input"
-                type="text"
-                value={projectSearchQuery}
-                onChange={(e) => setProjectSearchQuery(e.target.value)}
-                placeholder="Search name, client, WO..."
-                className="w-full pl-10 pr-8 py-2 bg-base-surface border border-base-border rounded-xl text-sm select-text focus:border-base-accent outline-none text-base-text font-medium placeholder:text-base-muted/70 transition-colors"
-              />
-              {projectSearchQuery && (
-                <button
-                  id="current-projects-clear-search-btn"
-                  onClick={() => setProjectSearchQuery('')}
-                  className="absolute inset-y-0 right-0 flex items-center pr-3 text-base-muted hover:text-base-text cursor-pointer font-bold text-xs"
-                  title="Clear search"
-                >
-                  ✕
-                </button>
-              )}
-            </div>
-
-            {/* Months Drop-down Filter */}
-            <div className="relative">
-              <select
-                id="current-projects-month-select"
-                value={currentTabMonthFilter}
-                onChange={(e) => setCurrentTabMonthFilter(e.target.value)}
-                className="pl-3.5 pr-8 py-2 bg-base-surface border border-base-border rounded-xl text-xs font-condensed font-bold uppercase tracking-wider cursor-pointer outline-none focus:border-base-accent text-base-text hover:border-base-accent/50 transition-colors"
-                title="Filter projects by month"
-              >
-                <option value="">All Months</option>
-                {sortedMonthFilterKeys.map(k => (
-                  <option key={k} value={k} className="font-sans normal-case text-sm">
-                    {monthOptionsMap[k]}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {/* Sort Drop-down Filter */}
-            <div className="relative flex items-center gap-1">
-              <select
-                id="current-projects-sort-select"
-                value={projectSortBy}
-                onChange={(e: any) => handleSetSortBy(e.target.value)}
-                className="pl-3.5 pr-8 py-2 bg-base-surface border border-base-border rounded-xl text-xs font-condensed font-bold uppercase tracking-wider cursor-pointer outline-none focus:border-base-accent text-base-text hover:border-base-accent/50 transition-colors"
-                title="Sort projects by"
-              >
-                <option value="deadline">📅 Sort: Deadline</option>
-                <option value="risk">🔥 Sort: Risk Score</option>
-                <option value="priority">⚠️ Sort: Priority</option>
-                <option value="alphabetical">🔤 Sort: Alphabetical</option>
-              </select>
-            </div>
+            )}
           </div>
 
-          {can('addProject') && (
-            <div className="flex gap-2.5">
+          {/* Month Filter */}
+          <select
+            id="current-projects-month-select"
+            value={currentTabMonthFilter}
+            onChange={(e) => setCurrentTabMonthFilter(e.target.value)}
+            className="px-3 py-2 bg-base-surface border border-base-border rounded-xl text-xs font-medium cursor-pointer outline-none focus:border-base-accent text-base-text hover:border-base-border2 transition-colors"
+            title="Filter projects by month"
+          >
+            <option value="">All Months</option>
+            {sortedMonthFilterKeys.map(k => (
+              <option key={k} value={k}>
+                {monthOptionsMap[k]}
+              </option>
+            ))}
+          </select>
+
+          {/* Sort Filter */}
+          <select
+            id="current-projects-sort-select"
+            value={projectSortBy}
+            onChange={(e: any) => handleSetSortBy(e.target.value)}
+            className="px-3 py-2 bg-base-surface border border-base-border rounded-xl text-xs font-medium cursor-pointer outline-none focus:border-base-accent text-base-text hover:border-base-border2 transition-colors"
+            title="Sort projects by"
+          >
+            <option value="deadline">Sort: Deadline</option>
+            <option value="risk">Sort: Risk Score</option>
+            <option value="priority">Sort: Priority</option>
+            <option value="alphabetical">Sort: Name (A–Z)</option>
+          </select>
+        </div>
+
+        {/* Right Controls: View Switcher + Secondary Menu + Primary CTA */}
+        <div className="flex items-center gap-2 shrink-0 flex-wrap">
+          <div className="flex items-center bg-base-surface border border-base-border rounded-xl p-1 select-none">
+            <button
+              type="button"
+              onClick={() => handleSetViewMode('list')}
+              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                viewMode === 'list'
+                  ? 'bg-base-surface2 text-base-text border border-base-border'
+                  : 'text-base-muted hover:text-base-text border border-transparent'
+              }`}
+              title="Table List View"
+            >
+              <List className="h-3.5 w-3.5" />
+              <span>List</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleSetViewMode('radial')}
+              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                viewMode === 'radial'
+                  ? 'bg-base-surface2 text-base-text border border-base-border'
+                  : 'text-base-muted hover:text-base-text border border-transparent'
+              }`}
+              title="Progress Cards View"
+            >
+              <Gauge className="h-3.5 w-3.5" />
+              <span>Cards</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleSetViewMode('cost')}
+              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                viewMode === 'cost'
+                  ? 'bg-base-surface2 text-base-text border border-base-border'
+                  : 'text-base-muted hover:text-base-text border border-transparent'
+              }`}
+              title="Job Order Cost Sheet"
+            >
+              <DollarSign className="h-3.5 w-3.5" />
+              <span>Cost</span>
+            </button>
+          </div>
+
+          {projectFilterTab === 'archive' && (
+            <button
+              type="button"
+              onClick={() => setColdStorageOpen(true)}
+              className="flex items-center gap-1.5 px-3 py-2 bg-base-surface hover:bg-base-surface2 border border-base-border rounded-xl text-xs font-semibold text-base-text transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <Archive className="h-3.5 w-3.5 text-base-muted" />
+              <span>Cold Storage</span>
+            </button>
+          )}
+
+          {/* Hidden Excel Upload Input */}
+          <input
+            type="file"
+            id="project-excel-input-file"
+            accept=".xlsx,.xls"
+            onChange={handleFileChange}
+            className="hidden"
+          />
+
+          {/* Secondary Actions Overflow Menu */}
+          {(can('addProject') || can('deleteProject') || can('exportData')) && (
+            <div className="relative" onClick={(e) => e.stopPropagation()}>
               <button
-                onClick={triggerExcelUpload}
-                className="px-4 py-2 bg-emerald-500/10 hover:bg-emerald-500 hover:text-white border border-emerald-500/25 text-emerald-600 rounded-xl text-xs font-condensed font-bold uppercase tracking-wider cursor-pointer transition-all flex items-center gap-2 shadow-xs"
-                title="Import projects with custom Excel sheet"
+                type="button"
+                onClick={() => setToolbarMenuOpen(prev => !prev)}
+                className={`p-2 rounded-xl border transition-colors cursor-pointer ${
+                  selectionMode
+                    ? 'bg-base-accent/10 border-base-accent/40 text-base-accent'
+                    : 'bg-base-surface hover:bg-base-surface2 border-base-border text-base-muted hover:text-base-text'
+                }`}
+                title="More project actions"
+                aria-label="More project actions"
               >
-                <Upload className="h-4 w-4" />
-                <span>Import Excel</span>
-              </button>
-              <input
-                type="file"
-                id="project-excel-input-file"
-                accept=".xlsx,.xls"
-                onChange={handleFileChange}
-                className="hidden"
-              />
-              <button
-                onClick={openAddProject}
-                className="px-4 py-2 bg-base-accent hover:opacity-95 text-white rounded-xl text-xs font-condensed font-bold uppercase tracking-wider cursor-pointer transition-all flex items-center gap-2 shadow-xs"
-              >
-                <Plus className="h-4 w-4" />
-                <span>Add project</span>
+                <MoreHorizontal className="h-4 w-4" />
               </button>
 
-              {can('deleteProject') && filteredProjects.length > 0 && (
-                <button
-                  type="button"
-                  onClick={handleToggleSelectAll}
-                  className={`px-3 py-2 rounded-xl text-xs font-condensed font-bold uppercase tracking-wider cursor-pointer transition-all flex items-center gap-1.5 border shadow-xs ${
-                    areAllFilteredSelected
-                      ? 'bg-base-accent text-white dark:text-black border-base-accent'
-                      : selectedProjectIds.length > 0
-                      ? 'bg-base-accent/15 text-base-accent border-base-accent/40'
-                      : 'bg-base-surface hover:bg-base-surface2 text-base-muted hover:text-base-text border-base-border'
-                  }`}
-                  title="Pilih semua proyek yang ditampilkan untuk aksi massal"
-                >
-                  <CheckSquare className="h-4 w-4" />
-                  <span>{selectedProjectIds.length > 0 ? `${selectedProjectIds.length} Dipilih` : 'Pilih Banyak'}</span>
-                </button>
+              {toolbarMenuOpen && (
+                <div className="absolute right-0 mt-1.5 w-52 bg-base-surface border border-base-border2 rounded-xl shadow-modal py-1.5 z-40">
+                  {can('exportData') && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setToolbarMenuOpen(false);
+                        exportProjectsCSV(projects, timesheets, wireLogs, consumptionLogs);
+                      }}
+                      className="w-full px-3.5 py-2 text-left text-xs font-medium text-base-text hover:bg-base-surface2 flex items-center gap-2.5 cursor-pointer transition-colors"
+                    >
+                      <Download className="w-3.5 h-3.5 text-base-accent" />
+                      <span>Export Projects CSV</span>
+                    </button>
+                  )}
+                  {can('addProject') && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setToolbarMenuOpen(false);
+                          triggerExcelUpload();
+                        }}
+                        className="w-full px-3.5 py-2 text-left text-xs font-medium text-base-text hover:bg-base-surface2 flex items-center gap-2.5 cursor-pointer transition-colors"
+                      >
+                        <Upload className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                        <span>Import from Excel</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setToolbarMenuOpen(false);
+                          handleDownloadTemplate();
+                        }}
+                        className="w-full px-3.5 py-2 text-left text-xs font-medium text-base-text hover:bg-base-surface2 flex items-center gap-2.5 cursor-pointer transition-colors"
+                      >
+                        <Download className="w-3.5 h-3.5 text-base-muted" />
+                        <span>Download Excel Template</span>
+                      </button>
+                    </>
+                  )}
+                  {can('deleteProject') && filteredProjects.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setToolbarMenuOpen(false);
+                        if (selectionMode) {
+                          handleClearSelection();
+                        } else {
+                          setSelectionMode(true);
+                        }
+                      }}
+                      className="w-full px-3.5 py-2 text-left text-xs font-medium text-base-text hover:bg-base-surface2 flex items-center gap-2.5 cursor-pointer transition-colors"
+                    >
+                      <CheckSquare className="w-3.5 h-3.5 text-base-muted" />
+                      <span>{selectionMode ? 'Exit Multi-Select' : 'Select Multiple'}</span>
+                    </button>
+                  )}
+                </div>
               )}
             </div>
           )}
+
+          {/* Single Primary CTA */}
+          {can('addProject') && projectFilterTab !== 'archive' && projectFilterTab !== 'completed' && (
+            <button
+              type="button"
+              onClick={openAddProject}
+              className="px-4 py-2 bg-base-accent hover:bg-base-accent2 text-white rounded-xl text-xs font-semibold cursor-pointer transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0"
+            >
+              <Plus className="h-4 w-4" />
+              <span>New Project</span>
+            </button>
+          )}
         </div>
+      </div>
 
-        {/* List current active cards */}
-        {viewMode === 'cost' ? (
-          <ProjectCostSheetView
-            projects={filteredProjects}
-            timesheets={timesheets || scopedTimesheetsForPage}
-            wireLogs={wireLogs || []}
-            consumptionLogs={consumptionLogs || []}
-            employees={useAppStore.getState().employees}
-            materials={useAppStore.getState().materials}
-            onOpenSpotlight={(pid) => {
-              if (setSpotlightProjectId && setSpotlightOpen) {
-                setSpotlightProjectId(pid);
-                setSpotlightOpen(true);
-              }
-            }}
-            onUpdateProject={onUpdateProject}
-          />
-        ) : viewMode === 'radial' ? (
-          <div className="bg-base-surface border border-base-border rounded-xl p-6 shadow-xs space-y-5">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-base-border/50 pb-4">
-              <div className="space-y-1">
-                <h3 className="font-condensed font-extrabold text-lg uppercase tracking-wider text-base-text flex items-center gap-2">
-                  <Gauge className="h-5 w-5 text-base-accent" />
-                  Radial Gauge Visualization
-                </h3>
-                <p className="text-xs text-base-muted2">
-                  High-level radial gauge analytics visualizing overall completion progress across filtered projects.
-                </p>
-              </div>
-              <div className="text-xs font-condensed font-bold text-base-muted uppercase tracking-wider">
-                Total Projects: <span className="text-base-accent font-black">{filteredProjects.length}</span>
-              </div>
-            </div>
-
-            {filteredProjects.length === 0 ? (
-              <div className="py-14 px-6 text-center bg-base-surface border border-dashed border-base-border rounded-2xl space-y-4 shadow-xs">
-                <div className="w-14 h-14 mx-auto rounded-2xl bg-base-accent/10 border border-base-accent/20 flex items-center justify-center text-base-accent">
-                  {activePendingProjects.length === 0 ? <Layers className="w-7 h-7" /> : <Search className="w-6 h-6" />}
-                </div>
-                <div className="space-y-1.5 max-w-md mx-auto">
-                  <h3 className="font-condensed font-black uppercase tracking-wider text-base text-base-text">
-                    {activePendingProjects.length === 0
-                      ? 'Belum Ada Proyek Aktif'
-                      : 'Tidak Ada Proyek yang Cocok'}
-                  </h3>
-                  <p className="text-xs text-base-muted leading-relaxed">
-                    {activePendingProjects.length === 0
-                      ? 'Mulai pantau jadwal fabrikasi, WBS assembly, man-hours, dan progres lapangan dengan membuat proyek pertama atau mengimpor jadwal dari Excel.'
-                      : 'Tidak ditemukan proyek yang sesuai dengan kata kunci pencarian atau filter bulan yang dipilih.'}
-                  </p>
-                </div>
-                <div className="flex flex-wrap gap-2.5 justify-center pt-1">
-                  {activePendingProjects.length === 0 ? (
-                    can('addProject') && (
-                      <>
-                        <button
-                          onClick={openAddProject}
-                          className="px-4 py-2.5 bg-base-accent hover:opacity-95 text-white rounded-xl text-xs font-condensed font-bold uppercase tracking-wider cursor-pointer transition-all flex items-center gap-2 shadow-sm"
-                        >
-                          <Plus className="h-4 w-4" />
-                          <span>Buat Proyek Pertama</span>
-                        </button>
-                        <button
-                          onClick={triggerExcelUpload}
-                          className="px-4 py-2.5 bg-emerald-500/10 hover:bg-emerald-500 hover:text-white border border-emerald-500/25 text-emerald-600 rounded-xl text-xs font-condensed font-bold uppercase tracking-wider cursor-pointer transition-all flex items-center gap-2"
-                        >
-                          <Upload className="h-4 w-4" />
-                          <span>Import Excel</span>
-                        </button>
-                      </>
-                    )
-                  ) : (
-                    <>
-                      {projectSearchQuery && (
-                        <button
-                          onClick={() => setProjectSearchQuery('')}
-                          className="px-3.5 py-2 bg-base-surface2 border border-base-border text-xs rounded-xl text-base-text hover:bg-base-surface3 cursor-pointer font-condensed font-bold uppercase tracking-wider transition-all"
-                        >
-                          Hapus Pencarian
-                        </button>
-                      )}
-                      {currentTabMonthFilter && (
-                        <button
-                          onClick={() => setCurrentTabMonthFilter('')}
-                          className="px-3.5 py-2 bg-base-surface2 border border-base-border text-xs rounded-xl text-base-text hover:bg-base-surface3 cursor-pointer font-condensed font-bold uppercase tracking-wider transition-all"
-                        >
-                          Tampilkan Semua Bulan
-                        </button>
-                      )}
-                    </>
-                  )}
-                </div>
-              </div>
+      {/* Main Content Area */}
+      {viewMode === 'cost' ? (
+        <ProjectCostSheetView
+          projects={filteredProjects}
+          timesheets={timesheets || scopedTimesheetsForPage}
+          wireLogs={wireLogs || []}
+          consumptionLogs={consumptionLogs || []}
+          employees={useAppStore.getState().employees}
+          materials={useAppStore.getState().materials}
+          onOpenSpotlight={(pid) => {
+            if (setSpotlightProjectId && setSpotlightOpen) {
+              setSpotlightProjectId(pid);
+              setSpotlightOpen(true);
+            }
+          }}
+          onUpdateProject={onUpdateProject}
+        />
+      ) : filteredProjects.length === 0 ? (
+        <div className="py-14 px-6 text-center bg-base-surface border border-base-border rounded-xl space-y-3">
+          <div className="w-12 h-12 mx-auto rounded-xl bg-base-surface2 border border-base-border flex items-center justify-center text-base-muted">
+            {tabBaseProjects.length === 0 ? <FolderOpen className="w-5 h-5" /> : <Search className="w-5 h-5" />}
+          </div>
+          <div className="space-y-1 max-w-md mx-auto">
+            <h3 className="text-sm font-semibold text-base-text">
+              {tabBaseProjects.length === 0 ? 'No projects in this view' : 'No matching projects'}
+            </h3>
+            <p className="text-xs text-base-muted leading-relaxed">
+              {tabBaseProjects.length === 0
+                ? 'Create a project or import a schedule workbook to start tracking tasks and man-hours.'
+                : 'No projects match your current search or month filter.'}
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2 justify-center pt-1">
+            {tabBaseProjects.length === 0 ? (
+              can('addProject') && projectFilterTab !== 'completed' && projectFilterTab !== 'archive' && (
+                <>
+                  <button
+                    type="button"
+                    onClick={openAddProject}
+                    className="px-4 py-2 bg-base-accent hover:bg-base-accent2 text-white rounded-xl text-xs font-semibold cursor-pointer transition-colors flex items-center gap-1.5"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    <span>New Project</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={triggerExcelUpload}
+                    className="px-4 py-2 bg-base-surface2 hover:bg-base-surface3 border border-base-border text-base-text rounded-xl text-xs font-semibold cursor-pointer transition-colors flex items-center gap-1.5"
+                  >
+                    <Upload className="h-3.5 w-3.5" />
+                    <span>Import Excel</span>
+                  </button>
+                </>
+              )
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-                {filteredProjects.map(p => {
-                  const pct = calcPct(p);
-                  const taskCounts = calcTaskCounts(p);
-                  const todayStr = new Date().toISOString().slice(0, 10);
-                  const isOverdue = p.due && p.due < todayStr && p.status !== 'completed';
-                  
-                  const gaugeColor = pct >= 100 
-                    ? '#10b981' 
-                    : isOverdue 
-                    ? '#f43f5e' 
-                    : p.status === 'active' 
-                    ? '#3b82f6' 
-                    : '#f59e0b';
-
-                  return (
-                    <div
-                      key={p.id}
-                      onClick={() => {
-                        setSpotlightProjectId(p.id);
-                        setSpotlightOpen(true);
-                      }}
-                      className={`bg-base-surface hover:bg-base-surface2/40 border p-5 rounded-2xl shadow-xs hover:shadow-card transition-all cursor-pointer group flex flex-col justify-between text-left relative overflow-hidden space-y-3.5 ${
-                        selectedProjectIds.includes(p.id) ? 'ring-2 ring-base-accent border-base-accent bg-base-accent/5' : 'border-base-border hover:border-base-accent/60'
-                      }`}
-                    >
-                      {/* Top Bar Info */}
-                      <div className="w-full flex items-center justify-between gap-2">
-                        <div className="min-w-0 flex items-center gap-1.5 truncate">
-                          {can('deleteProject') && (
-                            <input
-                              type="checkbox"
-                              checked={selectedProjectIds.includes(p.id)}
-                              onChange={(e) => handleToggleSelectProject(p.id, e as any)}
-                              onClick={(e) => e.stopPropagation()}
-                              className="w-4 h-4 rounded border-base-border text-base-accent cursor-pointer accent-base-accent mr-1 shrink-0"
-                              title="Pilih proyek untuk aksi massal"
-                            />
-                          )}
-                          <span className="text-xs font-mono font-bold text-base-blue uppercase tracking-wide truncate max-w-[150px]" title={p.client}>
-                            {p.client || 'WO N/A'}
-                          </span>
-                          {p.customer && (
-                            <span className="text-xs font-semibold text-emerald-600 truncate max-w-[120px]" title={p.customer}>
-                              • {p.customer}
-                            </span>
-                          )}
-                        </div>
-                        <span
-                          className="px-2.5 py-0.5 rounded-full border text-xs uppercase font-bold tracking-wider shrink-0"
-                          style={{
-                            backgroundColor: p.status === 'completed' ? '#10b98115' : p.status === 'active' ? '#3b82f615' : '#f59e0b15',
-                            color: p.status === 'completed' ? '#10b981' : p.status === 'active' ? '#3b82f6' : '#f59e0b',
-                            borderColor: p.status === 'completed' ? '#10b98130' : p.status === 'active' ? '#3b82f630' : '#f59e0b30'
-                          }}
-                        >
-                          {p.status}
-                        </span>
-                      </div>
-
-                      {/* Project Title */}
-                      <h4 className="font-condensed font-bold text-base text-base-text group-hover:text-base-accent transition-colors line-clamp-2 leading-snug w-full" title={p.name}>
-                        {highlightText(p.name, projectSearchQuery)}
-                      </h4>
-
-                      {/* Radial Gauge Chart Container */}
-                      <div className="relative w-36 h-36 min-w-[144px] min-h-[144px] flex items-center justify-center my-1 mx-auto" style={{ width: 144, height: 144 }}>
-                        <ResponsiveContainer width="100%" height="100%" minWidth={144} minHeight={144}>
-                          <RadialBarChart
-                            cx="50%"
-                            cy="50%"
-                            innerRadius="72%"
-                            outerRadius="100%"
-                            barSize={12}
-                            data={[{ name: p.name, value: pct, fill: gaugeColor }]}
-                            startAngle={90}
-                            endAngle={-270}
-                          >
-                            <PolarAngleAxis type="number" domain={[0, 100]} angleAxisId={0} tick={false} />
-                            <RadialBar
-                              background={{ fill: 'var(--border)', opacity: 0.3 }}
-                              dataKey="value"
-                              cornerRadius={8}
-                            />
-                          </RadialBarChart>
-                        </ResponsiveContainer>
-
-                        {/* Center Overlay Text */}
-                        <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                          <span className="font-condensed font-black text-3xl tracking-tight text-base-text group-hover:scale-105 transition-transform">
-                            {pct}%
-                          </span>
-                          <span className="text-xs font-condensed font-bold text-base-muted uppercase tracking-wider">
-                            {pct >= 100 ? 'COMPLETE' : 'PROGRESS'}
-                          </span>
-                        </div>
-                      </div>
-
-                      {/* Project Meta Details */}
-                      <div className="w-full space-y-2.5 border-t border-base-border/60 pt-3">
-                        <div className="flex items-center justify-between text-xs text-base-muted">
-                          <span className="font-mono font-bold text-base-text bg-base-surface2/70 px-2.5 py-1 rounded-lg border border-base-border/50">
-                            {taskCounts.done}/{taskCounts.total} Tasks
-                          </span>
-                          <span className={`font-mono text-xs ${isOverdue ? 'text-rose-500 font-bold bg-rose-500/10 px-2.5 py-1 rounded-lg border border-rose-500/20' : 'text-base-muted2'}`}>
-                            {p.due ? `Due: ${p.due}` : 'No Due Date'}
-                          </span>
-                        </div>
-
-                        {/* Location & Risk Badges */}
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          <span className="text-xs font-condensed font-bold uppercase tracking-wider text-base-muted2 px-2.5 py-1 rounded-lg bg-base-surface2 border border-base-border">
-                            {p.location === 'workshop1' ? 'Workshop 1' : p.location === 'workshop2' ? 'Workshop 2' : p.location || 'All Locs'}
-                          </span>
-                          {(() => {
-                            const risk = calcProjectRiskScore(p, {
-                              timesheets: scopedTimesheetsForPage,
-                              inspections,
-                              problemReports,
-                              materialProcessing: p.materialProcessing,
-                            });
-                            if (p.status === 'completed' || p.isArchived) return null;
-                            const badgeClass = getRiskBadgeClasses(risk.score);
-                            return (
-                              <span 
-                                className={`text-xs font-condensed font-bold uppercase tracking-wider px-2.5 py-1 rounded-lg border cursor-help ${badgeClass}`}
-                                title={`Risk Score: ${risk.score}/100\n${risk.reasons.length > 0 ? risk.reasons.map(r => `• ${r}`).join('\n') : 'Risiko rendah'}`}
-                              >
-                                Risk: {risk.score}
-                              </span>
-                            );
-                          })()}
-                          {isOverdue && (
-                            <span className="text-xs font-condensed font-bold uppercase tracking-wider text-rose-500 bg-rose-500/10 px-2.5 py-1 rounded-lg border border-rose-500/20">
-                              Overdue
-                            </span>
-                          )}
-                        </div>
-
-                        {/* Quick Action Footer */}
-                        <div className="pt-2 border-t border-base-border/40 flex items-center gap-1.5 w-full" onClick={(e) => e.stopPropagation()}>
-                          <button
-                            onClick={() => { setSpotlightProjectId(p.id); setSpotlightOpen(true); }}
-                            className="flex-1 flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold font-condensed uppercase tracking-wider bg-base-surface2 hover:bg-base-surface3 text-base-text border border-base-border/80 transition-colors"
-                            title="Open Project Details"
-                          >
-                            <BookOpen className="w-3.5 h-3.5" />
-                            <span>Detail</span>
-                          </button>
-                          {can('addAssembly') && (
-                            <button
-                              onClick={() => openAssemblyAddForm(p.id)}
-                              className="flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold font-condensed uppercase tracking-wider bg-base-surface2 hover:bg-base-surface3 text-base-text border border-base-border/80 transition-colors"
-                              title="Add Assembly"
-                            >
-                              <Plus className="w-3.5 h-3.5" />
-                              <span>Assy</span>
-                            </button>
-                          )}
-                          {can('editProject') && (
-                            <button
-                              onClick={() => openEditProjectForm(p.id)}
-                              className="p-1.5 rounded-lg text-xs bg-base-surface2 hover:bg-base-surface3 text-base-muted hover:text-base-accent border border-base-border/80 transition-colors"
-                              title="Edit Project"
-                            >
-                              <Edit className="w-3.5 h-3.5" />
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
+              <>
+                {projectSearchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setProjectSearchQuery('')}
+                    className="px-3.5 py-2 bg-base-surface2 border border-base-border text-xs rounded-xl text-base-text hover:bg-base-surface3 cursor-pointer font-medium transition-colors"
+                  >
+                    Clear search
+                  </button>
+                )}
+                {currentTabMonthFilter && (
+                  <button
+                    type="button"
+                    onClick={() => setCurrentTabMonthFilter('')}
+                    className="px-3.5 py-2 bg-base-surface2 border border-base-border text-xs rounded-xl text-base-text hover:bg-base-surface3 cursor-pointer font-medium transition-colors"
+                  >
+                    Show all months
+                  </button>
+                )}
+              </>
             )}
           </div>
-        ) : (
-          <div className="overflow-x-auto rounded-2xl border border-base-border bg-base-surface shadow-xs">
-            <table className="w-full text-left border-collapse text-sm">
-              <thead>
-                <tr className="bg-base-surface2 text-base-muted font-condensed font-bold uppercase tracking-wider border-b border-base-border text-xs">
-                  {can('deleteProject') && (
-                    <th className="w-10 px-3 py-3.5 text-center">
-                      <input
-                        type="checkbox"
-                        checked={areAllFilteredSelected}
-                        onChange={handleToggleSelectAll}
-                        className="w-4 h-4 rounded border-base-border text-base-accent cursor-pointer accent-base-accent"
-                        title={areAllFilteredSelected ? "Batal pilih semua" : "Pilih semua proyek di tabel"}
-                      />
-                    </th>
-                  )}
-                  <th className="px-4 py-3.5">Project</th>
-                  <th className="px-4 py-3.5">Schedule</th>
-                  <th className="px-4 py-3.5 text-center">Location</th>
-                  <th className="px-4 py-3.5 text-center">Priority</th>
-                  <th className="px-4 py-3.5">Flags</th>
-                  <th className="px-4 py-3.5 text-right">Usage</th>
-                  <th className="px-4 py-3.5 text-center">Assemblies</th>
-                  <th className="px-4 py-3.5">Progress</th>
-                  <th className="px-4 py-3.5 text-center">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-base-border text-base-text text-sm">
-                {filteredProjects.length === 0 ? (
-                  <tr>
-                    <td colSpan={can('deleteProject') ? 10 : 9} className="px-6 py-14 text-center text-base-muted italic">
-                      <div className="flex flex-col items-center gap-3">
-                        <span className="text-sm">No current schedules match your filters.</span>
-                        <div className="flex gap-2 justify-center not-italic">
-                          {projectSearchQuery && (
-                            <button
-                              onClick={() => setProjectSearchQuery('')}
-                              className="px-4 py-2 bg-base-surface border border-base-border text-xs rounded-xl text-base-text hover:bg-base-surface2 cursor-pointer font-condensed font-bold uppercase transition-all"
-                            >
-                              Clear search filter
-                            </button>
-                          )}
-                          {currentTabMonthFilter && (
-                            <button
-                              onClick={() => setCurrentTabMonthFilter('')}
-                              className="px-4 py-2 bg-base-surface border border-base-border text-xs rounded-xl text-base-text hover:bg-base-surface2 cursor-pointer font-condensed font-bold uppercase transition-all"
-                            >
-                              Clear month filter
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    </td>
-                  </tr>
-                ) : (
-                  filteredProjects.map(p => {
-                    const pct = calcPct(p);
-                    const hasActiveSearch = projectSearchQuery.trim() !== '';
-                    const cp = getProjectCriticalPath(p, projects);
-                    const usedHours = getManHoursForWorkOrder(p.client, scopedTimesheetsForPage);
-                    const hasBudget = p.budgetHours !== undefined && p.budgetHours > 0;
-                    const isOverBudget = hasBudget && usedHours >= p.budgetHours;
-                    const totalWire = (wireLogs || [])
-                      .filter(wl => wl.projectId === p.id)
-                      .reduce((sum, wl) => sum + wl.amountKg, 0);
-
-                    return (
-                      <tr
-                        key={p.id}
-                        className={`hover:bg-base-surface2/40 transition-colors ${
-                          selectedProjectIds.includes(p.id) ? 'bg-base-accent/10 border-l-2 border-l-base-accent' : hasActiveSearch ? 'bg-base-accent/5' : ''
-                        }`}
-                      >
-                        {can('deleteProject') && (
-                          <td className="w-10 px-3 py-4 text-center" onClick={(e) => e.stopPropagation()}>
-                            <input
-                              type="checkbox"
-                              checked={selectedProjectIds.includes(p.id)}
-                              onChange={(e) => handleToggleSelectProject(p.id, e as any)}
-                              className="w-4 h-4 rounded border-base-border text-base-accent cursor-pointer accent-base-accent"
-                            />
-                          </td>
-                        )}
-                        {/* Kolom 1: Project name + client + status dot */}
-                        <td className="px-4 py-4 max-w-[240px]">
-                          <div className="flex items-center gap-2.5">
-                            <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${pct === 100 ? 'bg-emerald-500 shadow-[0_0_6px_#10b981]' : 'bg-base-accent shadow-[0_0_6px_var(--base-accent)]'}`} />
-                            <div className="min-w-0">
-                              <div className="flex items-center gap-1.5">
-                                <span
-                                  onClick={() => { setSpotlightProjectId(p.id); setSpotlightOpen(true); }}
-                                  className="font-condensed font-bold text-base text-base-text cursor-pointer hover:text-base-accent transition-colors truncate block leading-tight"
-                                >
-                                  {highlightText(p.name, projectSearchQuery)}
-                                </span>
-                                {hasActiveSearch && (
-                                  <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-condensed font-bold uppercase bg-base-accent/15 text-base-accent border border-base-accent/30 tracking-wider shrink-0">
-                                    MATCH
-                                  </span>
-                                )}
-                              </div>
-                              <p className="text-xs font-condensed font-bold text-base-blue uppercase tracking-wider font-mono truncate mt-0.5">
-                                {highlightText(p.client, projectSearchQuery)}
-                                {p.customer && (
-                                  <span className="text-emerald-600 font-semibold uppercase font-sans ml-2 border-l border-base-border/60 pl-2">
-                                    👤 {highlightText(p.customer, projectSearchQuery)}
-                                  </span>
-                                )}
-                              </p>
-                            </div>
-                          </div>
-                        </td>
-
-                        {/* Kolom 2: Schedule dates + target month */}
-                        <td className="px-4 py-4 text-base-muted2">
-                          {(p.start || p.due) && (
-                            <div className="whitespace-nowrap font-mono text-xs font-medium text-base-text">
-                              {p.start || '??'} → {p.due || '??'}
-                            </div>
-                          )}
-                          {p.targetMonth && (
-                            <span className="inline-block mt-1 px-2 py-0.5 rounded-md bg-amber-500/10 text-amber-600 border border-amber-500/20 text-xs font-condensed font-extrabold uppercase tracking-wide">
-                              🎯 {p.targetMonth}
-                            </span>
-                          )}
-                        </td>
-
-                        {/* Kolom 3: Location */}
-                        <td className="px-4 py-4 text-center">
-                          <span className={`px-2.5 py-1 rounded-lg text-xs font-condensed font-extrabold uppercase tracking-wider ${p.location === 'workshop1' ? 'bg-[#9b1c2e]/10 text-[#9b1c2e]/85 border border-[#9b1c2e]/20' : 'bg-base-blue/10 text-base-blue border border-base-blue/20'}`}>
-                            {p.location === 'workshop1' ? 'W1' : 'W2'}
-                          </span>
-                        </td>
-
-                        {/* Kolom 4: Priority */}
-                        <td className="px-4 py-4 text-center">
-                          {p.priority ? (
-                            <span className={`px-2.5 py-1 rounded-lg text-xs font-condensed font-extrabold uppercase tracking-wide border whitespace-nowrap ${
-                              p.priority === 'high'
-                                ? 'bg-red-500/10 text-red-500 border-red-500/20'
-                                : p.priority === 'low'
-                                  ? 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20'
-                                  : 'bg-amber-500/10 text-amber-500 border-amber-500/20'
-                            }`}>
-                              {p.priority === 'high' ? '🔴 High' : p.priority === 'low' ? '🟢 Low' : '🟡 Med'}
-                            </span>
-                          ) : (
-                            <span className="text-base-muted">—</span>
-                          )}
-                        </td>
-
-                        {/* Kolom 5: Flags (Critical Path & Risk Score) */}
-                        <td className="px-4 py-4">
-                          <div className="flex flex-col gap-1 items-start">
-                            {(() => {
-                              const risk = calcProjectRiskScore(p, {
-                                timesheets: scopedTimesheetsForPage,
-                                inspections,
-                                problemReports,
-                                materialProcessing: p.materialProcessing,
-                              });
-                              if (p.status === 'completed' || p.isArchived) return null;
-                              const badgeClass = getRiskBadgeClasses(risk.score);
-                              return (
-                                <span
-                                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-condensed font-extrabold uppercase tracking-wide border cursor-help whitespace-nowrap ${badgeClass}`}
-                                  title={`Risk Score: ${risk.score}/100\n${risk.reasons.length > 0 ? risk.reasons.map(r => `• ${r}`).join('\n') : 'Risiko rendah'}`}
-                                >
-                                  <span className={`w-1.5 h-1.5 rounded-full ${risk.score >= 70 ? 'bg-red-500' : risk.score >= 40 ? 'bg-amber-500' : 'bg-emerald-500'}`} />
-                                  <span>Risk: {risk.score}</span>
-                                </span>
-                              );
-                            })()}
-                            {cp.isCritical && (
-                              <div
-                                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-condensed font-extrabold uppercase tracking-wide border bg-red-500/10 text-red-500 border-red-500/20 hover:bg-red-500/20 hover:border-red-500/40 transition-all cursor-help whitespace-nowrap"
-                                title={`Critical Path issues:\n${cp.issues.map(iss => `• ${iss}`).join('\n')}`}
-                              >
-                                <span className="relative flex h-1.5 w-1.5">
-                                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
-                                  <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-red-500"></span>
-                                </span>
-                                <span>Critical</span>
-                              </div>
-                            )}
-                            {!cp.isCritical && (p.status === 'completed' || p.isArchived) && (
-                              <span className="text-base-muted">—</span>
-                            )}
-                          </div>
-                        </td>
-
-                        {/* Kolom 6: Usage (hours + wire) */}
-                        <td className="px-4 py-4 text-right">
-                          <div className={`inline-flex items-center gap-1 font-mono text-xs font-bold whitespace-nowrap ${
-                            isOverBudget ? 'text-red-500' : hasBudget ? 'text-emerald-500' : 'text-base-accent'
-                          }`}>
-                            <Clock className="h-3 w-3" />
-                            {fmtHrs(usedHours)}h / {p.budgetHours || '??'}h
-                          </div>
-                          {totalWire > 0 && (
-                            <div className="flex items-center justify-end gap-1 text-amber-500 font-mono text-xs font-bold mt-1">
-                              <Flame className="h-3 w-3" />
-                              {totalWire.toFixed(1)} kg
-                            </div>
-                          )}
-                        </td>
-
-                        {/* Kolom 7: Assemblies count */}
-                        <td className="px-4 py-4 text-center font-mono font-bold text-sm text-base-text">
-                          {p.assemblies ? p.assemblies.length : 0}
-                        </td>
-
-                        {/* Kolom 8: Progress */}
-                        <td className="px-4 py-4">
-                          <div className="space-y-1 w-28">
-                            <div className="flex justify-between items-center text-xs font-condensed font-bold text-base-text">
-                              <span>{pct}%</span>
-                            </div>
-                            <div className="h-2 bg-base-border/30 rounded-full overflow-hidden w-28">
-                              <div className="h-full rounded-full bg-base-accent transition-all duration-500 ease-out" style={{ width: `${pct}%` }} />
-                            </div>
-                          </div>
-                        </td>
-
-                        {/* Kolom 9: Actions */}
-                        <td className="px-4 py-4">
-                          <div className="flex items-center justify-center gap-1">
-                            {can('addAssembly') && (
-                              <button
-                                onClick={() => openAssemblyAddForm(p.id)}
-                                className="px-2.5 py-1 text-xs font-condensed font-bold uppercase bg-base-surface2 border border-base-border/80 hover:bg-base-surface3 hover:text-base-text rounded-lg text-base-muted2 cursor-pointer transition-colors whitespace-nowrap"
-                                title="Add assembly"
-                              >
-                                + Assy
-                              </button>
-                            )}
-                            {p.status === 'completed' && (
-                              <button
-                                onClick={(e) => { e.stopPropagation(); downloadProjectPDF(p, timesheets, wireLogs, consumptionLogs); }}
-                                className="p-1.5 text-emerald-500 hover:text-emerald-400 hover:bg-emerald-500/10 rounded-lg cursor-pointer transition-colors"
-                                title="Download completion PDF report"
-                              >
-                                <Download className="h-4 w-4" />
-                              </button>
-                            )}
-                            <button
-                              onClick={() => { setSpotlightProjectId(p.id); setSpotlightOpen(true); }}
-                              className="p-1.5 text-base-muted hover:text-base-text hover:bg-base-surface2 rounded-lg cursor-pointer transition-colors"
-                              title="Open spotlight inspector"
-                            >
-                              <BookOpen className="h-4 w-4" />
-                            </button>
-                            <button
-                              onClick={(e) => { e.stopPropagation(); setQrModalProject(p); }}
-                              className="p-1.5 text-base-muted hover:text-base-accent hover:bg-base-surface2 rounded-lg cursor-pointer transition-colors"
-                              title="View and print Project QR Code"
-                            >
-                              <QrCode className="h-4 w-4 text-base-accent" />
-                            </button>
-                            {can('editProject') && (
-                              <button
-                                onClick={() => openEditProjectForm(p.id)}
-                                className="p-1.5 text-base-muted hover:text-base-accent hover:bg-base-surface2 rounded-lg cursor-pointer transition-colors"
-                                title="Edit parameters"
-                              >
-                                <Edit className="h-4 w-4" />
-                              </button>
-                            )}
-                            {can('deleteProject') && deleteProjectDetails && (
-                              <button
-                                onClick={(e) => { e.stopPropagation(); deleteProjectDetails(p.id); }}
-                                className="p-1.5 text-red-500 hover:text-red-600 hover:bg-red-500/10 rounded-lg transition-colors cursor-pointer"
-                                title="Delete project permanently"
-                              >
-                                <Trash2 className="h-4 w-4" />
-                              </button>
-                            )}
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
-          </div>
-        )}
-
-        {renderFloatingBulkBar(filteredProjects.length, handleToggleSelectAll, areAllFilteredSelected)}
-      </div>
-    );
-  }
-
-  // Handle completed, tray, nontray, archive tabs
-  const matchedProjects = projects.filter(p => {
-    if (projectFilterTab === 'completed') return p.status === 'completed' && !p.isArchived;
-    if (projectFilterTab === 'archive') return p.isArchived === true;
-    
-    // Check if it matches a dynamic category
-    const isDynamicCat = dynamicCategories.some((cat: any) => {
-      const catKey = typeof cat === 'string' ? cat : (cat.key || cat.label || String(cat));
-      return catKey === projectFilterTab;
-    });
-    if (isDynamicCat) return p.category === projectFilterTab && p.status !== 'completed' && !p.isArchived;
-    
-    return false;
-  });
-
-  const areAllMatchedSelected = matchedProjects.length > 0 && matchedProjects.every(p => selectedProjectIds.includes(p.id));
-
-  const handleToggleSelectAllMatched = () => {
-    if (areAllMatchedSelected) {
-      const matchedSet = new Set(matchedProjects.map(p => p.id));
-      setSelectedProjectIds(prev => prev.filter(id => !matchedSet.has(id)));
-    } else {
-      const newIds = new Set([...selectedProjectIds, ...matchedProjects.map(p => p.id)]);
-      setSelectedProjectIds(Array.from(newIds));
-    }
-  };
-
-  return (
-    <div className="space-y-4 animate-fade-in">
-      {renderTabPills()}
-      <div className="flex items-center justify-between">
-        <h2 className="font-condensed font-extrabold text-lg uppercase tracking-wider text-base-text">
-          {projectFilterTab === 'completed'
-            ? 'Completed Log'
-            : projectFilterTab === 'archive'
-              ? 'Historical Archive'
-              : `${projectFilterTab} Sub-directory`}
-        </h2>
-        {projectFilterTab === 'archive' && (
-          <button
-            onClick={() => setColdStorageOpen(true)}
-            className="flex items-center gap-2 px-3 py-1.5 bg-base-surface border border-base-border rounded-lg text-xs font-condensed font-bold uppercase text-base-muted hover:bg-base-surface2 hover:text-base-accent transition-colors"
-          >
-            <Archive className="h-4 w-4" />
-            <span>Open Cold Storage</span>
-          </button>
-        )}
-      </div>
-
-      {matchedProjects.length === 0 ? (
-        <div className="bg-base-surface border border-base-border rounded-xl p-8 text-center text-sm text-base-muted font-medium">
-          No projects found in this view.
         </div>
-      ) : (
-        <div className="grid grid-cols-1 gap-1.5 animate-fade-in">
-          {matchedProjects.map(p => {
+      ) : viewMode === 'radial' ? (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+          {filteredProjects.map(p => {
             const pct = calcPct(p);
+            const taskCounts = calcTaskCounts(p);
+            const isOverdue = Boolean(p.due && p.due < todayIso && p.status !== 'completed');
+            const gaugeColor = pct >= 100
+              ? '#16a34a'
+              : isOverdue
+              ? '#dc2626'
+              : p.status === 'active'
+              ? '#2563eb'
+              : '#d97706';
+
+            const risk = (p.status !== 'completed' && !p.isArchived)
+              ? calcProjectRiskScore(p, {
+                  timesheets: scopedTimesheetsForPage,
+                  inspections,
+                  problemReports,
+                  materialProcessing: p.materialProcessing,
+                })
+              : null;
+
             return (
               <div
                 key={p.id}
-                onClick={() => { setSpotlightProjectId(p.id); setSpotlightOpen(true); }}
-                className={`bg-base-surface border rounded-xl p-4 shadow-xs hover:shadow-sm transition-all cursor-pointer flex flex-col lg:flex-row lg:items-center justify-between gap-3 relative group ${
-                  selectedProjectIds.includes(p.id) ? 'ring-2 ring-base-accent border-base-accent bg-base-accent/5' : 'border-base-border hover:border-base-border2'
+                onClick={() => {
+                  setSpotlightProjectId(p.id);
+                  setSpotlightOpen(true);
+                }}
+                className={`bg-base-surface hover:bg-base-surface2/50 border p-4 rounded-xl transition-colors cursor-pointer group flex flex-col justify-between text-left relative space-y-3 ${
+                  selectedProjectIds.includes(p.id)
+                    ? 'border-base-accent bg-base-accent/5'
+                    : 'border-base-border hover:border-base-border2'
                 }`}
               >
-                <div className="flex items-center gap-3 min-w-0 flex-1">
-                  {can('deleteProject') && (
-                    <input
-                      type="checkbox"
-                      checked={selectedProjectIds.includes(p.id)}
-                      onChange={(e) => handleToggleSelectProject(p.id, e as any)}
-                      onClick={(e) => e.stopPropagation()}
-                      className="w-4 h-4 rounded border-base-border text-base-accent cursor-pointer accent-base-accent shrink-0"
-                      title="Pilih proyek untuk aksi massal"
-                    />
-                  )}
-                  <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${pct === 100 ? 'bg-emerald-500 shadow-[0_0_6px_#10b981]' : 'bg-base-accent shadow-[0_0_6px_var(--base-accent)]'}`} />
-                  <div className="min-w-0">
-                    <h3 className="font-condensed font-bold text-base text-base-text leading-snug truncate">{p.name}</h3>
-                    <span className="text-xs font-condensed font-bold text-base-blue uppercase tracking-wide font-mono mt-0.5 block">{p.client}</span>
+                {/* Quiet Top Line: WO · Location + Status */}
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <div className="flex items-center gap-1.5 min-w-0 text-base-muted">
+                    {showSelectionColumn && (
+                      <input
+                        type="checkbox"
+                        checked={selectedProjectIds.includes(p.id)}
+                        onChange={(e) => handleToggleSelectProject(p.id, e as any)}
+                        onClick={(e) => e.stopPropagation()}
+                        className="w-3.5 h-3.5 rounded border-base-border text-base-accent cursor-pointer accent-base-accent shrink-0 mr-1"
+                        aria-label={`Select ${p.name}`}
+                      />
+                    )}
+                    <span className="font-mono font-semibold text-base-text truncate">
+                      {p.client || 'No WO'}
+                    </span>
+                    {formatLoc(p.location) && (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <span>{formatLoc(p.location)}</span>
+                      </>
+                    )}
+                  </div>
+                  <span className={`font-medium capitalize shrink-0 ${
+                    p.status === 'completed'
+                      ? 'text-emerald-600 dark:text-emerald-400'
+                      : isOverdue
+                        ? 'text-red-600 dark:text-red-400'
+                        : p.status === 'on-hold'
+                          ? 'text-amber-600 dark:text-amber-400'
+                          : 'text-base-muted'
+                  }`}>
+                    {isOverdue ? 'Overdue' : p.status}
+                  </span>
+                </div>
+
+                {/* Project Title */}
+                <h4 className="font-semibold text-sm text-base-text group-hover:text-base-accent transition-colors line-clamp-2 leading-snug min-h-[2.5rem]" title={p.name}>
+                  {highlightText(p.name, projectSearchQuery)}
+                </h4>
+
+                {/* Radial Gauge */}
+                <div className="relative w-32 h-32 flex items-center justify-center mx-auto" style={{ width: 128, height: 128 }}>
+                  <ResponsiveContainer width="100%" height="100%" minWidth={128} minHeight={128}>
+                    <RadialBarChart
+                      cx="50%"
+                      cy="50%"
+                      innerRadius="74%"
+                      outerRadius="100%"
+                      barSize={10}
+                      data={[{ name: p.name, value: pct, fill: gaugeColor }]}
+                      startAngle={90}
+                      endAngle={-270}
+                    >
+                      <PolarAngleAxis type="number" domain={[0, 100]} angleAxisId={0} tick={false} />
+                      <RadialBar
+                        background={{ fill: 'var(--border)', opacity: 0.35 }}
+                        dataKey="value"
+                        cornerRadius={6}
+                      />
+                    </RadialBarChart>
+                  </ResponsiveContainer>
+                  <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                    <span className="font-mono tabular-nums font-bold text-2xl text-base-text">
+                      {pct}%
+                    </span>
+                    <span className="text-[11px] text-base-muted">
+                      {taskCounts.done}/{taskCounts.total} tasks
+                    </span>
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-base-muted2 shrink-0">
-                  <span className="px-2.5 py-1 rounded-lg bg-base-surface2 border border-base-border/50 text-xs font-mono">
-                    Due: {p.due || 'No date'}
-                  </span>
-                  {p.targetMonth && (
-                    <span className="px-2.5 py-1 rounded-lg bg-amber-500/10 text-amber-600 border border-amber-500/20 text-xs font-condensed font-extrabold uppercase tracking-wide">
-                      🎯 Target: {p.targetMonth}
+                {/* Quiet Footer Metadata */}
+                <div className="pt-2.5 border-t border-base-border flex items-center justify-between gap-2 text-xs text-base-muted">
+                  <div className="flex items-center gap-1.5 truncate">
+                    <span className={`font-mono tabular-nums ${isOverdue ? 'text-red-600 dark:text-red-400 font-semibold' : ''}`}>
+                      {p.due ? `Due ${p.due}` : 'No due date'}
                     </span>
-                  )}
-                  <span className={`px-2.5 py-1 rounded-lg text-xs font-condensed font-extrabold uppercase tracking-wider ${p.location === 'workshop1' ? 'bg-[#9b1c2e]/10 text-[#9b1c2e]/85 border border-[#9b1c2e]/20' : 'bg-base-blue/10 text-base-blue border border-base-blue/20'}`}>
-                    {p.location === 'workshop1' ? 'W1' : 'W2'}
-                  </span>
-                  {p.priority && (
-                    <span className={`px-2.5 py-1 rounded-lg text-xs font-condensed font-extrabold uppercase tracking-wide border ${
-                      p.priority === 'high' 
-                        ? 'bg-red-500/10 text-red-500 border-red-500/20' 
-                        : p.priority === 'low'
-                          ? 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20'
-                          : 'bg-amber-500/10 text-amber-500 border-amber-500/20'
-                    }`}>
-                      {p.priority === 'high' ? '🔴 High' : p.priority === 'low' ? '🟢 Low' : '🟡 Medium'}
-                    </span>
-                  )}
-
-                  {(() => {
-                    const risk = calcProjectRiskScore(p, {
-                      timesheets: scopedTimesheetsForPage,
-                      inspections,
-                      problemReports,
-                      materialProcessing: p.materialProcessing,
-                    });
-                    if (p.status === 'completed' || p.isArchived) return null;
-                    const badgeClass = getRiskBadgeClasses(risk.score);
-                    return (
-                      <span
-                        className={`px-2.5 py-1 rounded-lg text-xs font-condensed font-extrabold uppercase tracking-wide border cursor-help transition-all flex items-center gap-1.5 ${badgeClass}`}
-                        title={`Risk Score: ${risk.score}/100\n${risk.reasons.length > 0 ? risk.reasons.map(r => `• ${r}`).join('\n') : 'Risiko rendah'}`}
-                      >
-                        <span className={`w-1.5 h-1.5 rounded-full ${risk.score >= 70 ? 'bg-red-500 animate-ping' : risk.score >= 40 ? 'bg-amber-500' : 'bg-emerald-500'}`} />
-                        <span>Risk: {risk.score}</span>
-                      </span>
-                    );
-                  })()}
-                  
-                  {(() => {
-                    const cp = getProjectCriticalPath(p, projects);
-                    if (!cp.isCritical) return null;
-                    return (
-                      <div 
-                        className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-condensed font-extrabold uppercase tracking-wide border bg-red-500/10 text-red-500 border-red-500/20 hover:bg-red-500/20 hover:border-red-500/40 transition-all cursor-help" 
-                        title={`Critical Path issues:\n${cp.issues.map(iss => `• ${iss}`).join('\n')}`}
-                      >
-                        <span className="relative flex h-1.5 w-1.5">
-                          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
-                          <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-red-500"></span>
+                    {risk && risk.score >= 40 && (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <span
+                          className={`font-medium ${risk.score >= 70 ? 'text-red-600 dark:text-red-400' : 'text-amber-600 dark:text-amber-400'}`}
+                          title={risk.reasons.join('\n')}
+                        >
+                          Risk {risk.score}
                         </span>
-                        <span>Critical Path</span>
-                      </div>
-                    );
-                  })()}
-                  {(() => {
-                    const usedHours = getManHoursForWorkOrder(p.client, scopedTimesheetsForPage);
-                    const hasBudget = p.budgetHours !== undefined && p.budgetHours > 0;
-                    const isOverBudget = hasBudget && usedHours >= p.budgetHours;
-                    return (
-                      <span className={`font-extrabold text-xs uppercase font-condensed px-2.5 py-1 rounded-lg border ${
-                        isOverBudget
-                          ? 'bg-red-500/10 text-red-500 border-red-500/30'
-                          : 'bg-base-surface2 text-base-text border-base-border/60'
-                      }`}>
-                        Hours: {fmtHrs(usedHours)}h{hasBudget ? ` / ${p.budgetHours}h` : ''}
-                      </span>
-                    );
-                  })()}
-
-                  {(() => {
-                    const totalWire = (wireLogs || [])
-                      .filter(wl => wl.projectId === p.id)
-                      .reduce((sum, wl) => sum + wl.amountKg, 0);
-                    if (totalWire === 0) return null;
-                    return (
-                      <span
-                        className="flex items-center gap-1 font-extrabold text-xs uppercase font-condensed px-2.5 py-1 rounded-lg border bg-amber-500/15 text-amber-500 border-amber-500/20 transition-all font-mono"
-                        title="Total wire consumables logged"
-                      >
-                        <Flame className="h-3 w-3 animate-pulse" />
-                        <span>Wire: {totalWire.toFixed(1)} kg</span>
-                      </span>
-                    );
-                  })()}
-                </div>
-
-                <div className="flex items-center gap-3 shrink-0 justify-between lg:justify-end w-full lg:w-auto pt-2 lg:pt-0 border-t lg:border-t-0 border-base-border/20">
-                  <div className="space-y-1 w-24">
-                    <div className="flex justify-between items-center text-xs font-condensed font-bold text-base-muted2">
-                      <span>Progress</span>
-                      <span>{pct}%</span>
-                    </div>
-                    <div className="h-1.5 bg-base-border/30 rounded-full overflow-hidden w-24">
-                      <div className="h-full rounded-full bg-base-accent" style={{ width: `${pct}%` }} />
-                    </div>
-                  </div>
-
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setQrModalProject(p);
-                        }}
-                        className="px-2.5 py-1.5 text-xs font-condensed font-extrabold bg-base-surface2 hover:bg-base-surface3 border border-base-border text-base-text rounded-lg cursor-pointer transition-all uppercase tracking-wider flex items-center gap-1.5"
-                        title="View and print Project QR Code"
-                      >
-                        <QrCode className="w-3.5 h-3.5 text-base-accent" />
-                        <span>QR</span>
-                      </button>
-                      {p.status === 'completed' && (
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          downloadProjectPDF(p, timesheets, wireLogs, consumptionLogs);
-                        }}
-                        className="px-3 py-1.5 text-xs font-condensed font-extrabold bg-emerald-500/10 hover:bg-emerald-500 hover:text-white border border-emerald-500/25 text-emerald-600 rounded-lg cursor-pointer transition-all uppercase tracking-wider flex items-center gap-1.5"
-                        title="Download PDF"
-                      >
-                        <Download className="w-3.5 h-3.5" />
-                        <span>PDF</span>
-                      </button>
-                    )}
-                    {p.status === 'completed' && !p.isArchived && (
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          archiveProject(p.id);
-                        }}
-                        className="px-3 py-1.5 text-xs font-condensed font-extrabold bg-base-surface2 hover:bg-base-accent hover:text-white border border-base-border text-base-muted rounded-lg cursor-pointer transition-all uppercase tracking-wider flex items-center gap-1.5"
-                        title="Archive completed project"
-                      >
-                        <Archive className="w-3.5 h-3.5" />
-                        <span>Archive</span>
-                      </button>
-                    )}
-                    {p.isArchived && (
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          unarchiveProject(p.id);
-                        }}
-                        className="px-3 py-1.5 text-xs font-condensed font-extrabold bg-emerald-500/10 hover:bg-emerald-500 hover:text-white border border-emerald-500/20 text-emerald-600 rounded-lg cursor-pointer transition-all uppercase tracking-wider flex items-center gap-1.5"
-                        title="Restore to Completed Log"
-                      >
-                        <RotateCcw className="w-3.5 h-3.5" />
-                        <span>Restore</span>
-                      </button>
-                    )}
-                    {can('deleteProject') && deleteProjectDetails && (
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          deleteProjectDetails(p.id);
-                        }}
-                        className="px-3 py-1.5 text-xs font-condensed font-extrabold bg-red-500/10 hover:bg-red-500 hover:text-white border border-red-500/20 text-red-500 rounded-lg cursor-pointer transition-all uppercase tracking-wider flex items-center gap-1.5"
-                        title="Delete project permanently"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                        <span>Delete</span>
-                      </button>
+                      </>
                     )}
                   </div>
+
+                  {can('editProject') && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        openEditProjectForm(p.id);
+                      }}
+                      className="text-base-muted hover:text-base-text p-1 rounded-md hover:bg-base-surface2 transition-colors cursor-pointer shrink-0"
+                      title="Edit Project"
+                      aria-label={`Edit ${p.name}`}
+                    >
+                      <Edit className="w-3.5 h-3.5" />
+                    </button>
+                  )}
                 </div>
               </div>
             );
           })}
+        </div>
+      ) : (
+        /* Clean 6-Column Data Table */
+        <div className="overflow-x-auto rounded-xl border border-base-border bg-base-surface">
+          <table className="w-full text-left border-collapse text-sm">
+            <thead>
+              <tr className="bg-base-surface2/70 text-base-muted font-semibold border-b border-base-border text-xs">
+                {showSelectionColumn && (
+                  <th className="w-10 px-3 py-3 text-center">
+                    <input
+                      type="checkbox"
+                      checked={areAllFilteredSelected}
+                      onChange={handleToggleSelectAll}
+                      className="w-4 h-4 rounded border-base-border text-base-accent cursor-pointer accent-base-accent"
+                      title={areAllFilteredSelected ? 'Deselect all' : 'Select all projects in table'}
+                    />
+                  </th>
+                )}
+                <th className="px-4 py-3">Project</th>
+                <th className="px-4 py-3">Schedule</th>
+                <th className="px-4 py-3">Health</th>
+                <th className="px-4 py-3 text-right">Hours</th>
+                <th className="px-4 py-3">Progress</th>
+                <th className="px-4 py-3 text-right w-28">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-base-border text-base-text text-sm">
+              {filteredProjects.map(p => {
+                const pct = calcPct(p);
+                const cp = getProjectCriticalPath(p, projects);
+                const isOverdue = Boolean(p.due && p.due < todayIso && p.status !== 'completed');
+                const usedHours = getManHoursForWorkOrder(p.client, scopedTimesheetsForPage);
+                const hasBudget = p.budgetHours !== undefined && p.budgetHours > 0;
+                const isOverBudget = hasBudget && usedHours >= p.budgetHours!;
+                const totalWire = (wireLogs || [])
+                  .filter(wl => wl.projectId === p.id)
+                  .reduce((sum, wl) => sum + wl.amountKg, 0);
+
+                const risk = (p.status !== 'completed' && !p.isArchived)
+                  ? calcProjectRiskScore(p, {
+                      timesheets: scopedTimesheetsForPage,
+                      inspections,
+                      problemReports,
+                      materialProcessing: p.materialProcessing,
+                    })
+                  : null;
+
+                const isMenuOpen = openRowMenuId === p.id;
+                const locLabel = formatLoc(p.location);
+
+                // Single concise health label + hover tooltip
+                let healthLabel = 'On Track';
+                let healthClass = 'text-emerald-600 dark:text-emerald-400';
+                const healthTooltipLines: string[] = [];
+
+                if (p.status === 'completed') {
+                  healthLabel = 'Completed';
+                  healthClass = 'text-emerald-600 dark:text-emerald-400';
+                } else if (p.isArchived) {
+                  healthLabel = 'Archived';
+                  healthClass = 'text-base-muted';
+                } else {
+                  if (cp.isCritical) {
+                    healthLabel = 'Critical';
+                    healthClass = 'text-red-600 dark:text-red-400 font-semibold';
+                    healthTooltipLines.push(...cp.issues);
+                  } else if (risk && risk.score >= 70) {
+                    healthLabel = `High Risk (${risk.score})`;
+                    healthClass = 'text-red-600 dark:text-red-400 font-semibold';
+                  } else if (risk && risk.score >= 40) {
+                    healthLabel = `Watch (${risk.score})`;
+                    healthClass = 'text-amber-600 dark:text-amber-400 font-medium';
+                  } else if (p.status === 'on-hold') {
+                    healthLabel = 'On Hold';
+                    healthClass = 'text-amber-600 dark:text-amber-400 font-medium';
+                  }
+                  if (risk && risk.reasons.length > 0) {
+                    healthTooltipLines.push(...risk.reasons);
+                  }
+                }
+
+                return (
+                  <tr
+                    key={p.id}
+                    onClick={() => {
+                      setSpotlightProjectId(p.id);
+                      setSpotlightOpen(true);
+                    }}
+                    className={`hover:bg-base-surface2/60 transition-colors cursor-pointer ${
+                      selectedProjectIds.includes(p.id) ? 'bg-base-accent/5' : ''
+                    }`}
+                  >
+                    {showSelectionColumn && (
+                      <td className="w-10 px-3 py-3.5 text-center" onClick={(e) => e.stopPropagation()}>
+                        <input
+                          type="checkbox"
+                          checked={selectedProjectIds.includes(p.id)}
+                          onChange={(e) => handleToggleSelectProject(p.id, e as any)}
+                          className="w-4 h-4 rounded border-base-border text-base-accent cursor-pointer accent-base-accent"
+                          aria-label={`Select ${p.name}`}
+                        />
+                      </td>
+                    )}
+
+                    {/* 1. Project: Name + clean inline WO · Customer · Location */}
+                    <td className="px-4 py-3.5 max-w-[300px]">
+                      <div className="font-semibold text-base-text truncate leading-snug">
+                        {highlightText(p.name, projectSearchQuery)}
+                      </div>
+                      <div className="flex items-center gap-1.5 text-xs text-base-muted truncate mt-0.5">
+                        <span className="font-mono text-base-blue font-medium">
+                          {highlightText(p.client || 'No WO', projectSearchQuery)}
+                        </span>
+                        {p.customer && (
+                          <>
+                            <span aria-hidden="true">·</span>
+                            <span className="truncate">{highlightText(p.customer, projectSearchQuery)}</span>
+                          </>
+                        )}
+                        {locLabel && (
+                          <>
+                            <span aria-hidden="true">·</span>
+                            <span>{locLabel}</span>
+                          </>
+                        )}
+                      </div>
+                    </td>
+
+                    {/* 2. Schedule: Start → Due + quiet target month */}
+                    <td className="px-4 py-3.5 whitespace-nowrap">
+                      <div className={`font-mono tabular-nums text-xs ${isOverdue ? 'text-red-600 dark:text-red-400 font-semibold' : 'text-base-text'}`}>
+                        {p.start || '—'} → {p.due || '—'}
+                      </div>
+                      {(p.targetMonth || isOverdue) && (
+                        <div className="flex items-center gap-1.5 text-[11px] text-base-muted mt-0.5">
+                          {isOverdue && <span className="text-red-600 dark:text-red-400 font-medium">Overdue</span>}
+                          {isOverdue && p.targetMonth && <span aria-hidden="true">·</span>}
+                          {p.targetMonth && <span>Target {p.targetMonth}</span>}
+                        </div>
+                      )}
+                    </td>
+
+                    {/* 3. Health: Single clean status + optional priority subline */}
+                    <td className="px-4 py-3.5 whitespace-nowrap">
+                      <div
+                        className={`text-xs ${healthClass} ${healthTooltipLines.length ? 'cursor-help' : ''}`}
+                        title={healthTooltipLines.length ? healthTooltipLines.map(l => `• ${l}`).join('\n') : undefined}
+                      >
+                        {healthLabel}
+                      </div>
+                      {p.priority === 'high' && p.status !== 'completed' && !p.isArchived && (
+                        <div className="text-[11px] text-base-muted mt-0.5">
+                          High priority
+                        </div>
+                      )}
+                    </td>
+
+                    {/* 4. Hours: Right-aligned tabular numerals (+ wire if logged) */}
+                    <td className="px-4 py-3.5 text-right whitespace-nowrap">
+                      <div className={`font-mono tabular-nums text-xs font-semibold ${
+                        isOverBudget ? 'text-red-600 dark:text-red-400' : 'text-base-text'
+                      }`}>
+                        {fmtHrs(usedHours)}h
+                        {hasBudget ? <span className="text-base-muted font-normal"> / {p.budgetHours}h</span> : null}
+                      </div>
+                      {totalWire > 0 && (
+                        <div className="font-mono tabular-nums text-[11px] text-base-muted mt-0.5">
+                          {totalWire.toFixed(1)} kg wire
+                        </div>
+                      )}
+                    </td>
+
+                    {/* 5. Progress: Clean bar + % + assembly count */}
+                    <td className="px-4 py-3.5 whitespace-nowrap">
+                      <div className="w-32 space-y-1">
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="font-mono tabular-nums font-semibold text-base-text">{pct}%</span>
+                          <span className="text-[11px] text-base-muted tabular-nums">
+                            {p.assemblies ? p.assemblies.length : 0} assy
+                          </span>
+                        </div>
+                        <div className="h-1.5 bg-base-surface3 rounded-full overflow-hidden">
+                          <div
+                            className={`h-full rounded-full transition-all duration-300 ${
+                              pct >= 100 ? 'bg-emerald-500' : isOverdue ? 'bg-red-500' : 'bg-base-accent'
+                            }`}
+                            style={{ width: `${pct}%` }}
+                          />
+                        </div>
+                      </div>
+                    </td>
+
+                    {/* 6. Actions: Clean quick action + overflow menu */}
+                    <td className="px-4 py-3.5 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                      <div className="inline-flex items-center justify-end gap-1 relative">
+                        {p.isArchived ? (
+                          <button
+                            type="button"
+                            onClick={() => unarchiveProject(p.id)}
+                            className="px-2.5 py-1 text-xs font-medium text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 rounded-lg transition-colors cursor-pointer"
+                            title="Restore to Completed"
+                          >
+                            Restore
+                          </button>
+                        ) : can('addAssembly') && p.status !== 'completed' ? (
+                          <button
+                            type="button"
+                            onClick={() => openAssemblyAddForm(p.id)}
+                            className="px-2 py-1 text-xs font-medium text-base-muted hover:text-base-text hover:bg-base-surface2 rounded-lg transition-colors cursor-pointer"
+                            title="Add assembly"
+                          >
+                            + Assy
+                          </button>
+                        ) : p.status === 'completed' ? (
+                          <button
+                            type="button"
+                            onClick={() => downloadProjectPDF(p, timesheets, wireLogs, consumptionLogs)}
+                            className="px-2 py-1 text-xs font-medium text-base-muted hover:text-base-text hover:bg-base-surface2 rounded-lg transition-colors cursor-pointer"
+                            title="Download completion PDF"
+                          >
+                            PDF
+                          </button>
+                        ) : null}
+
+                        <button
+                          type="button"
+                          onClick={() => setOpenRowMenuId(isMenuOpen ? null : p.id)}
+                          className="p-1.5 text-base-muted hover:text-base-text hover:bg-base-surface2 rounded-lg transition-colors cursor-pointer"
+                          title="Row actions"
+                          aria-label={`Actions for ${p.name}`}
+                        >
+                          <MoreHorizontal className="w-4 h-4" />
+                        </button>
+
+                        {isMenuOpen && (
+                          <div className="absolute right-0 top-full mt-1 w-48 bg-base-surface border border-base-border2 rounded-xl shadow-modal py-1.5 z-50 text-left">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setOpenRowMenuId(null);
+                                setSpotlightProjectId(p.id);
+                                setSpotlightOpen(true);
+                              }}
+                              className="w-full px-3.5 py-2 text-xs font-medium text-base-text hover:bg-base-surface2 flex items-center gap-2.5 cursor-pointer transition-colors"
+                            >
+                              <Eye className="w-3.5 h-3.5 text-base-muted" />
+                              <span>View Details</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setOpenRowMenuId(null);
+                                setQrModalProject(p);
+                              }}
+                              className="w-full px-3.5 py-2 text-xs font-medium text-base-text hover:bg-base-surface2 flex items-center gap-2.5 cursor-pointer transition-colors"
+                            >
+                              <QrCode className="w-3.5 h-3.5 text-base-muted" />
+                              <span>Project QR Code</span>
+                            </button>
+                            {can('editProject') && !p.isArchived && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setOpenRowMenuId(null);
+                                  openEditProjectForm(p.id);
+                                }}
+                                className="w-full px-3.5 py-2 text-xs font-medium text-base-text hover:bg-base-surface2 flex items-center gap-2.5 cursor-pointer transition-colors"
+                              >
+                                <Edit className="w-3.5 h-3.5 text-base-muted" />
+                                <span>Edit Project</span>
+                              </button>
+                            )}
+                            {p.status === 'completed' && !p.isArchived && (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setOpenRowMenuId(null);
+                                    downloadProjectPDF(p, timesheets, wireLogs, consumptionLogs);
+                                  }}
+                                  className="w-full px-3.5 py-2 text-xs font-medium text-base-text hover:bg-base-surface2 flex items-center gap-2.5 cursor-pointer transition-colors"
+                                >
+                                  <Download className="w-3.5 h-3.5 text-base-muted" />
+                                  <span>Download PDF Report</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setOpenRowMenuId(null);
+                                    archiveProject(p.id);
+                                  }}
+                                  className="w-full px-3.5 py-2 text-xs font-medium text-base-text hover:bg-base-surface2 flex items-center gap-2.5 cursor-pointer transition-colors"
+                                >
+                                  <Archive className="w-3.5 h-3.5 text-base-muted" />
+                                  <span>Archive Project</span>
+                                </button>
+                              </>
+                            )}
+                            {p.isArchived && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setOpenRowMenuId(null);
+                                  unarchiveProject(p.id);
+                                }}
+                                className="w-full px-3.5 py-2 text-xs font-medium text-emerald-600 dark:text-emerald-400 hover:bg-base-surface2 flex items-center gap-2.5 cursor-pointer transition-colors"
+                              >
+                                <RotateCcw className="w-3.5 h-3.5" />
+                                <span>Restore Project</span>
+                              </button>
+                            )}
+                            {can('deleteProject') && deleteProjectDetails && (
+                              <>
+                                <div className="my-1 border-t border-base-border" />
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setOpenRowMenuId(null);
+                                    deleteProjectDetails(p.id);
+                                  }}
+                                  className="w-full px-3.5 py-2 text-xs font-medium text-red-600 dark:text-red-400 hover:bg-red-500/10 flex items-center gap-2.5 cursor-pointer transition-colors"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                  <span>Delete Project</span>
+                                </button>
+                              </>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
       )}
 
@@ -2043,7 +1847,7 @@ export function ProjectsPage({
         project={qrModalProject}
       />
 
-      {renderFloatingBulkBar(matchedProjects.length, handleToggleSelectAllMatched, areAllMatchedSelected)}
+      {renderFloatingBulkBar(filteredProjects.length, handleToggleSelectAll, areAllFilteredSelected)}
     </div>
   );
 }
