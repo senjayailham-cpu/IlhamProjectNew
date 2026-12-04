@@ -1,7 +1,19 @@
-import React, { useState, useMemo, useRef } from 'react';
+import React, { useState, useMemo, useRef, useEffect } from 'react';
 import * as XLSX from 'xlsx';
 import { can } from '../utils/permissions';
 import { useAppStore, useUIStore } from '../store';
+import { findMatchingMaterialForDeepLink } from '../utils/deepLinkUtils';
+import {
+  filterConsumptionLogs,
+  filterMaterialRequests,
+  filterMaterialStock,
+  getEffectiveStockType,
+  getMaterialStockSummary,
+  getStockHealth,
+} from '../utils/warehouseUtils';
+import { showToast } from './Toast';
+import { MaterialRequestsTab } from './warehouse/MaterialRequestsTab';
+import { ConsumptionLogsTab } from './warehouse/ConsumptionLogsTab';
 import {
   MaterialItem,
   MaterialRequest,
@@ -12,29 +24,21 @@ import {
   MaterialUnit,
   MaterialRequestStatus,
   MaterialRequestUrgency,
-  MaterialRequestLine
+  MaterialRequestLine,
 } from '../types';
 import {
   Package,
   Plus,
   Search,
   Trash2,
-  Edit2,
   Check,
   X,
-  FileSpreadsheet,
   AlertTriangle,
-  CheckCircle2,
-  ListFilter,
-  Layers,
-  ArrowRight,
   TrendingDown,
   Clock,
-  Send,
-  Activity,
   Download,
   Upload,
-  ShoppingCart
+  ShoppingCart,
 } from 'lucide-react';
 
 interface MaterialsViewProps {
@@ -58,15 +62,6 @@ interface MaterialsViewProps {
   setDeleteConfirm?: (state: any) => void;
 }
 
-const CATEGORIES: MaterialCategory[] = [
-  'Welding Consumable',
-  'PPE',
-  'Wire',
-  'Tools & Equipment',
-  'Paint & Chemical',
-  'Other'
-];
-
 const UNITS: MaterialUnit[] = [
   'kg',
   'pcs',
@@ -74,7 +69,7 @@ const UNITS: MaterialUnit[] = [
   'liter',
   'meter',
   'box',
-  'set'
+  'set',
 ];
 
 export default function MaterialsView({
@@ -91,7 +86,7 @@ export default function MaterialsView({
   onUpdateMaterialRequestStatus,
   onDeleteMaterialRequest,
   onAddConsumptionLog,
-  setDeleteConfirm
+  setDeleteConfirm,
 }: MaterialsViewProps) {
   const storeMaterials = useAppStore((s) => s.materials);
   const storeMaterialRequests = useAppStore((s) => s.materialRequests);
@@ -100,15 +95,20 @@ export default function MaterialsView({
   const storeCurrentUser = useAppStore((s) => s.currentUser);
 
   const materials = propMaterials?.length ? propMaterials : storeMaterials;
-  const materialRequests = propMaterialRequests?.length ? propMaterialRequests : storeMaterialRequests;
-  const consumptionLogs = propConsumptionLogs?.length ? propConsumptionLogs : storeConsumptionLogs;
+  const materialRequests = propMaterialRequests?.length
+    ? propMaterialRequests
+    : storeMaterialRequests;
+  const consumptionLogs = propConsumptionLogs?.length
+    ? propConsumptionLogs
+    : storeConsumptionLogs;
   const projects = propProjects?.length ? propProjects : storeProjects;
-  const currentUser = propUser || storeCurrentUser || { id: '', name: 'Guest', role: 'Viewer' as any };
+  const currentUser =
+    propUser || storeCurrentUser || { id: '', name: 'Guest', role: 'Viewer' as any };
 
   const isSubmittingRef = useRef<boolean>(false);
   const [isBusy, setIsBusy] = useState(false);
 
-  // Delete confirm modal state (internal fallback)
+  // Delete confirm modal fallback
   const [deleteConfirmModal, setDeleteConfirmModal] = useState<{
     isOpen: boolean;
     title: string;
@@ -118,7 +118,7 @@ export default function MaterialsView({
     isOpen: false,
     title: '',
     message: '',
-    onConfirm: () => {}
+    onConfirm: () => {},
   });
 
   const handleDeleteClick = (title: string, message: string, action: () => void) => {
@@ -130,7 +130,7 @@ export default function MaterialsView({
         onConfirm: () => {
           action();
           setDeleteConfirm((prev: any) => ({ ...prev, isOpen: false }));
-        }
+        },
       });
     } else {
       setDeleteConfirmModal({
@@ -139,50 +139,55 @@ export default function MaterialsView({
         message,
         onConfirm: () => {
           action();
-          setDeleteConfirmModal(prev => ({ ...prev, isOpen: false }));
-        }
+          setDeleteConfirmModal((prev) => ({ ...prev, isOpen: false }));
+        },
       });
     }
   };
 
-  // Navigation tabs
+  // Sub-tabs: Stock Inventory, Material Requests, Consumption Logs
   const [activeTab, setActiveTab] = useState<'stock' | 'requests' | 'logs'>('stock');
 
-  // Authorization helper
-  const isAdminOrManager = useMemo(() => {
-    return currentUser?.role === 'admin' || currentUser?.role === 'manager';
-  }, [currentUser]);
+  // Permissions
+  const canManageMaterials = useMemo(
+    () =>
+      can(currentUser, 'manageMaterials') ||
+      currentUser?.role === 'admin' ||
+      currentUser?.role === 'manager',
+    [currentUser]
+  );
+  const canRequestMaterial = useMemo(
+    () => can(currentUser, 'requestMaterial'),
+    [currentUser]
+  );
+  const canIssueMaterial = useMemo(
+    () => can(currentUser, 'issueMaterial'),
+    [currentUser]
+  );
+  const canDeleteMaterials = useMemo(
+    () => currentUser?.role === 'admin',
+    [currentUser]
+  );
 
-  const canManageMaterials = useMemo(() => {
-    return can(currentUser, 'manageMaterials') || currentUser?.role === 'admin' || currentUser?.role === 'manager';
-  }, [currentUser]);
+  const pendingDeepLink = useUIStore((s) => s.pendingDeepLink);
+  const clearDeepLink = useUIStore((s) => s.clearDeepLink);
 
-  const canRequestMaterial = useMemo(() => {
-    return can(currentUser, 'requestMaterial');
-  }, [currentUser]);
-
-  const canIssueMaterial = useMemo(() => {
-    return can(currentUser, 'issueMaterial');
-  }, [currentUser]);
-
-  const canDeleteMaterials = useMemo(() => {
-    return currentUser?.role === 'admin';
-  }, [currentUser]);
-
-  // Tab 1 — Stock State & Filters
+  // Tab 1 — Stock Inventory filters
   const [stockSearch, setStockSearch] = useState('');
-  const [stockTypeFilter, setStockTypeFilter] = useState<'all' | 'raw_material' | 'processed_part'>('all');
-  const [stockCategoryFilter, setStockCategoryFilter] = useState<string>('');
+  const [stockTypeFilter, setStockTypeFilter] = useState<
+    'all' | 'raw_material' | 'processed_part'
+  >('all');
+  const [stockHealthFilter, setStockHealthFilter] = useState<
+    'all' | 'out' | 'low' | 'shortage'
+  >('all');
   const [isAddingMaterial, setIsAddingMaterial] = useState(false);
-  const [editingStockId, setEditingStockId] = useState<string | null>(null);
-  const [editingStockVal, setEditingStockVal] = useState<string>('');
-  const [importMsg, setImportMsg] = useState<string | null>(null);
 
   // Add material form state
   const [newMatName, setNewMatName] = useState('');
   const [newMatPartNumber, setNewMatPartNumber] = useState('');
-  const [newMatCategory, setNewMatCategory] = useState<MaterialCategory>('Other');
-  const [newMatStockType, setNewMatStockType] = useState<'raw_material' | 'processed_part' | 'general'>('raw_material');
+  const [newMatStockType, setNewMatStockType] = useState<
+    'raw_material' | 'processed_part' | 'general'
+  >('raw_material');
   const [newMatUnit, setNewMatUnit] = useState<MaterialUnit>('pcs');
   const [newMatCurrentStock, setNewMatCurrentStock] = useState('0');
   const [newMatMinStock, setNewMatMinStock] = useState('0');
@@ -190,28 +195,23 @@ export default function MaterialsView({
   const [newMatNotes, setNewMatNotes] = useState('');
   const [addMaterialError, setAddMaterialError] = useState('');
 
-  // Tab 2 — Material Requests State & Filters
+  // Tab 2 — Material Requests state & filters
   const [mrStatusFilter, setMrStatusFilter] = useState<string>('All');
   const [mrProjectFilter, setMrProjectFilter] = useState<string>('All');
+  const [mrSearch, setMrSearch] = useState<string>('');
   const [isCreatingRequest, setIsCreatingRequest] = useState(false);
-  
-  // Create MR state
   const [mrProjectId, setMrProjectId] = useState('');
   const [mrAssemblyId, setMrAssemblyId] = useState('');
   const [mrUrgency, setMrUrgency] = useState<MaterialRequestUrgency>('Normal');
   const [mrNotes, setMrNotes] = useState('');
   const [mrLines, setMrLines] = useState<Array<{ materialId: string; qty: string }>>([]);
   const [mrError, setMrError] = useState('');
-
-  // Rejection state
   const [rejectingMrId, setRejectingMrId] = useState<string | null>(null);
   const [rejectReason, setRejectReason] = useState('');
 
-  // Tab 3 — Consumption Logs State & Filters
+  // Tab 3 — Consumption Logs state & filters
   const [logSearch, setLogSearch] = useState('');
   const [isAddingLog, setIsAddingLog] = useState(false);
-
-  // Manual Log Entry form state
   const [logDate, setLogDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [logMaterialId, setLogMaterialId] = useState('');
   const [logQty, setLogQty] = useState('');
@@ -219,121 +219,165 @@ export default function MaterialsView({
   const [logAssemblyId, setLogAssemblyId] = useState('');
   const [logNotes, setLogNotes] = useState('');
   const [logError, setLogError] = useState('');
-
   const [stockWarning, setStockWarning] = useState<string | null>(null);
   const [stockWarningPending, setStockWarningPending] = useState<boolean>(false);
 
-  // Clear stock warning states when log form is closed
-  React.useEffect(() => {
+  useEffect(() => {
     if (!isAddingLog) {
       setStockWarning(null);
       setStockWarningPending(false);
     }
   }, [isAddingLog]);
 
-  // Dynamic Assemblies list for MR creation
-  const selectedMrProjectObj = useMemo(() => {
-    return projects.find(p => p.id === mrProjectId);
-  }, [projects, mrProjectId]);
+  const activeProjects = useMemo(
+    () => projects.filter((p) => !p.isArchived && p.status !== 'completed'),
+    [projects]
+  );
 
-  const activeProjects = useMemo(() => {
-    return projects.filter(p => !p.isArchived && p.status !== 'completed');
-  }, [projects]);
+  const stockSummary = useMemo(
+    () => getMaterialStockSummary(materials),
+    [materials]
+  );
 
-  // Dynamic Assemblies list for manual logs
-  const selectedLogProjectObj = useMemo(() => {
-    return projects.find(p => p.id === logProjectId);
-  }, [projects, logProjectId]);
+  const pendingRequestsCount = useMemo(
+    () => materialRequests.filter((mr) => mr.status === 'Submitted').length,
+    [materialRequests]
+  );
 
-  const getEffectiveStockType = (m: MaterialItem): 'raw_material' | 'processed_part' | 'general' => {
-    if (m.stockType) return m.stockType;
-    if (m.sourceMpId || (m.notes && m.notes.toLowerCase().includes('auto-stocked'))) {
-      return 'processed_part';
-    }
-    return 'raw_material';
-  };
+  // Consume incoming Warehouse / Materials deep link
+  useEffect(() => {
+    if (!pendingDeepLink || pendingDeepLink.tab !== 'materials') return;
 
-  // Stock Summary calculations for category 'Other'
-  const stockSummary = useMemo(() => {
-    const list = materials.filter(m => m.category === 'Other');
-    const total = list.length;
-    let low = 0;
-    let out = 0;
-    let rawCount = 0;
-    let processedCount = 0;
-    list.forEach(m => {
-      const sType = getEffectiveStockType(m);
-      if (sType === 'processed_part') processedCount++;
-      else rawCount++;
-      if (m.currentStock === 0) {
-        out++;
-      } else if (m.currentStock < m.minStock) {
-        low++;
+    if (pendingDeepLink.openRequestFor) {
+      const reqFor = pendingDeepLink.openRequestFor;
+      const matched = findMatchingMaterialForDeepLink(materials, {
+        materialId: reqFor.materialId,
+        materialName: reqFor.materialName,
+      });
+      setActiveTab('requests');
+      setIsCreatingRequest(true);
+      setMrError('');
+      setMrProjectId(reqFor.projectId || '');
+      setMrAssemblyId(reqFor.assemblyId || '');
+      setMrLines([
+        {
+          materialId: matched ? matched.id : '',
+          qty: String(reqFor.qty && reqFor.qty > 0 ? reqFor.qty : 1),
+        },
+      ]);
+      if (!matched && reqFor.materialName) {
+        setMrNotes(`BOM Shortage: ${reqFor.materialName}`);
       }
-    });
-    return { total, low, out, rawCount, processedCount };
-  }, [materials]);
-
-  // Filtered Stock Items (Strictly Material Stock where category is 'Other')
-  const filteredMaterials = useMemo(() => {
-    return materials.filter(m => {
-      if (m.category !== 'Other') return false;
-      if (stockTypeFilter !== 'all') {
-        const sType = getEffectiveStockType(m);
-        if (stockTypeFilter === 'processed_part' && sType !== 'processed_part') return false;
-        if (stockTypeFilter === 'raw_material' && sType === 'processed_part') return false;
-      }
-      const q = stockSearch.toLowerCase().trim();
-      if (!q) return true;
-      const matchSearch = m.name.toLowerCase().includes(q) ||
-                          (m.partNumber && m.partNumber.toLowerCase().includes(q)) ||
-                          (m.projectName && m.projectName.toLowerCase().includes(q)) ||
-                          (m.workOrder && m.workOrder.toLowerCase().includes(q)) ||
-                          (m.location && m.location.toLowerCase().includes(q)) ||
-                          (m.notes && m.notes.toLowerCase().includes(q));
-      return matchSearch;
-    });
-  }, [materials, stockSearch, stockTypeFilter]);
-
-  // Filtered Requests (newest first)
-  const filteredRequests = useMemo(() => {
-    let sorted = [...materialRequests].sort((a, b) => b.requestedDate.localeCompare(a.requestedDate));
-    if (mrStatusFilter !== 'All') {
-      sorted = sorted.filter(r => r.status === mrStatusFilter);
+      clearDeepLink();
+      return;
     }
-    if (mrProjectFilter !== 'All') {
-      sorted = sorted.filter(r => r.projectId === mrProjectFilter);
-    }
-    return sorted;
-  }, [materialRequests, mrStatusFilter, mrProjectFilter]);
 
-  // Filtered Consumption Logs (newest first)
-  const filteredLogs = useMemo(() => {
-    const sorted = [...consumptionLogs].sort((a, b) => b.date.localeCompare(a.date));
-    return sorted.filter(l => {
-      const matchMat = l.materialName.toLowerCase().includes(logSearch.toLowerCase());
-      const matchProj = l.projectName.toLowerCase().includes(logSearch.toLowerCase());
-      return matchMat || matchProj;
-    });
-  }, [consumptionLogs, logSearch]);
+    setActiveTab(pendingDeepLink.materialTab || 'stock');
+    if (pendingDeepLink.searchQuery !== undefined) {
+      setStockSearch(pendingDeepLink.searchQuery);
+    }
+    setStockTypeFilter(pendingDeepLink.stockTypeFilter ?? 'all');
+    setStockHealthFilter(pendingDeepLink.onlyShortage ? 'shortage' : 'all');
+    clearDeepLink();
+  }, [pendingDeepLink, materials, clearDeepLink]);
+
+  const filteredMaterials = useMemo(
+    () =>
+      filterMaterialStock(materials, {
+        search: stockSearch,
+        stockType: stockTypeFilter,
+        healthFilter: stockHealthFilter,
+      }),
+    [materials, stockSearch, stockTypeFilter, stockHealthFilter]
+  );
+
+  const filteredRequests = useMemo(
+    () =>
+      filterMaterialRequests(materialRequests, {
+        status: mrStatusFilter,
+        projectId: mrProjectFilter,
+        search: mrSearch,
+      }),
+    [materialRequests, mrStatusFilter, mrProjectFilter, mrSearch]
+  );
+
+  const filteredLogs = useMemo(
+    () => filterConsumptionLogs(consumptionLogs, logSearch),
+    [consumptionLogs, logSearch]
+  );
 
   const handleDownloadTemplate = () => {
     try {
-      const headers = ['Name', 'Part Number', 'Category', 'Unit', 'Current Stock', 'Min Stock', 'Location', 'Notes'];
-      const sampleRows = [
-        ['Welding Wire ER70S-6 1.2mm', 'WW-ER70S6-12', 'Welding Consumable', 'kg', 50, 10, 'Rack A-1', 'For MIG welding'],
-        ['Safety Helmet', 'PPE-HLM-01', 'PPE', 'pcs', 20, 5, 'Storage Room', 'Full face shield type'],
-        ['Thinner NC', 'PAINT-THN-NC', 'Paint & Chemical', 'liter', 15, 3, 'Chemical Cabinet', 'Flammable — store safely'],
+      const headers = [
+        'Name',
+        'Part Number',
+        'Category',
+        'Unit',
+        'Current Stock',
+        'Min Stock',
+        'Location',
+        'Notes',
       ];
-      const cols = [{ wch: 35 }, { wch: 20 }, { wch: 25 }, { wch: 10 }, { wch: 15 }, { wch: 12 }, { wch: 20 }, { wch: 35 }];
+      const sampleRows = [
+        [
+          'Welding Wire ER70S-6 1.2mm',
+          'WW-ER70S6-12',
+          'Welding Consumable',
+          'kg',
+          50,
+          10,
+          'Rack A-1',
+          'For MIG welding',
+        ],
+        [
+          'Safety Helmet',
+          'PPE-HLM-01',
+          'PPE',
+          'pcs',
+          20,
+          5,
+          'Storage Room',
+          'Full face shield type',
+        ],
+        [
+          'Thinner NC',
+          'PAINT-THN-NC',
+          'Paint & Chemical',
+          'liter',
+          15,
+          3,
+          'Chemical Cabinet',
+          'Flammable — store safely',
+        ],
+      ];
+      const cols = [
+        { wch: 35 },
+        { wch: 20 },
+        { wch: 25 },
+        { wch: 10 },
+        { wch: 15 },
+        { wch: 12 },
+        { wch: 20 },
+        { wch: 35 },
+      ];
 
       const guideHeaders = ['Column', 'Required', 'Format', 'Description'];
       const guideRows = [
         ['Name', 'Yes', 'Text', 'Material name, must be unique'],
         ['Part Number', 'No', 'Text', 'Drawing or catalog Part Number (e.g. PN-10293)'],
-        ['Category', 'Yes', 'Text', 'Must be one of: Welding Consumable, PPE, Tools & Equipment, Paint & Chemical, Other'],
-        ['Unit', 'Yes', 'Text', 'Must be one of: kg, pcs, roll, liter, meter, box, set'],
-        ['Current Stock', 'Yes', 'Number', 'Current quantity in stock (number only, no unit)'],
+        [
+          'Category',
+          'Yes',
+          'Text',
+          'Must be one of: Welding Consumable, PPE, Tools & Equipment, Paint & Chemical, Other',
+        ],
+        [
+          'Unit',
+          'Yes',
+          'Text',
+          'Must be one of: kg, pcs, roll, liter, meter, box, set',
+        ],
+        ['Current Stock', 'Yes', 'Number', 'Current quantity in stock (number only)'],
         ['Min Stock', 'Yes', 'Number', 'Minimum stock threshold for low-stock alert'],
         ['Location', 'No', 'Text', 'Storage location (e.g. Rack A-1, Shelf B)'],
         ['Notes', 'No', 'Text', 'Additional notes about this material'],
@@ -349,13 +393,16 @@ export default function MaterialsView({
       XLSX.utils.book_append_sheet(wb, wsGuide, 'Guide');
 
       XLSX.writeFile(wb, 'Material_Stock_Template.xlsx');
+      showToast('Template downloaded.', 'success');
     } catch (err: any) {
-      alert('Error creating template: ' + err.message);
+      showToast(`Error creating template: ${err?.message || 'Unknown error'}`, 'error');
     }
   };
 
   const triggerExcelUpload = () => {
-    const inputEl = document.getElementById('mat-excel-input-file') as HTMLInputElement | null;
+    const inputEl = document.getElementById(
+      'mat-excel-input-file'
+    ) as HTMLInputElement | null;
     if (inputEl) inputEl.click();
   };
 
@@ -372,64 +419,96 @@ export default function MaterialsView({
         const rows = XLSX.utils.sheet_to_json(ws, { defval: '' });
 
         if (!rows.length) {
-          alert('No data found in the spreadsheet.');
+          showToast('No data found in the spreadsheet.', 'warning');
           return;
         }
 
-        // Flexible column header matching (case-insensitive, trimmed)
         const norm = (s: any) => s.toString().trim().toLowerCase();
         const findKey = (row: any, ...variants: string[]) => {
           const keys = Object.keys(row);
           for (const v of variants) {
-            const f = keys.find(k => norm(k) === norm(v));
+            const f = keys.find((k) => norm(k) === norm(v));
             if (f) return f;
           }
           return null;
         };
 
         const first = rows[0] as any;
-        const kName     = findKey(first, 'name', 'material name', 'nama', 'item');
-        const kPartNo   = findKey(first, 'part number', 'partnumber', 'part no', 'partno', 'no. part', 'part_number', 'no part');
-        const kCat      = findKey(first, 'category', 'kategori', 'type', 'tipe');
-        const kUnit     = findKey(first, 'unit', 'satuan', 'uom');
-        const kCurrent  = findKey(first, 'current stock', 'currentstock', 'stock', 'qty', 'quantity', 'stok');
-        const kMin      = findKey(first, 'min stock', 'minstock', 'minimum', 'min', 'minimum stock');
+        const kName = findKey(first, 'name', 'material name', 'nama', 'item');
+        const kPartNo = findKey(
+          first,
+          'part number',
+          'partnumber',
+          'part no',
+          'partno',
+          'no. part',
+          'part_number',
+          'no part'
+        );
+        const kCat = findKey(first, 'category', 'kategori', 'type', 'tipe');
+        const kUnit = findKey(first, 'unit', 'satuan', 'uom');
+        const kCurrent = findKey(
+          first,
+          'current stock',
+          'currentstock',
+          'stock',
+          'qty',
+          'quantity',
+          'stok'
+        );
+        const kMin = findKey(
+          first,
+          'min stock',
+          'minstock',
+          'minimum',
+          'min',
+          'minimum stock'
+        );
         const kLocation = findKey(first, 'location', 'lokasi', 'shelf', 'rack');
-        const kNotes    = findKey(first, 'notes', 'catatan', 'remarks', 'keterangan');
+        const kNotes = findKey(first, 'notes', 'catatan', 'remarks', 'keterangan');
 
         if (!kName) {
-          alert('Could not find "Name" column. Please use the provided template.');
+          showToast(
+            'Could not find "Name" column. Please use the provided template.',
+            'error'
+          );
           return;
         }
 
-        // Valid values for category and unit
-        const validCategories = ['Welding Consumable', 'PPE', 'Tools & Equipment', 'Paint & Chemical', 'Other'];
+        const validCategories = [
+          'Welding Consumable',
+          'PPE',
+          'Tools & Equipment',
+          'Paint & Chemical',
+          'Other',
+        ];
         const validUnits = ['kg', 'pcs', 'roll', 'liter', 'meter', 'box', 'set'];
 
-        const validImport: Omit<MaterialItem, 'id' | 'createdAt' | 'updatedAt'>[] = [];
+        const validImport: Omit<MaterialItem, 'id' | 'createdAt' | 'updatedAt'>[] =
+          [];
         const errors: string[] = [];
 
         rows.forEach((row: any, idx: number) => {
-          const rowNum = idx + 2; // +2 because row 1 is header
+          const rowNum = idx + 2;
           const name = row[kName]?.toString().trim();
-          if (!name) return; // skip empty rows silently
+          if (!name) return;
 
           const rawCat = kCat ? row[kCat]?.toString().trim() : 'Other';
           const rawUnit = kUnit ? row[kUnit]?.toString().trim() : 'pcs';
           const rawCurrent = kCurrent ? Number(row[kCurrent]) : 0;
           const rawMin = kMin ? Number(row[kMin]) : 0;
 
-          // Fuzzy match category
-          const matchedCat = validCategories.find(c => norm(c) === norm(rawCat)) || 'Other';
-          // Fuzzy match unit
-          const matchedUnit = validUnits.find(u => norm(u) === norm(rawUnit)) || 'pcs';
+          const matchedCat =
+            validCategories.find((c) => norm(c) === norm(rawCat)) || 'Other';
+          const matchedUnit =
+            validUnits.find((u) => norm(u) === norm(rawUnit)) || 'pcs';
 
           if (isNaN(rawCurrent)) {
-            errors.push(`Row ${rowNum}: "${name}" — Current Stock is not a valid number.`);
+            errors.push(`Row ${rowNum}: "${name}" Current Stock is invalid.`);
             return;
           }
           if (isNaN(rawMin)) {
-            errors.push(`Row ${rowNum}: "${name}" — Min Stock is not a valid number.`);
+            errors.push(`Row ${rowNum}: "${name}" Min Stock is invalid.`);
             return;
           }
 
@@ -446,28 +525,32 @@ export default function MaterialsView({
         });
 
         if (errors.length > 0) {
-          alert(`Import completed with ${errors.length} error(s):\n\n${errors.slice(0, 5).join('\n')}${errors.length > 5 ? `\n...and ${errors.length - 5} more.` : ''}`);
+          showToast(
+            `Skipped ${errors.length} invalid row(s) (first: ${errors[0]}).`,
+            'warning'
+          );
         }
 
         if (validImport.length > 0) {
-          // Call onAddMaterial for each valid item
-          validImport.forEach(item => onAddMaterial(item));
-          setImportMsg(`✓ Successfully imported ${validImport.length} material records.`);
-          setTimeout(() => {
-            setImportMsg(null);
-          }, 3000);
+          validImport.forEach((item) => onAddMaterial(item));
+          showToast(
+            `Successfully imported ${validImport.length} material record(s).`,
+            'success'
+          );
         } else {
-          alert('No valid material records found to import.');
+          showToast('No valid material records found to import.', 'warning');
         }
       } catch (err: any) {
-        alert('Failed to parse spreadsheet: ' + err.message);
+        showToast(
+          `Failed to parse spreadsheet: ${err?.message || 'Unknown error'}`,
+          'error'
+        );
       }
-      ev.target.value = ''; // reset input
+      ev.target.value = '';
     };
     r.readAsArrayBuffer(file);
   };
 
-  // Form handlers
   const handleCreateMaterialSubmit = () => {
     if (isSubmittingRef.current) return;
 
@@ -498,13 +581,11 @@ export default function MaterialsView({
       currentStock: currentStockNum,
       minStock: minStockNum,
       location: newMatLocation.trim() || undefined,
-      notes: newMatNotes.trim() || undefined
+      notes: newMatNotes.trim() || undefined,
     });
 
-    // Reset Form
     setNewMatName('');
     setNewMatPartNumber('');
-    setNewMatCategory('Other');
     setNewMatStockType('raw_material');
     setNewMatUnit('pcs');
     setNewMatCurrentStock('0');
@@ -513,22 +594,12 @@ export default function MaterialsView({
     setNewMatNotes('');
     setAddMaterialError('');
     setIsAddingMaterial(false);
+    showToast('Material item added to warehouse stock.', 'success');
 
     setTimeout(() => {
       isSubmittingRef.current = false;
       setIsBusy(false);
-    }, 800);
-  };
-
-  const handleEditStockSave = (id: string) => {
-    const val = Number(editingStockVal);
-    if (isNaN(val) || val < 0) {
-      alert('Stock quantity must be a non-negative number');
-      return;
-    }
-    onUpdateMaterialStock(id, val);
-    setEditingStockId(null);
-    setEditingStockVal('');
+    }, 600);
   };
 
   const handleCreateMRSubmit = () => {
@@ -543,10 +614,9 @@ export default function MaterialsView({
       return;
     }
 
-    const proj = projects.find(p => p.id === mrProjectId);
-
-    // Verify lines
+    const proj = projects.find((p) => p.id === mrProjectId);
     const validLines: MaterialRequestLine[] = [];
+
     for (const line of mrLines) {
       if (!line.materialId) {
         setMrError('Please select a material for all items');
@@ -560,11 +630,11 @@ export default function MaterialsView({
 
       let matName = '';
       let matUnit: MaterialUnit = 'pcs';
-      let realMatId = line.materialId;
+      const realMatId = line.materialId;
 
       if (line.materialId.startsWith('mp_')) {
         const mpId = line.materialId.replace('mp_', '');
-        const mpItem = proj?.materialProcessing?.find(m => m.id === mpId);
+        const mpItem = proj?.materialProcessing?.find((m) => m.id === mpId);
         if (mpItem) {
           matName = mpItem.materialName || mpItem.description || 'Project Part';
           matUnit = (mpItem.unit as MaterialUnit) || 'pcs';
@@ -573,7 +643,7 @@ export default function MaterialsView({
           return;
         }
       } else {
-        const mat = materials.find(m => m.id === line.materialId);
+        const mat = materials.find((m) => m.id === line.materialId);
         if (mat) {
           matName = mat.name;
           matUnit = mat.unit;
@@ -587,11 +657,11 @@ export default function MaterialsView({
         materialId: realMatId,
         materialName: matName,
         unit: matUnit,
-        qtyRequested: qtyNum
+        qtyRequested: qtyNum,
       });
     }
 
-    const assem = proj?.assemblies.find(a => a.id === mrAssemblyId);
+    const assem = proj?.assemblies.find((a) => a.id === mrAssemblyId);
 
     isSubmittingRef.current = true;
     setIsBusy(true);
@@ -607,10 +677,9 @@ export default function MaterialsView({
       requestedBy: currentUser?.name || 'Anonymous',
       requestedById: currentUser?.id || 'guest',
       requestedDate: new Date().toISOString().slice(0, 10),
-      notes: mrNotes.trim() || undefined
+      notes: mrNotes.trim() || undefined,
     });
 
-    // Reset Form
     setMrProjectId('');
     setMrAssemblyId('');
     setMrUrgency('Normal');
@@ -618,11 +687,12 @@ export default function MaterialsView({
     setMrLines([]);
     setMrError('');
     setIsCreatingRequest(false);
+    showToast('Material Request submitted.', 'success');
 
     setTimeout(() => {
       isSubmittingRef.current = false;
       setIsBusy(false);
-    }, 800);
+    }, 600);
   };
 
   const handleManualLogSubmit = async () => {
@@ -646,33 +716,33 @@ export default function MaterialsView({
       return;
     }
 
-    const mat = materials.find(m => m.id === logMaterialId);
+    const mat = materials.find((m) => m.id === logMaterialId);
     if (!mat) {
       setLogError('Selected material not found');
       return;
     }
 
     if (qtyNum > mat.currentStock && !stockWarningPending) {
-      setStockWarning(`Stock insufficient: requested ${qtyNum} ${mat.unit} but only ${mat.currentStock} ${mat.unit} available. Click "Save Anyway" to proceed.`);
+      setStockWarning(
+        `Stock insufficient: requested ${qtyNum} ${mat.unit} but only ${mat.currentStock} ${mat.unit} available. Click "Save Anyway" to proceed.`
+      );
       setStockWarningPending(true);
-      return; // Stop here, wait for user confirmation
+      return;
     }
-    // If stockWarningPending is true, user already confirmed — proceed normally
     setStockWarning(null);
     setStockWarningPending(false);
 
     isSubmittingRef.current = true;
     setIsBusy(true);
 
-    // Optional stock warning - proceed directly, append to notes if warning applies
     let finalNotes = logNotes.trim();
     if (qtyNum > mat.currentStock) {
-      const warningNote = `Warning: Quantity used (${qtyNum} ${mat.unit}) exceeds current stock in hand (${mat.currentStock} ${mat.unit}) at registration.`;
+      const warningNote = `Warning: Quantity used (${qtyNum} ${mat.unit}) exceeded stock (${mat.currentStock} ${mat.unit}) at registration.`;
       finalNotes = finalNotes ? `${finalNotes} | ${warningNote}` : warningNote;
     }
 
-    const proj = projects.find(p => p.id === logProjectId);
-    const assem = proj?.assemblies.find(a => a.id === logAssemblyId);
+    const proj = projects.find((p) => p.id === logProjectId);
+    const assem = proj?.assemblies.find((a) => a.id === logAssemblyId);
 
     if (onAddConsumptionLog) {
       await onAddConsumptionLog({
@@ -686,11 +756,10 @@ export default function MaterialsView({
         assemblyId: logAssemblyId || undefined,
         assemblyName: assem?.name || undefined,
         issuedBy: currentUser?.name || 'Admin',
-        notes: finalNotes || undefined
+        notes: finalNotes || undefined,
       });
     }
 
-    // Reset Form
     setLogMaterialId('');
     setLogQty('');
     setLogProjectId('');
@@ -700,53 +769,64 @@ export default function MaterialsView({
     setStockWarning(null);
     setStockWarningPending(false);
     setIsAddingLog(false);
+    showToast('Consumption entry logged.', 'success');
 
     setTimeout(() => {
       isSubmittingRef.current = false;
       setIsBusy(false);
-    }, 800);
+    }, 600);
   };
 
   const handleApproveMR = (mrId: string) => {
     onUpdateMaterialRequestStatus(mrId, 'Approved', {
-      approvedBy: currentUser?.name || 'Manager'
+      approvedBy: currentUser?.name || 'Manager',
     });
   };
 
   const handleRejectMRSubmit = () => {
     if (!rejectReason.trim()) {
-      alert('Please state a reason for rejection.');
+      showToast('Please state a reason for rejection.', 'warning');
       return;
     }
     if (rejectingMrId) {
       onUpdateMaterialRequestStatus(rejectingMrId, 'Rejected', {
-        rejectedReason: rejectReason.trim()
+        rejectedReason: rejectReason.trim(),
       });
       setRejectingMrId(null);
       setRejectReason('');
+      showToast('Material Request rejected.', 'info');
     }
   };
 
   const handleIssueMR = (mr: MaterialRequest) => {
-    // Reduce stock automatically for each approved item when marked as issued
-    mr.items.forEach(item => {
-      const mat = materials.find(m => m.id === item.materialId);
+    mr.items.forEach((item) => {
+      const mat = materials.find((m) => m.id === item.materialId);
       const curStock = mat ? mat.currentStock : 0;
-      onUpdateMaterialStock(item.materialId, Math.max(0, curStock - item.qtyRequested));
+      onUpdateMaterialStock(
+        item.materialId,
+        Math.max(0, curStock - item.qtyRequested)
+      );
     });
 
     onUpdateMaterialRequestStatus(mr.id, 'Issued', {
-      issuedBy: currentUser?.name || 'Admin'
+      issuedBy: currentUser?.name || 'Admin',
     });
   };
 
   const handleExportLogsCSV = () => {
     try {
       const headers = [
-        'Date', 'Material Name', 'Qty Used', 'Unit',
-        'Project', 'Sub-Assembly', 'Issued By', 'MR No', 'Notes'
+        'Date',
+        'Material Name',
+        'Qty Used',
+        'Unit',
+        'Project',
+        'Sub-Assembly',
+        'Issued By',
+        'MR No',
+        'Notes',
       ];
-      const rows = filteredLogs.map(log => [
+      const rows = filteredLogs.map((log) => [
         log.date,
         log.materialName,
         log.qtyUsed,
@@ -755,227 +835,289 @@ export default function MaterialsView({
         log.assemblyName || '-',
         log.issuedBy,
         log.mrNo || 'Manual Entry',
-        log.notes || ''
+        log.notes || '',
       ]);
 
       const wb = XLSX.utils.book_new();
       const ws = XLSX.utils.aoa_to_sheet([headers, ...rows]);
       ws['!cols'] = [
-        { wch: 12 }, { wch: 30 }, { wch: 10 }, { wch: 8 },
-        { wch: 25 }, { wch: 22 }, { wch: 18 }, { wch: 14 }, { wch: 30 }
+        { wch: 12 },
+        { wch: 30 },
+        { wch: 10 },
+        { wch: 8 },
+        { wch: 25 },
+        { wch: 22 },
+        { wch: 18 },
+        { wch: 14 },
+        { wch: 30 },
       ];
       XLSX.utils.book_append_sheet(wb, ws, 'Consumption Log');
 
-      // Summary sheet by material
-      const summaryMap: Record<string, { name: string; unit: string; total: number }> = {};
-      filteredLogs.forEach(log => {
+      const summaryMap: Record<string, { name: string; unit: string; total: number }> =
+        {};
+      filteredLogs.forEach((log) => {
         if (!summaryMap[log.materialId]) {
-          summaryMap[log.materialId] = { name: log.materialName, unit: log.unit, total: 0 };
+          summaryMap[log.materialId] = {
+            name: log.materialName,
+            unit: log.unit,
+            total: 0,
+          };
         }
         summaryMap[log.materialId].total += log.qtyUsed;
       });
       const summaryHeaders = ['Material Name', 'Unit', 'Total Used'];
       const summaryRows = Object.values(summaryMap)
         .sort((a, b) => b.total - a.total)
-        .map(s => [s.name, s.unit, s.total]);
+        .map((s) => [s.name, s.unit, s.total]);
       const wsSummary = XLSX.utils.aoa_to_sheet([summaryHeaders, ...summaryRows]);
       wsSummary['!cols'] = [{ wch: 30 }, { wch: 10 }, { wch: 12 }];
       XLSX.utils.book_append_sheet(wb, wsSummary, 'Summary by Material');
 
       const dateStr = new Date().toISOString().slice(0, 10);
       XLSX.writeFile(wb, `Material_Consumption_Log_${dateStr}.xlsx`);
-    } catch (err: any) {
+      showToast('Consumption logs exported to Excel.', 'success');
+    } catch (err) {
       console.error('Export failed:', err);
-      alert('Export failed. Please try again.');
+      showToast('Export failed. Please try again.', 'error');
     }
   };
 
+  const hasStockFilter =
+    stockSearch.trim() !== '' ||
+    stockTypeFilter !== 'all' ||
+    stockHealthFilter !== 'all';
+
   return (
-    <div className="space-y-6 max-w-7xl mx-auto px-4 md:px-0">
-      {/* PIPELINE STATUS STRIP */}
-      <div className="bg-base-surface border border-base-border rounded-lg px-3.5 py-2.5 text-xs text-base-muted flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <Layers className="h-3.5 w-3.5 text-base-accent shrink-0" />
-          <span>
-            Warehouse tracks both <strong className="text-base-text">Raw Materials</strong> (checked against BOM) and <strong className="text-base-text">Processed Parts</strong> (auto-stocked when Mat. Processing hits 100%).
-          </span>
-        </div>
-        <div className="flex items-center gap-2 font-mono text-[11px] tabular-nums">
+    <div className="space-y-5 max-w-7xl mx-auto px-4 md:px-0">
+      {/* WORKSPACE SUB-NAVIGATION & CONTEXT */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-base-border pb-3.5">
+        <div className="inline-flex bg-base-surface2 border border-base-border p-1 rounded-xl self-start overflow-x-auto max-w-full">
           <button
             type="button"
-            onClick={() => { setActiveTab('stock'); setStockTypeFilter('raw_material'); }}
-            className="px-2 py-0.5 rounded bg-base-surface2 border border-base-border hover:border-base-accent text-base-text cursor-pointer"
-          >
-            Raw: {stockSummary.rawCount}
-          </button>
-          <button
-            type="button"
-            onClick={() => { setActiveTab('stock'); setStockTypeFilter('processed_part'); }}
-            className="px-2 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/25 hover:border-emerald-500 text-emerald-500 cursor-pointer"
-          >
-            Processed: {stockSummary.processedCount}
-          </button>
-        </div>
-      </div>
-
-      {/* HEADER TITLE */}
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between border-b border-base-border pb-4 gap-4">
-        <div>
-          <h2 className="text-xl font-condensed font-black uppercase tracking-tight text-base-text flex items-center gap-2">
-            <Package className="h-5 w-5 text-base-accent" />
-            <span>Material Management</span>
-          </h2>
-          <p className="text-xs text-base-muted font-sans font-medium mt-1">
-            Track material stock level and handle assembly material requests.
-          </p>
-        </div>
-
-        {/* TABS CONTROLLER */}
-        <div className="flex bg-base-surface2 border border-base-border p-1 rounded-xl shadow-xs self-start">
-          <button
             onClick={() => setActiveTab('stock')}
-            className={`px-4 py-1.5 rounded-lg text-xs font-condensed font-bold uppercase transition-all ${
+            className={`px-3.5 py-1.5 rounded-lg text-xs font-condensed font-bold uppercase tracking-wider transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               activeTab === 'stock'
-                ? 'bg-base-accent text-white shadow-xs'
+                ? 'bg-base-accent text-white shadow-2xs'
                 : 'text-base-muted hover:text-base-text'
             }`}
           >
             Stock Inventory
           </button>
           <button
+            type="button"
             onClick={() => setActiveTab('requests')}
-            className={`px-4 py-1.5 rounded-lg text-xs font-condensed font-bold uppercase transition-all ${
+            className={`px-3.5 py-1.5 rounded-lg text-xs font-condensed font-bold uppercase tracking-wider transition-colors whitespace-nowrap shrink-0 cursor-pointer flex items-center gap-1.5 ${
               activeTab === 'requests'
-                ? 'bg-base-accent text-white shadow-xs'
+                ? 'bg-base-accent text-white shadow-2xs'
                 : 'text-base-muted hover:text-base-text'
             }`}
           >
-            Material Requests
+            <span>Material Requests</span>
+            {pendingRequestsCount > 0 && (
+              <span
+                className={`font-mono text-[11px] tabular-nums ${
+                  activeTab === 'requests'
+                    ? 'text-white/90'
+                    : 'text-amber-600 dark:text-amber-400 font-bold'
+                }`}
+              >
+                ({pendingRequestsCount})
+              </span>
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('logs')}
+            className={`px-3.5 py-1.5 rounded-lg text-xs font-condensed font-bold uppercase tracking-wider transition-colors whitespace-nowrap shrink-0 cursor-pointer flex items-center gap-1.5 ${
+              activeTab === 'logs'
+                ? 'bg-base-accent text-white shadow-2xs'
+                : 'text-base-muted hover:text-base-text'
+            }`}
+          >
+            <span>Consumption Logs</span>
+            {consumptionLogs.length > 0 && (
+              <span
+                className={`font-mono text-[11px] tabular-nums ${
+                  activeTab === 'logs' ? 'text-white/90' : 'text-base-muted'
+                }`}
+              >
+                ({consumptionLogs.length})
+              </span>
+            )}
           </button>
         </div>
+
+        <p className="text-xs text-base-muted">
+          Tracks BOM raw materials and auto-stocked processed parts from completed fabrication runs.
+        </p>
       </div>
 
-      {/* ========================================== */}
-      {/* TAB 1 — STOCK INVENTORY                    */}
-      {/* ========================================== */}
+      {/* TAB 1 — STOCK INVENTORY */}
       {activeTab === 'stock' && (
-        <div className="space-y-6">
-          {/* STATS SUMMARY CARDS */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="bg-base-surface border border-base-border rounded-xl p-4 shadow-xs flex items-center gap-3">
-              <div className="p-2.5 rounded-lg bg-base-accent-dim/20 text-base-accent">
+        <div className="space-y-5">
+          {/* INTERACTIVE KPI SUMMARY CARDS */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+            <button
+              type="button"
+              onClick={() => {
+                setStockHealthFilter('all');
+                setStockTypeFilter('all');
+              }}
+              className={`text-left bg-base-surface border rounded-xl p-4 flex items-center gap-3 transition-colors cursor-pointer ${
+                stockHealthFilter === 'all' && stockTypeFilter === 'all'
+                  ? 'border-base-accent/60 ring-1 ring-base-accent/25'
+                  : 'border-base-border hover:border-base-accent/40'
+              }`}
+            >
+              <div className="p-2.5 rounded-lg bg-base-accent/10 text-base-accent shrink-0">
                 <Package className="h-5 w-5" />
               </div>
-              <div>
-                <span className="block text-[10px] font-bold font-condensed uppercase text-base-muted tracking-wider">
+              <div className="min-w-0">
+                <span className="block text-[11px] font-bold font-condensed uppercase text-base-muted tracking-wider">
                   Total Items
                 </span>
-                <span className="text-xl font-mono font-black text-base-text">
+                <span className="text-xl font-mono font-black tabular-nums text-base-text">
                   {stockSummary.total}
                 </span>
               </div>
-            </div>
+            </button>
 
-            <div className="bg-base-surface border border-base-border rounded-xl p-4 shadow-xs flex items-center gap-3">
-              <div className="p-2.5 rounded-lg bg-amber-500/10 text-amber-500">
+            <button
+              type="button"
+              onClick={() =>
+                setStockHealthFilter((prev) => (prev === 'low' ? 'all' : 'low'))
+              }
+              className={`text-left bg-base-surface border rounded-xl p-4 flex items-center gap-3 transition-colors cursor-pointer ${
+                stockHealthFilter === 'low'
+                  ? 'border-amber-500 ring-1 ring-amber-500/30'
+                  : 'border-base-border hover:border-amber-500/40'
+              }`}
+            >
+              <div className="p-2.5 rounded-lg bg-amber-500/10 text-amber-500 shrink-0">
                 <AlertTriangle className="h-5 w-5" />
               </div>
-              <div>
-                <span className="block text-[10px] font-bold font-condensed uppercase text-base-muted tracking-wider">
+              <div className="min-w-0">
+                <span className="block text-[11px] font-bold font-condensed uppercase text-base-muted tracking-wider">
                   Low Stock
                 </span>
-                <span className="text-xl font-mono font-black text-amber-500">
+                <span className="text-xl font-mono font-black tabular-nums text-amber-600 dark:text-amber-400">
                   {stockSummary.low}
                 </span>
               </div>
-            </div>
+            </button>
 
-            <div className="bg-base-surface border border-base-border rounded-xl p-4 shadow-xs flex items-center gap-3">
-              <div className="p-2.5 rounded-lg bg-red-500/10 text-red-500">
+            <button
+              type="button"
+              onClick={() =>
+                setStockHealthFilter((prev) => (prev === 'out' ? 'all' : 'out'))
+              }
+              className={`text-left bg-base-surface border rounded-xl p-4 flex items-center gap-3 transition-colors cursor-pointer ${
+                stockHealthFilter === 'out'
+                  ? 'border-red-500 ring-1 ring-red-500/30'
+                  : 'border-base-border hover:border-red-500/40'
+              }`}
+            >
+              <div className="p-2.5 rounded-lg bg-red-500/10 text-red-500 shrink-0">
                 <TrendingDown className="h-5 w-5" />
               </div>
-              <div>
-                <span className="block text-[10px] font-bold font-condensed uppercase text-base-muted tracking-wider">
+              <div className="min-w-0">
+                <span className="block text-[11px] font-bold font-condensed uppercase text-base-muted tracking-wider">
                   Out of Stock
                 </span>
-                <span className="text-xl font-mono font-black text-red-500">
+                <span className="text-xl font-mono font-black tabular-nums text-red-500">
                   {stockSummary.out}
                 </span>
               </div>
-            </div>
+            </button>
 
-            <div className="bg-base-surface border border-base-border rounded-xl p-4 shadow-xs flex items-center gap-3">
-              <div className="p-2.5 rounded-lg bg-base-accent/10 text-base-accent">
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab('requests');
+                setMrStatusFilter('Submitted');
+              }}
+              className="text-left bg-base-surface border border-base-border hover:border-base-accent/40 rounded-xl p-4 flex items-center gap-3 transition-colors cursor-pointer"
+            >
+              <div className="p-2.5 rounded-lg bg-base-accent/10 text-base-accent shrink-0">
                 <Clock className="h-5 w-5" />
               </div>
-              <div>
-                <span className="block text-[10px] font-bold font-condensed uppercase text-base-muted tracking-wider">
+              <div className="min-w-0">
+                <span className="block text-[11px] font-bold font-condensed uppercase text-base-muted tracking-wider">
                   Pending Requests
                 </span>
-                <span className="text-xl font-mono font-black text-base-accent">
-                  {materialRequests.filter(mr => mr.status === 'Submitted').length}
+                <span className="text-xl font-mono font-black tabular-nums text-base-accent">
+                  {pendingRequestsCount}
                 </span>
               </div>
-            </div>
+            </button>
           </div>
 
-          {/* ADD MATERIAL DIALOG/COLLAPSIBLE FORM */}
+          {/* ADD MATERIAL COLLAPSIBLE FORM */}
           {isAddingMaterial && (
-            <div className="bg-base-surface border border-base-accent rounded-xl p-5 shadow-xs space-y-4 animate-fade-in">
-              <div className="flex items-center justify-between border-b border-base-border pb-2">
-                <h3 className="font-condensed font-black uppercase text-sm text-base-accent tracking-wide flex items-center gap-1.5">
-                  <Plus className="h-4 w-4" />
-                  <span>Add New Stock Item</span>
+            <div className="bg-base-surface border border-base-accent/50 rounded-xl p-5 space-y-4">
+              <div className="flex items-center justify-between border-b border-base-border pb-3">
+                <h3 className="font-condensed font-black uppercase text-sm text-base-text tracking-wide flex items-center gap-2">
+                  <Plus className="h-4 w-4 text-base-accent" />
+                  <span>Add Stock Item</span>
                 </h3>
                 <button
+                  type="button"
                   onClick={() => setIsAddingMaterial(false)}
-                  className="p-1 rounded hover:bg-base-surface2 text-base-muted hover:text-base-text cursor-pointer"
+                  className="p-1.5 rounded-lg hover:bg-base-surface2 text-base-muted hover:text-base-text cursor-pointer"
+                  aria-label="Close add material form"
                 >
                   <X className="h-4 w-4" />
                 </button>
               </div>
 
               {addMaterialError && (
-                <div className="p-2 text-xs text-red-500 bg-red-500/10 rounded-lg font-medium">
+                <div className="p-2.5 text-xs text-red-500 bg-red-500/10 border border-red-500/20 rounded-lg font-medium">
                   {addMaterialError}
                 </div>
               )}
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div>
-                  <label className="block text-[10px] uppercase font-bold text-base-muted mb-1 font-condensed">
+                  <label className="block text-[11px] uppercase font-bold text-base-muted mb-1 font-condensed tracking-wider">
                     Material Name <span className="text-red-500">*</span>
                   </label>
                   <input
                     type="text"
                     required
-                    placeholder="e.g. Lincoln Welding Wire 1.2mm"
+                    placeholder="e.g. Steel Plate A36 12mm"
                     value={newMatName}
-                    onChange={e => setNewMatName(e.target.value)}
+                    onChange={(e) => setNewMatName(e.target.value)}
                     className="w-full bg-base-surface2 border border-base-border rounded-lg px-3 py-2 text-xs focus:border-base-accent outline-none font-semibold text-base-text"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-[10px] uppercase font-bold text-base-muted mb-1 font-condensed">
-                    Part Number / Part No
+                  <label className="block text-[11px] uppercase font-bold text-base-muted mb-1 font-condensed tracking-wider">
+                    Part Number
                   </label>
                   <input
                     type="text"
                     placeholder="e.g. PN-10293 or AB-FP-001"
                     value={newMatPartNumber}
-                    onChange={e => setNewMatPartNumber(e.target.value)}
+                    onChange={(e) => setNewMatPartNumber(e.target.value)}
                     className="w-full bg-base-surface2 border border-base-border rounded-lg px-3 py-2 text-xs focus:border-base-accent outline-none font-semibold text-base-text font-mono"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-[10px] uppercase font-bold text-base-muted mb-1 font-condensed">
-                    Warehouse Stock Type
+                  <label className="block text-[11px] uppercase font-bold text-base-muted mb-1 font-condensed tracking-wider">
+                    Stock Type
                   </label>
                   <select
                     value={newMatStockType}
-                    onChange={e => setNewMatStockType(e.target.value as 'raw_material' | 'processed_part' | 'general')}
+                    onChange={(e) =>
+                      setNewMatStockType(
+                        e.target.value as
+                          | 'raw_material'
+                          | 'processed_part'
+                          | 'general'
+                      )
+                    }
                     className="w-full bg-base-surface2 border border-base-border rounded-lg px-3 py-2 text-xs focus:border-base-accent outline-none font-semibold text-base-text"
                   >
                     <option value="raw_material">Raw Material (Plate / Bar / Stock)</option>
@@ -985,15 +1127,15 @@ export default function MaterialsView({
                 </div>
 
                 <div>
-                  <label className="block text-[10px] uppercase font-bold text-base-muted mb-1 font-condensed">
+                  <label className="block text-[11px] uppercase font-bold text-base-muted mb-1 font-condensed tracking-wider">
                     Stock Unit
                   </label>
                   <select
                     value={newMatUnit}
-                    onChange={e => setNewMatUnit(e.target.value as MaterialUnit)}
+                    onChange={(e) => setNewMatUnit(e.target.value as MaterialUnit)}
                     className="w-full bg-base-surface2 border border-base-border rounded-lg px-3 py-2 text-xs focus:border-base-accent outline-none font-semibold text-base-text"
                   >
-                    {UNITS.map(un => (
+                    {UNITS.map((un) => (
                       <option key={un} value={un}>
                         {un}
                       </option>
@@ -1002,7 +1144,7 @@ export default function MaterialsView({
                 </div>
 
                 <div>
-                  <label className="block text-[10px] uppercase font-bold text-base-muted mb-1 font-condensed">
+                  <label className="block text-[11px] uppercase font-bold text-base-muted mb-1 font-condensed tracking-wider">
                     Current Stock Qty
                   </label>
                   <input
@@ -1010,48 +1152,48 @@ export default function MaterialsView({
                     min="0"
                     placeholder="0"
                     value={newMatCurrentStock}
-                    onChange={e => setNewMatCurrentStock(e.target.value)}
-                    className="w-full bg-base-surface2 border border-base-border rounded-lg px-3 py-2 text-xs focus:border-base-accent outline-none font-semibold text-base-text font-mono"
+                    onChange={(e) => setNewMatCurrentStock(e.target.value)}
+                    className="w-full bg-base-surface2 border border-base-border rounded-lg px-3 py-2 text-xs focus:border-base-accent outline-none font-semibold tabular-nums text-base-text font-mono"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-[10px] uppercase font-bold text-base-muted mb-1 font-condensed">
-                    Min Stock Threshold (Low Alert)
+                  <label className="block text-[11px] uppercase font-bold text-base-muted mb-1 font-condensed tracking-wider">
+                    Min Stock Threshold
                   </label>
                   <input
                     type="number"
                     min="0"
                     placeholder="0"
                     value={newMatMinStock}
-                    onChange={e => setNewMatMinStock(e.target.value)}
-                    className="w-full bg-base-surface2 border border-base-border rounded-lg px-3 py-2 text-xs focus:border-base-accent outline-none font-semibold text-base-text font-mono"
+                    onChange={(e) => setNewMatMinStock(e.target.value)}
+                    className="w-full bg-base-surface2 border border-base-border rounded-lg px-3 py-2 text-xs focus:border-base-accent outline-none font-semibold tabular-nums text-base-text font-mono"
                   />
                 </div>
 
-                <div className="md:col-span-1">
-                  <label className="block text-[10px] uppercase font-bold text-base-muted mb-1 font-condensed">
+                <div>
+                  <label className="block text-[11px] uppercase font-bold text-base-muted mb-1 font-condensed tracking-wider">
                     Storage Location
                   </label>
                   <input
                     type="text"
                     placeholder="e.g. Shelf A-3, Workshop 1"
                     value={newMatLocation}
-                    onChange={e => setNewMatLocation(e.target.value)}
-                    className="w-full bg-base-surface2 border border-base-border rounded-lg px-3 py-2 text-xs focus:border-base-accent outline-none font-semibold text-base-text"
+                    onChange={(e) => setNewMatLocation(e.target.value)}
+                    className="w-full bg-base-surface2 border border-base-border rounded-lg px-3 py-2 text-xs focus:border-base-accent outline-none font-medium text-base-text"
                   />
                 </div>
 
                 <div className="md:col-span-2">
-                  <label className="block text-[10px] uppercase font-bold text-base-muted mb-1 font-condensed">
-                    Internal Specifications / Notes
+                  <label className="block text-[11px] uppercase font-bold text-base-muted mb-1 font-condensed tracking-wider">
+                    Specifications / Notes
                   </label>
                   <input
                     type="text"
-                    placeholder="Specification codes, supplier notes, shelf heights..."
+                    placeholder="Specification codes, supplier info, dimensions..."
                     value={newMatNotes}
-                    onChange={e => setNewMatNotes(e.target.value)}
-                    className="w-full bg-base-surface2 border border-base-border rounded-lg px-3 py-2 text-xs focus:border-base-accent outline-none font-semibold text-base-text"
+                    onChange={(e) => setNewMatNotes(e.target.value)}
+                    className="w-full bg-base-surface2 border border-base-border rounded-lg px-3 py-2 text-xs focus:border-base-accent outline-none font-medium text-base-text"
                   />
                 </div>
 
@@ -1059,14 +1201,15 @@ export default function MaterialsView({
                   <button
                     type="button"
                     onClick={() => setIsAddingMaterial(false)}
-                    className="px-4 py-2 border border-base-border hover:bg-base-surface2 rounded-lg text-xs font-condensed font-bold uppercase transition-all cursor-pointer"
+                    className="px-4 py-2 border border-base-border hover:bg-base-surface2 rounded-lg text-xs font-condensed font-bold uppercase transition-colors cursor-pointer whitespace-nowrap shrink-0"
                   >
                     Cancel
                   </button>
                   <button
+                    type="button"
                     onClick={handleCreateMaterialSubmit}
                     disabled={isBusy}
-                    className="px-4 py-2 bg-base-accent text-white hover:bg-base-accent/90 rounded-lg text-xs font-condensed font-bold uppercase transition-all cursor-pointer flex items-center gap-1"
+                    className="px-4 py-2 bg-base-accent text-white hover:bg-base-accent/90 rounded-lg text-xs font-condensed font-bold uppercase transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0"
                   >
                     <Check className="h-4 w-4" />
                     <span>Save Material</span>
@@ -1076,17 +1219,17 @@ export default function MaterialsView({
             </div>
           )}
 
-          {/* STOCK FILTER BAR */}
-          <div className="flex flex-col md:flex-row items-center justify-between gap-3 bg-base-surface border border-base-border p-3.5 rounded-xl shadow-xs">
-            <div className="flex flex-col sm:flex-row items-center gap-3 w-full md:w-auto">
+          {/* STOCK FILTER & ACTION BAR */}
+          <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 bg-base-surface border border-base-border p-3.5 rounded-xl">
+            <div className="flex flex-wrap items-center gap-2.5">
               <div className="relative w-full sm:w-64">
                 <Search className="absolute left-3 top-2.5 h-4 w-4 text-base-muted pointer-events-none" />
                 <input
                   type="text"
-                  placeholder="Search name, part no, project, location..."
+                  placeholder="Search name, part no, project, rack..."
                   value={stockSearch}
-                  onChange={e => setStockSearch(e.target.value)}
-                  className="w-full bg-base-surface2 border border-base-border rounded-lg pl-9 pr-3 py-2 text-xs focus:border-base-accent outline-none font-semibold text-base-text"
+                  onChange={(e) => setStockSearch(e.target.value)}
+                  className="w-full bg-base-surface2 border border-base-border rounded-lg pl-9 pr-3 py-2 text-xs focus:border-base-accent outline-none font-medium text-base-text"
                 />
               </div>
 
@@ -1094,8 +1237,10 @@ export default function MaterialsView({
                 <button
                   type="button"
                   onClick={() => setStockTypeFilter('all')}
-                  className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer ${
-                    stockTypeFilter === 'all' ? 'bg-base-accent text-white' : 'text-base-muted hover:text-base-text'
+                  className={`px-2.5 py-1.5 rounded-md transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                    stockTypeFilter === 'all'
+                      ? 'bg-base-accent text-white'
+                      : 'text-base-muted hover:text-base-text'
                   }`}
                 >
                   All ({stockSummary.total})
@@ -1103,8 +1248,10 @@ export default function MaterialsView({
                 <button
                   type="button"
                   onClick={() => setStockTypeFilter('raw_material')}
-                  className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer ${
-                    stockTypeFilter === 'raw_material' ? 'bg-base-accent text-white' : 'text-base-muted hover:text-base-text'
+                  className={`px-2.5 py-1.5 rounded-md transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                    stockTypeFilter === 'raw_material'
+                      ? 'bg-base-accent text-white'
+                      : 'text-base-muted hover:text-base-text'
                   }`}
                 >
                   Raw ({stockSummary.rawCount})
@@ -1112,16 +1259,54 @@ export default function MaterialsView({
                 <button
                   type="button"
                   onClick={() => setStockTypeFilter('processed_part')}
-                  className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer ${
-                    stockTypeFilter === 'processed_part' ? 'bg-emerald-600 text-white' : 'text-base-muted hover:text-base-text'
+                  className={`px-2.5 py-1.5 rounded-md transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                    stockTypeFilter === 'processed_part'
+                      ? 'bg-emerald-600 text-white'
+                      : 'text-base-muted hover:text-base-text'
                   }`}
                 >
                   Processed ({stockSummary.processedCount})
                 </button>
               </div>
+
+              <button
+                type="button"
+                onClick={() =>
+                  setStockHealthFilter((prev) =>
+                    prev === 'shortage' ? 'all' : 'shortage'
+                  )
+                }
+                className={`px-3 py-1.5 rounded-lg text-[11px] font-condensed font-bold uppercase tabular-nums border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                  stockHealthFilter === 'shortage' ||
+                  stockHealthFilter === 'out' ||
+                  stockHealthFilter === 'low'
+                    ? 'bg-red-600 text-white border-red-600'
+                    : 'bg-base-surface2 border-base-border text-base-muted hover:text-base-text'
+                }`}
+              >
+                Low / Out ({stockSummary.low + stockSummary.out})
+              </button>
+
+              {hasStockFilter && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStockSearch('');
+                    setStockTypeFilter('all');
+                    setStockHealthFilter('all');
+                  }}
+                  className="text-xs font-semibold text-base-accent hover:underline cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  Reset
+                </button>
+              )}
             </div>
 
-            <div className="flex flex-wrap items-center gap-2 w-full md:w-auto justify-end">
+            <div className="flex flex-wrap items-center justify-between xl:justify-end gap-2">
+              <span className="text-[11px] font-mono tabular-nums text-base-muted mr-1 whitespace-nowrap">
+                Showing {filteredMaterials.length} of {stockSummary.total}
+              </span>
+
               <input
                 type="file"
                 id="mat-excel-input-file"
@@ -1133,38 +1318,27 @@ export default function MaterialsView({
               <button
                 type="button"
                 onClick={handleDownloadTemplate}
-                className="w-full sm:w-auto px-4 py-2 bg-base-surface2 border border-base-border text-base-text hover:bg-base-surface3 rounded-lg text-xs font-condensed font-bold uppercase tracking-wide flex items-center justify-center gap-1.5 transition-all cursor-pointer shadow-xs"
+                className="px-3 py-2 bg-base-surface2 border border-base-border text-base-text hover:bg-base-surface3 rounded-lg text-xs font-condensed font-bold uppercase tracking-wide flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
                 <Download className="h-3.5 w-3.5" />
-                <span>Download Template</span>
+                <span>Template</span>
               </button>
-
-              {canRequestMaterial && (
-                <button
-                  type="button"
-                  onClick={() => useUIStore.getState().openQuickOrder({ category: 'material' })}
-                  className="w-full sm:w-auto px-4 py-2 bg-amber-500 text-slate-950 hover:bg-amber-600 rounded-lg text-xs font-condensed font-bold uppercase tracking-wide flex items-center justify-center gap-1.5 transition-all cursor-pointer shadow-xs whitespace-nowrap shrink-0"
-                >
-                  <ShoppingCart className="h-3.5 w-3.5" />
-                  <span>Quick Order</span>
-                </button>
-              )}
 
               {canManageMaterials && (
                 <>
                   <button
                     type="button"
                     onClick={triggerExcelUpload}
-                    className="w-full sm:w-auto px-4 py-2 bg-base-surface2 border border-base-border text-base-text hover:bg-base-surface3 rounded-lg text-xs font-condensed font-bold uppercase tracking-wide flex items-center justify-center gap-1.5 transition-all cursor-pointer shadow-xs"
+                    className="px-3 py-2 bg-base-surface2 border border-base-border text-base-text hover:bg-base-surface3 rounded-lg text-xs font-condensed font-bold uppercase tracking-wide flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
                   >
                     <Upload className="h-3.5 w-3.5" />
-                    <span>Import Excel</span>
+                    <span>Import</span>
                   </button>
 
                   <button
                     type="button"
                     onClick={() => setIsAddingMaterial(true)}
-                    className="w-full md:w-auto px-4 py-2 bg-base-accent text-white hover:bg-base-accent/90 rounded-lg text-xs font-condensed font-bold uppercase tracking-wide flex items-center justify-center gap-1.5 transition-all cursor-pointer shadow-xs"
+                    className="px-3.5 py-2 bg-base-accent text-white hover:bg-base-accent/90 rounded-lg text-xs font-condensed font-bold uppercase tracking-wide flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
                   >
                     <Plus className="h-4 w-4" />
                     <span>Add Material</span>
@@ -1174,58 +1348,54 @@ export default function MaterialsView({
             </div>
           </div>
 
-          {/* IMPORT SUCCESS MESSAGE */}
-          {importMsg && (
-            <div className="p-3 text-xs text-green-600 bg-green-500/10 border border-green-500/20 rounded-xl font-semibold animate-fade-in">
-              {importMsg}
-            </div>
-          )}
-
-          {/* MOBILE RESPONSIVE CARD VIEW (< md screens) */}
-          <div className="md:hidden space-y-3">
+          {/* TABLET & MOBILE CARD LIST */}
+          <div className="lg:hidden grid grid-cols-1 md:grid-cols-2 gap-3">
             {filteredMaterials.length === 0 ? (
-              <div className="py-12 px-5 text-center bg-base-surface border border-dashed border-base-border rounded-2xl space-y-3">
-                <div className="w-12 h-12 mx-auto rounded-2xl bg-base-accent/10 border border-base-accent/20 flex items-center justify-center text-base-accent">
-                  <Package className="h-6 w-6" />
-                </div>
+              <div className="py-10 px-5 text-center bg-base-surface border border-base-border rounded-xl space-y-3">
+                <Package className="h-8 w-8 text-base-accent mx-auto opacity-80" />
                 <div className="space-y-1">
-                  <p className="font-condensed font-black uppercase text-sm text-base-text tracking-wider">
-                    {stockSearch ? 'Material Not Found' : 'No Material Stock Yet'}
+                  <p className="font-condensed font-bold uppercase text-sm text-base-text tracking-wider">
+                    {hasStockFilter ? 'No Matching Stock Items' : 'No Material Stock Yet'}
                   </p>
                   <p className="text-xs text-base-muted">
-                    {stockSearch
-                      ? `No items match "${stockSearch}".`
-                      : 'Add a new material item or import stock lists from an Excel template.'}
+                    {hasStockFilter
+                      ? 'Adjust your active search or filter criteria.'
+                      : 'Add a material item or import stock from Excel.'}
                   </p>
                 </div>
-                <div className="flex flex-wrap justify-center gap-2 pt-1">
-                  {stockSearch ? (
+                {hasStockFilter ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStockSearch('');
+                      setStockTypeFilter('all');
+                      setStockHealthFilter('all');
+                    }}
+                    className="px-4 py-2 bg-base-surface2 border border-base-border rounded-lg text-xs font-condensed font-bold uppercase text-base-text cursor-pointer"
+                  >
+                    Reset Filters
+                  </button>
+                ) : (
+                  canManageMaterials && (
                     <button
                       type="button"
-                      onClick={() => setStockSearch('')}
-                      className="px-4 py-2 bg-base-surface2 border border-base-border rounded-xl text-xs font-condensed font-bold uppercase text-base-text cursor-pointer"
+                      onClick={() => setIsAddingMaterial(true)}
+                      className="px-4 py-2 bg-base-accent text-white rounded-lg text-xs font-condensed font-bold uppercase inline-flex items-center gap-1.5 cursor-pointer"
                     >
-                      Reset Search
+                      <Plus className="h-4 w-4" />
+                      <span>Add Material</span>
                     </button>
-                  ) : (
-                    canManageMaterials && (
-                      <button
-                        type="button"
-                        onClick={() => setIsAddingMaterial(true)}
-                        className="px-4 py-2 bg-base-accent text-white rounded-xl text-xs font-condensed font-bold uppercase flex items-center gap-1.5 cursor-pointer"
-                      >
-                        <Plus className="h-4 w-4" />
-                        <span>Add Material</span>
-                      </button>
-                    )
-                  )}
-                </div>
+                  )
+                )}
               </div>
             ) : (
               filteredMaterials.map((m) => {
-                const isLow = m.currentStock > 0 && m.currentStock < m.minStock;
-                const isOut = m.currentStock === 0;
-                const handleMobileFieldChange = (field: keyof MaterialItem, val: any) => {
+                const health = getStockHealth(m.currentStock, m.minStock);
+                const sType = getEffectiveStockType(m);
+                const handleMobileFieldChange = (
+                  field: keyof MaterialItem,
+                  val: any
+                ) => {
                   if (!onUpdateMaterial) return;
                   let parsedVal = val;
                   if (field === 'currentStock' || field === 'minStock') {
@@ -1236,59 +1406,77 @@ export default function MaterialsView({
                 };
 
                 return (
-                  <div key={`mob_${m.id}`} className="bg-base-surface border border-base-border rounded-2xl p-4 space-y-3 shadow-xs">
+                  <div
+                    key={`mob_${m.id}`}
+                    className="bg-base-surface border border-base-border rounded-xl p-4 space-y-3"
+                  >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0 flex-1 space-y-1">
                         <input
                           type="text"
                           value={m.name}
-                          onChange={(e) => handleMobileFieldChange('name', e.target.value)}
+                          onChange={(e) =>
+                            handleMobileFieldChange('name', e.target.value)
+                          }
                           placeholder="Material Name"
                           className="w-full bg-transparent font-bold text-sm text-base-text outline-none border-b border-transparent focus:border-base-accent pb-0.5"
                         />
-                        <div className="flex items-center gap-2 flex-wrap">
+                        <div className="flex items-center gap-2 flex-wrap text-[11px] text-base-muted">
                           <span
-                            className={`px-1.5 py-0.5 rounded text-[9px] font-condensed font-bold uppercase tracking-wider border ${
-                              getEffectiveStockType(m) === 'processed_part'
-                                ? 'bg-emerald-500/10 text-emerald-500 border-emerald-500/25'
-                                : 'bg-base-surface2 text-base-muted border-base-border'
-                            }`}
+                            className={
+                              sType === 'processed_part'
+                                ? 'text-emerald-600 dark:text-emerald-400 font-semibold'
+                                : 'font-semibold text-base-text'
+                            }
                           >
-                            {getEffectiveStockType(m) === 'processed_part' ? 'Processed Part' : 'Raw Stock'}
+                            {sType === 'processed_part' ? 'Processed' : 'Raw Stock'}
                           </span>
-                          <span className="text-[11px] font-mono font-bold text-base-accent">
-                            {m.partNumber || 'No Part No.'}
+                          <span aria-hidden="true">·</span>
+                          <span className="font-mono text-base-accent">
+                            {m.partNumber || 'No PN'}
                           </span>
                           {m.projectName && (
-                            <span className="text-[10px] font-mono text-base-muted truncate">
-                              {m.workOrder ? `${m.workOrder} · ` : ''}{m.projectName}
-                            </span>
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span className="truncate max-w-[160px]">
+                                {m.workOrder ? `${m.workOrder} · ` : ''}
+                                {m.projectName}
+                              </span>
+                            </>
                           )}
                         </div>
                       </div>
 
                       <div className="flex items-center gap-1.5 shrink-0">
                         <span
-                          className={`px-2 py-0.5 rounded text-[9px] font-condensed font-extrabold uppercase tracking-wider border ${
-                            isOut
-                              ? 'bg-red-500/15 text-red-500 border-red-500/30'
-                              : isLow
-                                ? 'bg-amber-500/15 text-amber-500 border-amber-500/30'
-                                : 'bg-emerald-500/15 text-emerald-500 border-emerald-500/30'
+                          className={`text-[11px] font-bold uppercase ${
+                            health === 'out'
+                              ? 'text-red-500'
+                              : health === 'low'
+                                ? 'text-amber-600 dark:text-amber-400'
+                                : 'text-emerald-600 dark:text-emerald-400'
                           }`}
                         >
-                          {isOut ? 'Out' : isLow ? 'Low' : 'Healthy'}
+                          {health === 'out' ? 'Out' : health === 'low' ? 'Low' : 'OK'}
                         </span>
                         {canRequestMaterial && (
                           <button
                             type="button"
                             onClick={() =>
                               useUIStore.getState().openQuickOrder({
-                                items: [{ materialId: m.id, qty: Math.max(1, (m.minStock > 0 ? m.minStock : 1) - m.currentStock) }],
+                                items: [
+                                  {
+                                    materialId: m.id,
+                                    qty: Math.max(
+                                      1,
+                                      (m.minStock > 0 ? m.minStock : 1) -
+                                        m.currentStock
+                                    ),
+                                  },
+                                ],
                               })
                             }
-                            className="px-2 py-1 rounded-lg bg-base-accent/10 text-base-accent hover:bg-base-accent hover:text-white text-[10px] font-condensed font-bold uppercase cursor-pointer"
-                            title={`Quick order ${m.name}`}
+                            className="px-2 py-1 rounded-md bg-base-accent/10 text-base-accent hover:bg-base-accent hover:text-white text-[11px] font-condensed font-bold uppercase cursor-pointer"
                           >
                             Order
                           </button>
@@ -1303,7 +1491,7 @@ export default function MaterialsView({
                                 () => onDeleteMaterial(m.id)
                               )
                             }
-                            className="p-1.5 text-base-muted hover:text-red-500 rounded-lg hover:bg-red-500/10 cursor-pointer"
+                            className="p-1.5 text-base-muted hover:text-red-500 rounded-md hover:bg-red-500/10 cursor-pointer"
                             title="Delete Item"
                           >
                             <Trash2 className="h-4 w-4" />
@@ -1312,17 +1500,21 @@ export default function MaterialsView({
                       </div>
                     </div>
 
-                    {/* Stock Stepper + Unit + Min Stock */}
-                    <div className="grid grid-cols-2 gap-2.5 bg-base-surface2/70 p-2.5 rounded-xl border border-base-border/60">
+                    <div className="grid grid-cols-2 gap-2.5 bg-base-surface2/70 p-2.5 rounded-lg border border-base-border">
                       <div>
-                        <span className="text-[9px] font-condensed font-bold uppercase tracking-wider text-base-muted block mb-1">
+                        <span className="text-[11px] font-condensed font-bold uppercase tracking-wider text-base-muted block mb-1">
                           Current Stock ({m.unit})
                         </span>
                         <div className="flex items-center gap-1">
                           <button
                             type="button"
-                            onClick={() => handleMobileFieldChange('currentStock', Math.max(0, m.currentStock - 1))}
-                            className="w-8 h-8 rounded-lg bg-base-surface border border-base-border text-base-text font-bold hover:bg-base-surface3 cursor-pointer shrink-0"
+                            onClick={() =>
+                              handleMobileFieldChange(
+                                'currentStock',
+                                Math.max(0, m.currentStock - 1)
+                              )
+                            }
+                            className="w-8 h-8 rounded-md bg-base-surface border border-base-border text-base-text font-bold hover:bg-base-surface3 cursor-pointer shrink-0"
                             aria-label="Decrease stock"
                           >
                             −
@@ -1331,15 +1523,29 @@ export default function MaterialsView({
                             type="number"
                             min="0"
                             value={m.currentStock}
-                            onChange={(e) => handleMobileFieldChange('currentStock', e.target.value)}
-                            className={`w-full h-8 text-center bg-base-surface border border-base-border rounded-lg font-mono font-black text-xs outline-none focus:border-base-accent ${
-                              isOut ? 'text-red-500' : isLow ? 'text-amber-500' : 'text-emerald-500'
+                            onChange={(e) =>
+                              handleMobileFieldChange(
+                                'currentStock',
+                                e.target.value
+                              )
+                            }
+                            className={`w-full h-8 text-center bg-base-surface border border-base-border rounded-md font-mono font-bold tabular-nums text-xs outline-none focus:border-base-accent ${
+                              health === 'out'
+                                ? 'text-red-500'
+                                : health === 'low'
+                                  ? 'text-amber-600 dark:text-amber-400'
+                                  : 'text-emerald-600 dark:text-emerald-400'
                             }`}
                           />
                           <button
                             type="button"
-                            onClick={() => handleMobileFieldChange('currentStock', m.currentStock + 1)}
-                            className="w-8 h-8 rounded-lg bg-base-surface border border-base-border text-base-text font-bold hover:bg-base-surface3 cursor-pointer shrink-0"
+                            onClick={() =>
+                              handleMobileFieldChange(
+                                'currentStock',
+                                m.currentStock + 1
+                              )
+                            }
+                            className="w-8 h-8 rounded-md bg-base-surface border border-base-border text-base-text font-bold hover:bg-base-surface3 cursor-pointer shrink-0"
                             aria-label="Increase stock"
                           >
                             +
@@ -1348,24 +1554,28 @@ export default function MaterialsView({
                       </div>
 
                       <div>
-                        <span className="text-[9px] font-condensed font-bold uppercase tracking-wider text-base-muted block mb-1">
-                          Min. Alert & Location
+                        <span className="text-[11px] font-condensed font-bold uppercase tracking-wider text-base-muted block mb-1">
+                          Min &amp; Location
                         </span>
                         <div className="flex items-center gap-1.5">
                           <input
                             type="number"
                             min="0"
                             value={m.minStock}
-                            onChange={(e) => handleMobileFieldChange('minStock', e.target.value)}
-                            className="w-16 h-8 px-2 text-center bg-base-surface border border-base-border rounded-lg font-mono text-xs text-base-muted outline-none focus:border-base-accent"
+                            onChange={(e) =>
+                              handleMobileFieldChange('minStock', e.target.value)
+                            }
+                            className="w-16 h-8 px-2 text-center bg-base-surface border border-base-border rounded-md font-mono tabular-nums text-xs text-base-muted outline-none focus:border-base-accent"
                             title="Min Stock"
                           />
                           <input
                             type="text"
                             value={m.location || ''}
-                            onChange={(e) => handleMobileFieldChange('location', e.target.value)}
+                            onChange={(e) =>
+                              handleMobileFieldChange('location', e.target.value)
+                            }
                             placeholder="Location..."
-                            className="flex-1 min-w-0 h-8 px-2 bg-base-surface border border-base-border rounded-lg text-xs text-base-text outline-none focus:border-base-accent"
+                            className="flex-1 min-w-0 h-8 px-2 bg-base-surface border border-base-border rounded-md text-xs text-base-text outline-none focus:border-base-accent"
                           />
                         </div>
                       </div>
@@ -1376,47 +1586,53 @@ export default function MaterialsView({
             )}
           </div>
 
-          {/* STOCK INVENTORY DATA TABLE (DESKTOP SPREADSHEET VIEW) */}
-          <div className="hidden md:block overflow-x-auto rounded-xl border border-base-border bg-base-surface shadow-xs">
-            <table className="w-full text-left border-collapse text-xs min-w-[900px]">
-              <thead>
-                <tr className="bg-base-surface2 text-base-muted font-condensed font-bold uppercase tracking-wider border-b border-base-border">
+          {/* DESKTOP INVENTORY TABLE */}
+          <div className="hidden lg:block overflow-x-auto overflow-y-auto max-h-[65vh] rounded-xl border border-base-border bg-base-surface">
+            <table className="w-full text-left border-collapse text-xs min-w-[920px]">
+              <thead className="sticky top-0 z-10 bg-base-surface2">
+                <tr className="text-base-muted font-condensed font-bold uppercase tracking-wider border-b border-base-border text-[11px]">
                   <th className="px-3 py-2.5 w-[21%]">Material Name</th>
-                  <th className="px-3 py-2.5 w-[13%]">Type & Origin</th>
+                  <th className="px-3 py-2.5 w-[13%]">Type &amp; Origin</th>
                   <th className="px-3 py-2.5 w-[12%]">Part Number</th>
                   <th className="px-3 py-2.5 w-[7%]">Unit</th>
-                  <th className="px-3 py-2.5 w-[10%] text-right">Current Stock</th>
-                  <th className="px-3 py-2.5 w-[10%] text-right">Min Stock</th>
+                  <th className="px-3 py-2.5 w-[10%] text-right">Stock</th>
+                  <th className="px-3 py-2.5 w-[9%] text-right">Min</th>
+                  <th className="px-3 py-2.5 w-[7%] text-center">Health</th>
                   <th className="px-3 py-2.5 w-[11%]">Location</th>
-                  <th className="px-3 py-2.5 w-[10%]">Notes</th>
-                  <th className="px-3 py-2.5 w-[6%] text-center">Actions</th>
+                  <th className="px-3 py-2.5 w-[4%] text-center">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-base-border text-base-text text-[11px] font-semibold">
+              <tbody className="divide-y divide-base-border text-base-text">
                 {filteredMaterials.length === 0 ? (
                   <tr>
                     <td colSpan={9} className="px-6 py-12 text-center">
                       <div className="flex flex-col items-center justify-center space-y-2.5">
-                        <div className="w-11 h-11 rounded-xl bg-base-accent/10 border border-base-accent/20 flex items-center justify-center text-base-accent">
-                          <Package className="h-5 w-5" />
-                        </div>
+                        <Package className="h-8 w-8 text-base-accent opacity-80" />
                         <p className="font-condensed font-bold uppercase tracking-wider text-sm text-base-text">
-                          {stockSearch || stockTypeFilter !== 'all' ? 'No Matching Stock Items' : 'No Material Stock Yet'}
+                          {hasStockFilter
+                            ? 'No Matching Stock Items'
+                            : 'No Material Stock Yet'}
                         </p>
                         <p className="text-xs text-base-muted max-w-md">
                           {stockSearch
-                            ? `No stock items match filter "${stockSearch}".`
+                            ? `No stock items match "${stockSearch}".`
                             : stockTypeFilter === 'processed_part'
-                              ? 'Completed Material Processing parts (100%) marked for Warehouse auto-stocking will appear here.'
-                              : 'Start tracking your material inventory by adding a new item or importing from Excel.'}
+                              ? 'Completed Material Processing parts (100%) auto-stocked into Warehouse appear here.'
+                              : stockHealthFilter !== 'all'
+                                ? 'All filtered warehouse items currently meet minimum stock thresholds.'
+                                : 'Start tracking warehouse inventory by adding a material or importing from Excel.'}
                         </p>
-                        {(stockSearch || stockTypeFilter !== 'all') ? (
+                        {hasStockFilter ? (
                           <button
                             type="button"
-                            onClick={() => { setStockSearch(''); setStockTypeFilter('all'); }}
+                            onClick={() => {
+                              setStockSearch('');
+                              setStockTypeFilter('all');
+                              setStockHealthFilter('all');
+                            }}
                             className="px-3.5 py-1.5 bg-base-surface2 border border-base-border rounded-lg text-xs font-condensed font-bold uppercase text-base-text hover:bg-base-surface3 cursor-pointer"
                           >
-                            Reset Filter
+                            Reset Filters
                           </button>
                         ) : (
                           canManageMaterials && (
@@ -1434,132 +1650,162 @@ export default function MaterialsView({
                     </td>
                   </tr>
                 ) : (
-                  filteredMaterials.map(m => {
-                    const isLow = m.currentStock > 0 && m.currentStock < m.minStock;
-                    const isOut = m.currentStock === 0;
+                  filteredMaterials.map((m) => {
+                    const health = getStockHealth(m.currentStock, m.minStock);
                     const sType = getEffectiveStockType(m);
 
-                    const handleFieldChange = (field: keyof MaterialItem, val: any) => {
+                    const handleFieldChange = (
+                      field: keyof MaterialItem,
+                      val: any
+                    ) => {
                       if (!onUpdateMaterial) return;
-                      
-                      // For numbers, parse it safely
                       let parsedVal = val;
                       if (field === 'currentStock' || field === 'minStock') {
                         parsedVal = parseFloat(val);
                         if (isNaN(parsedVal) || parsedVal < 0) return;
                       }
-                      
                       onUpdateMaterial(m.id, { [field]: parsedVal });
                     };
 
                     return (
-                      <tr key={m.id} className="hover:bg-amber-500/[0.01] transition-colors focus-within:bg-amber-500/[0.03]">
-                        {/* 1. Name */}
-                        <td className="p-0 border-r border-base-border">
+                      <tr
+                        key={m.id}
+                        className="hover:bg-base-surface2/40 transition-colors focus-within:bg-base-surface2/50"
+                      >
+                        <td className="px-2 py-1">
                           <input
                             type="text"
                             value={m.name}
-                            onChange={(e) => handleFieldChange('name', e.target.value)}
+                            onChange={(e) =>
+                              handleFieldChange('name', e.target.value)
+                            }
                             placeholder="Material Name"
-                            className="w-full h-9 px-3 py-1 bg-transparent hover:bg-base-surface2/40 focus:bg-base-surface border-none outline-none font-bold text-base-text text-xs focus:ring-1 focus:ring-amber-500"
+                            className="w-full h-8 px-2 bg-transparent hover:bg-base-surface2 focus:bg-base-surface rounded border border-transparent focus:border-base-accent outline-none font-semibold text-base-text text-xs"
                           />
                         </td>
 
-                        {/* 2. Type & Origin */}
-                        <td className="px-2.5 py-1.5 border-r border-base-border">
+                        <td className="px-3 py-1.5">
                           <div className="flex flex-col gap-0.5 min-w-0">
                             <span
-                              className={`inline-flex w-fit px-1.5 py-0.5 rounded text-[9px] font-condensed font-bold uppercase tracking-wider border ${
+                              className={`text-[11px] font-semibold ${
                                 sType === 'processed_part'
-                                  ? 'bg-emerald-500/10 text-emerald-500 border-emerald-500/25'
-                                  : sType === 'general'
-                                    ? 'bg-slate-500/10 text-base-muted border-base-border'
-                                    : 'bg-base-surface2 text-base-text border-base-border'
+                                  ? 'text-emerald-600 dark:text-emerald-400'
+                                  : 'text-base-text'
                               }`}
                             >
-                              {sType === 'processed_part' ? 'Processed' : sType === 'general' ? 'General' : 'Raw Stock'}
+                              {sType === 'processed_part'
+                                ? 'Processed'
+                                : sType === 'general'
+                                  ? 'General'
+                                  : 'Raw Stock'}
                             </span>
                             {(m.workOrder || m.projectName) && (
-                              <span className="text-[10px] font-mono text-base-muted truncate" title={`${m.workOrder || ''} ${m.projectName || ''}`}>
-                                {m.workOrder ? `${m.workOrder} · ` : ''}{m.projectName}
+                              <span
+                                className="text-[11px] font-mono text-base-muted truncate"
+                                title={`${m.workOrder || ''} ${m.projectName || ''}`}
+                              >
+                                {m.workOrder ? `${m.workOrder} · ` : ''}
+                                {m.projectName}
                               </span>
                             )}
                           </div>
                         </td>
 
-                        {/* 3. Part Number */}
-                        <td className="p-0 border-r border-base-border">
+                        <td className="px-2 py-1">
                           <input
                             type="text"
                             value={m.partNumber || ''}
-                            onChange={(e) => handleFieldChange('partNumber', e.target.value)}
+                            onChange={(e) =>
+                              handleFieldChange('partNumber', e.target.value)
+                            }
                             placeholder="Part No..."
-                            className="w-full h-9 px-3 py-1 bg-transparent hover:bg-base-surface2/40 focus:bg-base-surface border-none outline-none font-mono font-bold text-base-accent text-xs focus:ring-1 focus:ring-amber-500"
+                            className="w-full h-8 px-2 bg-transparent hover:bg-base-surface2 focus:bg-base-surface rounded border border-transparent focus:border-base-accent outline-none font-mono font-semibold text-base-accent text-xs"
                           />
                         </td>
 
-                        {/* 3. Unit */}
-                        <td className="p-0 border-r border-base-border">
+                        <td className="px-2 py-1">
                           <select
                             value={m.unit}
-                            onChange={(e) => handleFieldChange('unit', e.target.value)}
-                            className="w-full h-9 px-3 py-1 bg-transparent hover:bg-base-surface2/40 focus:bg-base-surface border-none outline-none text-base-muted text-xs cursor-pointer focus:ring-1 focus:ring-amber-500 appearance-none font-mono"
+                            onChange={(e) =>
+                              handleFieldChange('unit', e.target.value)
+                            }
+                            className="w-full h-8 px-2 bg-transparent hover:bg-base-surface2 focus:bg-base-surface rounded border border-transparent focus:border-base-accent outline-none text-base-muted text-xs cursor-pointer font-mono"
                           >
-                            {UNITS.map(u => (
-                              <option key={u} value={u} className="bg-base-surface text-base-text">{u}</option>
+                            {UNITS.map((u) => (
+                              <option
+                                key={u}
+                                value={u}
+                                className="bg-base-surface text-base-text"
+                              >
+                                {u}
+                              </option>
                             ))}
                           </select>
                         </td>
 
-                        {/* 4. Current Stock */}
-                        <td className="p-0 border-r border-base-border">
+                        <td className="px-2 py-1">
                           <input
                             type="number"
                             min="0"
                             value={m.currentStock}
-                            onChange={(e) => handleFieldChange('currentStock', e.target.value)}
-                            className={`w-full h-9 px-3 py-1 bg-transparent text-right hover:bg-base-surface2/40 focus:bg-base-surface border-none outline-none font-mono font-black text-xs focus:ring-1 focus:ring-amber-500 ${
-                              isOut ? 'text-red-500 font-extrabold' : isLow ? 'text-amber-500 font-extrabold' : 'text-emerald-500'
+                            onChange={(e) =>
+                              handleFieldChange('currentStock', e.target.value)
+                            }
+                            className={`w-full h-8 px-2 bg-transparent text-right hover:bg-base-surface2 focus:bg-base-surface rounded border border-transparent focus:border-base-accent outline-none font-mono font-bold tabular-nums text-xs ${
+                              health === 'out'
+                                ? 'text-red-500'
+                                : health === 'low'
+                                  ? 'text-amber-600 dark:text-amber-400'
+                                  : 'text-emerald-600 dark:text-emerald-400'
                             }`}
                           />
                         </td>
 
-                        {/* 5. Min Stock */}
-                        <td className="p-0 border-r border-base-border">
+                        <td className="px-2 py-1">
                           <input
                             type="number"
                             min="0"
                             value={m.minStock}
-                            onChange={(e) => handleFieldChange('minStock', e.target.value)}
-                            className="w-full h-9 px-3 py-1 bg-transparent text-right hover:bg-base-surface2/40 focus:bg-base-surface border-none outline-none font-mono text-base-muted text-xs focus:ring-1 focus:ring-amber-500"
+                            onChange={(e) =>
+                              handleFieldChange('minStock', e.target.value)
+                            }
+                            className="w-full h-8 px-2 bg-transparent text-right hover:bg-base-surface2 focus:bg-base-surface rounded border border-transparent focus:border-base-accent outline-none font-mono tabular-nums text-base-muted text-xs"
                           />
                         </td>
 
-                        {/* 6. Location */}
-                        <td className="p-0 border-r border-base-border">
+                        <td className="px-3 py-1.5 text-center whitespace-nowrap">
+                          <span
+                            className={`text-[11px] font-bold uppercase ${
+                              health === 'out'
+                                ? 'text-red-500'
+                                : health === 'low'
+                                  ? 'text-amber-600 dark:text-amber-400'
+                                  : 'text-emerald-600 dark:text-emerald-400'
+                            }`}
+                          >
+                            {health === 'out'
+                              ? 'Out'
+                              : health === 'low'
+                                ? 'Low'
+                                : 'OK'}
+                          </span>
+                        </td>
+
+                        <td className="px-2 py-1">
                           <input
                             type="text"
                             value={m.location || ''}
-                            onChange={(e) => handleFieldChange('location', e.target.value)}
-                            placeholder="Storage Location..."
-                            className="w-full h-9 px-3 py-1 bg-transparent hover:bg-base-surface2/40 focus:bg-base-surface border-none outline-none text-base-text text-xs focus:ring-1 focus:ring-amber-500"
+                            onChange={(e) =>
+                              handleFieldChange('location', e.target.value)
+                            }
+                            placeholder="Rack / Shelf..."
+                            title={m.notes || undefined}
+                            className="w-full h-8 px-2 bg-transparent hover:bg-base-surface2 focus:bg-base-surface rounded border border-transparent focus:border-base-accent outline-none text-base-text text-xs"
                           />
                         </td>
 
-                        {/* 7. Notes */}
-                        <td className="p-0 border-r border-base-border">
-                          <input
-                            type="text"
-                            value={m.notes || ''}
-                            onChange={(e) => handleFieldChange('notes', e.target.value)}
-                            placeholder="Specification codes, supplier info..."
-                            className="w-full h-9 px-3 py-1 bg-transparent hover:bg-base-surface2/40 focus:bg-base-surface border-none outline-none text-base-muted text-xs focus:ring-1 focus:ring-amber-500"
-                          />
-                        </td>
-
-                        {/* 7. Actions */}
-                        <td className="p-0 text-center">
-                          <div className="inline-flex items-center justify-center gap-1 px-1">
+                        <td className="px-2 py-1 text-center">
+                          <div className="inline-flex items-center justify-center gap-1">
                             {canRequestMaterial && (
                               <button
                                 type="button"
@@ -1568,12 +1814,16 @@ export default function MaterialsView({
                                     items: [
                                       {
                                         materialId: m.id,
-                                        qty: Math.max(1, (m.minStock > 0 ? m.minStock : 1) - m.currentStock),
+                                        qty: Math.max(
+                                          1,
+                                          (m.minStock > 0 ? m.minStock : 1) -
+                                            m.currentStock
+                                        ),
                                       },
                                     ],
                                   })
                                 }
-                                className="p-1 hover:bg-base-accent/15 text-base-accent rounded transition-colors cursor-pointer"
+                                className="p-1.5 hover:bg-base-accent/15 text-base-accent rounded-md transition-colors cursor-pointer"
                                 title={`Quick order ${m.name}`}
                               >
                                 <ShoppingCart className="h-3.5 w-3.5" />
@@ -1582,14 +1832,14 @@ export default function MaterialsView({
                             {canDeleteMaterials && (
                               <button
                                 type="button"
-                                onClick={() => {
+                                onClick={() =>
                                   handleDeleteClick(
                                     'Delete Material Stock Item',
                                     `Are you sure you want to permanently delete "${m.name}" (${m.partNumber ? `PN: ${m.partNumber}` : 'No Part No.'}) from inventory?`,
                                     () => onDeleteMaterial(m.id)
-                                  );
-                                }}
-                                className="p-1 hover:bg-red-500/10 text-base-muted hover:text-red-500 rounded transition-colors cursor-pointer"
+                                  )
+                                }
+                                className="p-1.5 hover:bg-red-500/10 text-base-muted hover:text-red-500 rounded-md transition-colors cursor-pointer"
                                 title="Delete Item"
                               >
                                 <Trash2 className="h-3.5 w-3.5" />
@@ -1607,784 +1857,96 @@ export default function MaterialsView({
         </div>
       )}
 
-      {/* ========================================== */}
-      {/* TAB 2 — MATERIAL REQUESTS (MR)             */}
-      {/* ========================================== */}
+      {/* TAB 2 — MATERIAL REQUESTS */}
       {activeTab === 'requests' && (
-        <div className="space-y-6">
-          {/* CREATE NEW REQUEST DIALOG */}
-          {isCreatingRequest && (
-            <div className="bg-base-surface border border-base-accent rounded-xl p-5 shadow-xs space-y-4 animate-fade-in">
-              <div className="flex items-center justify-between border-b border-base-border pb-2">
-                <h3 className="font-condensed font-black uppercase text-sm text-base-accent tracking-wide flex items-center gap-1.5">
-                  <Send className="h-4 w-4" />
-                  <span>Draft New Material Request (MR)</span>
-                </h3>
-                <button
-                  onClick={() => setIsCreatingRequest(false)}
-                  className="p-1 rounded hover:bg-base-surface2 text-base-muted hover:text-base-text cursor-pointer"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-
-              {mrError && (
-                <div className="p-2 text-xs text-red-500 bg-red-500/10 rounded-lg font-medium">
-                  {mrError}
-                </div>
-              )}
-
-              <div className="space-y-4">
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  <div>
-                    <label className="block text-[10px] uppercase font-bold text-base-muted mb-1 font-condensed">
-                      Target Project <span className="text-red-500">*</span>
-                    </label>
-                    <select
-                      required
-                      value={mrProjectId}
-                      onChange={e => {
-                        setMrProjectId(e.target.value);
-                        setMrAssemblyId('');
-                      }}
-                      className="w-full bg-base-surface2 border border-base-border rounded-lg px-3 py-2 text-xs focus:border-base-accent outline-none font-semibold text-base-text"
-                    >
-                      <option value="">-- Select Active Project --</option>
-                      {activeProjects.map(p => (
-                        <option key={p.id} value={p.id}>
-                          {p.name} ({p.client})
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="block text-[10px] uppercase font-bold text-base-muted mb-1 font-condensed">
-                      Connected Sub-Assembly (Optional)
-                    </label>
-                    <select
-                      value={mrAssemblyId}
-                      onChange={e => setMrAssemblyId(e.target.value)}
-                      disabled={!mrProjectId}
-                      className="w-full bg-base-surface2 border border-base-border rounded-lg px-3 py-2 text-xs focus:border-base-accent outline-none font-semibold text-base-text disabled:opacity-50"
-                    >
-                      <option value="">-- Select Assembly --</option>
-                      {selectedMrProjectObj?.assemblies.map(a => (
-                        <option key={a.id} value={a.id}>
-                          {a.name}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="block text-[10px] uppercase font-bold text-base-muted mb-1 font-condensed">
-                      Urgency Priority
-                    </label>
-                    <select
-                      value={mrUrgency}
-                      onChange={e => setMrUrgency(e.target.value as MaterialRequestUrgency)}
-                      className="w-full bg-base-surface2 border border-base-border rounded-lg px-3 py-2 text-xs focus:border-base-accent outline-none font-semibold text-base-text"
-                    >
-                      <option value="Normal">Normal</option>
-                      <option value="Urgent">Urgent</option>
-                      <option value="Critical">Critical</option>
-                    </select>
-                  </div>
-                </div>
-
-                {/* LINE ITEMS GENERATOR */}
-                <div className="bg-base-surface2 rounded-xl p-4 border border-base-border space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[10px] uppercase font-bold text-base-muted font-condensed tracking-wider">
-                      Request Items List
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setMrLines(prev => [...prev, { materialId: '', qty: '1' }])}
-                      className="px-2.5 py-1 bg-base-surface border border-base-border hover:bg-base-surface3 transition-all rounded text-[9px] font-bold uppercase flex items-center gap-1 cursor-pointer"
-                    >
-                      <Plus className="h-3 w-3" />
-                      <span>Add Item Row</span>
-                    </button>
-                  </div>
-
-                  {mrLines.length === 0 ? (
-                    <div className="text-center py-4 text-[10px] text-base-muted italic">
-                      No material items added yet. Click "Add Item Row" to start adding requested items.
-                    </div>
-                  ) : (
-                    <div className="space-y-2">
-                      {mrLines.map((line, idx) => {
-                        let selectedUnit = 'pcs';
-                        if (line.materialId.startsWith('mp_') && selectedMrProjectObj) {
-                          const mpId = line.materialId.replace('mp_', '');
-                          const mpItem = selectedMrProjectObj.materialProcessing?.find(m => m.id === mpId);
-                          if (mpItem && mpItem.unit) selectedUnit = mpItem.unit;
-                        } else {
-                          const currentMat = materials.find(m => m.id === line.materialId);
-                          if (currentMat) selectedUnit = currentMat.unit;
-                        }
-
-                        return (
-                          <div key={idx} className="flex items-center gap-3 bg-base-surface p-2 border border-base-border rounded-lg animate-fade-in">
-                            <div className="flex-1">
-                              <select
-                                value={line.materialId}
-                                onChange={e => {
-                                  const val = e.target.value;
-                                  const updated = [...mrLines];
-                                  updated[idx].materialId = val;
-                                  if (val.startsWith('mp_') && selectedMrProjectObj) {
-                                    const mpId = val.replace('mp_', '');
-                                    const mpItem = selectedMrProjectObj.materialProcessing?.find(m => m.id === mpId);
-                                    if (mpItem && mpItem.qty) {
-                                      updated[idx].qty = String(mpItem.qty);
-                                    }
-                                  }
-                                  setMrLines(updated);
-                                }}
-                                className="w-full bg-base-surface2 border border-base-border rounded px-2.5 py-1 text-xs outline-none focus:border-base-accent font-semibold text-base-text"
-                              >
-                                <option value="">-- Select Material Item --</option>
-                                {selectedMrProjectObj && selectedMrProjectObj.materialProcessing && selectedMrProjectObj.materialProcessing.length > 0 && (
-                                  <optgroup label={`📦 Project Items (${selectedMrProjectObj.name})`}>
-                                    {selectedMrProjectObj.materialProcessing.map(mp => (
-                                      <option key={'mp_' + mp.id} value={'mp_' + mp.id}>
-                                        {mp.materialName || mp.description} (WO: {mp.workOrder || selectedMrProjectObj.client || 'General'} — Req: {mp.qty} {mp.unit || 'pcs'})
-                                      </option>
-                                    ))}
-                                  </optgroup>
-                                )}
-                                <optgroup label="🏭 General Material Stock">
-                                  {materials.map(m => (
-                                    <option key={m.id} value={m.id}>
-                                      {m.partNumber ? `[${m.partNumber}] ` : ''}{m.name} ({m.category} — Stock: {m.currentStock} {m.unit})
-                                    </option>
-                                  ))}
-                                </optgroup>
-                              </select>
-                            </div>
-
-                            <div className="w-24 flex items-center gap-1.5">
-                              <input
-                                type="number"
-                                min="1"
-                                placeholder="Qty"
-                                value={line.qty}
-                                onChange={e => {
-                                  const updated = [...mrLines];
-                                  updated[idx].qty = e.target.value;
-                                  setMrLines(updated);
-                                }}
-                                className="w-full bg-base-surface2 border border-base-border rounded px-2 py-1 text-xs outline-none text-right font-bold text-base-text font-mono"
-                              />
-                              <span className="text-[10px] font-bold uppercase text-base-muted select-none w-8">
-                                {selectedUnit}
-                              </span>
-                            </div>
-
-                            <button
-                              type="button"
-                              onClick={() => setMrLines(prev => prev.filter((_, i) => i !== idx))}
-                              className="p-1 rounded text-base-muted hover:text-red-500 hover:bg-red-500/10 cursor-pointer"
-                            >
-                              <X className="h-3.5 w-3.5" />
-                            </button>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-
-                <div>
-                  <label className="block text-[10px] uppercase font-bold text-base-muted mb-1 font-condensed">
-                    Additional Instructions / Purpose remarks
-                  </label>
-                  <textarea
-                    rows={2}
-                    placeholder="Provide details about the work order, specific welder allocations, assembly stages..."
-                    value={mrNotes}
-                    onChange={e => setMrNotes(e.target.value)}
-                    className="w-full bg-base-surface2 border border-base-border rounded-lg px-3 py-2 text-xs focus:border-base-accent outline-none font-semibold text-base-text"
-                  />
-                </div>
-
-                <div className="flex justify-end gap-2 pt-2 border-t border-base-border">
-                  <button
-                    type="button"
-                    onClick={() => setIsCreatingRequest(false)}
-                    className="px-4 py-2 border border-base-border hover:bg-base-surface2 rounded-lg text-xs font-condensed font-bold uppercase transition-all cursor-pointer"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    onClick={handleCreateMRSubmit}
-                    disabled={isBusy}
-                    className="px-4 py-2 bg-base-accent text-white hover:bg-base-accent/90 rounded-lg text-xs font-condensed font-bold uppercase transition-all cursor-pointer flex items-center gap-1.5"
-                  >
-                    <Send className="h-3.5 w-3.5" />
-                    <span>Submit Request</span>
-                  </button>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* REJECT MODAL FORM BLOCK */}
-          {rejectingMrId && (
-            <div className="bg-red-500/10 border border-red-500/30 rounded-xl p-4 space-y-3 animate-fade-in">
-              <h4 className="font-condensed font-black text-xs text-red-500 uppercase tracking-wide">
-                Reject Material Request
-              </h4>
-              <div className="flex gap-2 items-center">
-                <input
-                  type="text"
-                  required
-                  placeholder="Specify reason for rejection..."
-                  value={rejectReason}
-                  onChange={e => setRejectReason(e.target.value)}
-                  className="flex-1 bg-base-surface border border-base-border rounded-lg px-3 py-1.5 text-xs outline-none focus:border-red-500 font-semibold text-base-text"
-                />
-                <button
-                  onClick={handleRejectMRSubmit}
-                  className="px-3 py-1.5 bg-red-600 hover:bg-red-700 text-white font-condensed font-bold text-xs uppercase rounded-lg transition-colors cursor-pointer"
-                >
-                  Confirm Reject
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setRejectingMrId(null);
-                    setRejectReason('');
-                  }}
-                  className="px-3 py-1.5 bg-base-surface border border-base-border text-xs font-condensed font-bold uppercase rounded-lg cursor-pointer hover:bg-base-surface2 text-base-text"
-                >
-                  Cancel
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* REQUESTS LIST FILTER BAR */}
-          <div className="flex flex-col md:flex-row items-center justify-between gap-3 bg-base-surface border border-base-border p-3.5 rounded-xl shadow-xs">
-            <div className="flex flex-wrap items-center gap-2 w-full md:w-auto">
-              <ListFilter className="h-4 w-4 text-base-muted" />
-              <select
-                value={mrStatusFilter}
-                onChange={e => setMrStatusFilter(e.target.value)}
-                className="w-full sm:w-40 bg-base-surface2 border border-base-border rounded-lg px-3 py-2 text-xs focus:border-base-accent outline-none font-semibold text-base-text"
-              >
-                <option value="All">All Statuses</option>
-                <option value="Draft">Draft</option>
-                <option value="Submitted">Submitted (Pending)</option>
-                <option value="Approved">Approved</option>
-                <option value="Issued">Issued</option>
-                <option value="Rejected">Rejected</option>
-              </select>
-
-              <select
-                value={mrProjectFilter}
-                onChange={e => setMrProjectFilter(e.target.value)}
-                className="w-full sm:w-52 bg-base-surface2 border border-base-border rounded-lg px-3 py-2 text-xs focus:border-base-accent outline-none font-semibold text-base-text"
-              >
-                <option value="All">All Projects</option>
-                {projects.map(p => (
-                  <option key={p.id} value={p.id}>
-                    {p.name} ({p.client})
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {canRequestMaterial && (
-              <div className="flex items-center gap-2 w-full md:w-auto justify-end">
-                <button
-                  type="button"
-                  onClick={() => useUIStore.getState().openQuickOrder({ category: 'all' })}
-                  className="px-4 py-2 bg-amber-500 text-slate-950 hover:bg-amber-600 rounded-lg text-xs font-condensed font-bold uppercase tracking-wide flex items-center justify-center gap-1.5 transition-all cursor-pointer shadow-xs whitespace-nowrap shrink-0"
-                >
-                  <ShoppingCart className="h-4 w-4" />
-                  <span>Quick Order</span>
-                </button>
-                <button
-                  onClick={() => setIsCreatingRequest(true)}
-                  className="px-4 py-2 bg-base-accent text-white hover:bg-base-accent/95 rounded-lg text-xs font-condensed font-bold uppercase tracking-wide flex items-center justify-center gap-1.5 transition-all cursor-pointer shadow-xs whitespace-nowrap shrink-0"
-                >
-                  <Plus className="h-4 w-4" />
-                  <span>New Request</span>
-                </button>
-              </div>
-            )}
-          </div>
-
-          {/* REQUESTS GRAPH CARDS */}
-          <div className="space-y-4">
-            {filteredRequests.length === 0 ? (
-              <div className="bg-base-surface border border-base-border rounded-xl p-8 text-center text-base-muted italic text-xs">
-                No material requests matched current filter criteria.
-              </div>
-            ) : (
-              <div className="overflow-x-auto overflow-y-auto max-h-[65vh] rounded-xl border border-base-border bg-base-surface shadow-xs">
-                <table className="w-full border-collapse text-left text-xs min-w-[1100px]">
-                  <thead>
-                    <tr className="bg-base-surface2 border-b border-base-border text-[10px] font-condensed font-bold uppercase tracking-wider text-base-muted sticky top-0 z-10">
-                      <th className="py-2.5 px-4">MR No</th>
-                      <th className="py-2.5 px-4">Date</th>
-                      <th className="py-2.5 px-4">WO No</th>
-                      <th className="py-2.5 px-4">Project & Assembly</th>
-                      <th className="py-2.5 px-4">Requested Materials</th>
-                      <th className="py-2.5 px-4">Requestor</th>
-                      <th className="py-2.5 px-4 text-center">Urgency</th>
-                      <th className="py-2.5 px-4 text-center">Status</th>
-                      <th className="py-2.5 px-4 text-center">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-base-border text-base-text bg-base-surface">
-                    {filteredRequests.map(mr => {
-                      const isNormal = mr.urgency === 'Normal';
-                      const isUrgent = mr.urgency === 'Urgent';
-                      const isCritical = mr.urgency === 'Critical';
-                      const matchingProject = projects.find(p => p.id === mr.projectId);
-                      const workOrderNo = matchingProject?.client || '—';
-
-                      return (
-                        <tr key={mr.id} className="hover:bg-base-surface2/40 transition-colors">
-                          <td className="py-1.5 px-4 font-mono font-black text-base-accent">
-                            {mr.mrNo}
-                          </td>
-                          <td className="py-1.5 px-4 font-mono text-base-muted">
-                            {mr.requestedDate}
-                          </td>
-                          <td className="py-1.5 px-4 font-mono font-bold text-base-text">
-                            {workOrderNo}
-                          </td>
-                          <td className="py-1.5 px-4">
-                            <div className="font-bold text-base-text truncate max-w-[200px]" title={mr.projectName}>
-                              {mr.projectName}
-                            </div>
-                            {mr.assemblyName && (
-                              <div className="text-[10px] font-bold text-base-accent truncate max-w-[200px]" title={mr.assemblyName}>
-                                {mr.assemblyName}
-                              </div>
-                            )}
-                          </td>
-                          <td className="py-1.5 px-4 min-w-[220px] max-w-[300px]">
-                            <div className="space-y-1 max-h-24 overflow-y-auto pr-1">
-                              {mr.items.map((it, idx) => (
-                                <div key={idx} className="flex justify-between items-center text-[11px] py-0.5 border-b border-base-border/30 last:border-0">
-                                  <span className="font-medium text-base-text truncate pr-2" title={it.materialName}>
-                                    {it.materialName}
-                                  </span>
-                                  <span className="font-mono font-bold text-base-accent shrink-0">
-                                    {it.qtyRequested} <span className="text-[9px] font-normal uppercase text-base-muted">{it.unit}</span>
-                                  </span>
-                                </div>
-                              ))}
-                            </div>
-                          </td>
-                          <td className="py-1.5 px-4 text-base-text font-medium">
-                            {mr.requestedBy}
-                          </td>
-                          <td className="py-1.5 px-4 text-center">
-                            <span
-                              className={`px-1.5 py-0.5 rounded text-[8px] font-bold uppercase font-condensed inline-block ${
-                                isCritical
-                                  ? 'bg-red-500 text-white'
-                                  : isUrgent
-                                  ? 'bg-amber-500 text-slate-950'
-                                  : 'bg-base-surface2 text-base-muted border border-base-border'
-                              }`}
-                            >
-                              {mr.urgency}
-                            </span>
-                          </td>
-                          <td className="py-1.5 px-4 text-center">
-                            <span
-                              className={`px-2 py-0.5 rounded text-[8px] font-bold uppercase tracking-wider inline-block ${
-                                mr.status === 'Submitted'
-                                  ? 'bg-blue-500/15 text-blue-500 border border-blue-500/20'
-                                  : mr.status === 'Approved'
-                                  ? 'bg-green-500/15 text-green-500 border border-green-500/20'
-                                  : mr.status === 'Issued'
-                                  ? 'bg-teal-500/15 text-teal-500 border border-teal-500/20'
-                                  : mr.status === 'Rejected'
-                                  ? 'bg-red-500/15 text-red-500 border border-red-500/20'
-                                  : 'bg-base-surface3 text-base-muted'
-                              }`}
-                            >
-                              {mr.status}
-                            </span>
-                          </td>
-                          <td className="py-1.5 px-4 text-center">
-                            <div className="flex items-center justify-center gap-2">
-                              {canIssueMaterial && (
-                                <>
-                                  {mr.status === 'Submitted' && (
-                                    <>
-                                      <button
-                                        type="button"
-                                        onClick={() => handleApproveMR(mr.id)}
-                                        className="py-1 px-2 bg-green-600 hover:bg-green-700 text-white font-condensed font-black uppercase text-[10px] rounded transition-colors flex items-center justify-center gap-1 cursor-pointer"
-                                        title="Approve MR"
-                                      >
-                                        <CheckCircle2 className="h-3 w-3" />
-                                        <span>Approve</span>
-                                      </button>
-                                      <button
-                                        type="button"
-                                        onClick={() => setRejectingMrId(mr.id)}
-                                        className="py-1 px-2 bg-red-500/15 hover:bg-red-500 hover:text-white text-red-500 font-condensed font-black uppercase text-[10px] rounded transition-colors flex items-center justify-center gap-1 cursor-pointer"
-                                        title="Reject MR"
-                                      >
-                                        <X className="h-3 w-3" />
-                                        <span>Reject</span>
-                                      </button>
-                                    </>
-                                  )}
-
-                                  {mr.status === 'Approved' && (
-                                    <button
-                                      type="button"
-                                      onClick={() => handleIssueMR(mr)}
-                                      className="py-1 px-2 bg-teal-600 hover:bg-teal-700 text-white font-condensed font-black uppercase text-[10px] rounded transition-all flex items-center justify-center gap-1 cursor-pointer shadow-xs"
-                                      title="Issue MR"
-                                    >
-                                      <Layers className="h-3 w-3 animate-pulse" />
-                                      <span>Issue</span>
-                                    </button>
-                                  )}
-
-                                  {canDeleteMaterials && (
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        handleDeleteClick(
-                                          'Delete Material Request',
-                                          `Are you sure you want to delete Material Request "${mr.mrNo}"?`,
-                                          () => onDeleteMaterialRequest(mr.id)
-                                        );
-                                      }}
-                                      className="p-1 text-base-muted hover:text-red-500 rounded hover:bg-red-500/10 cursor-pointer"
-                                      title="Delete MR"
-                                    >
-                                      <Trash2 className="h-3.5 w-3.5" />
-                                    </button>
-                                  )}
-                                </>
-                              )}
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
-        </div>
+        <MaterialRequestsTab
+          requests={filteredRequests}
+          totalRequestsCount={materialRequests.length}
+          materials={materials}
+          projects={projects}
+          activeProjects={activeProjects}
+          canRequestMaterial={canRequestMaterial}
+          canIssueMaterial={canIssueMaterial}
+          canDeleteMaterials={canDeleteMaterials}
+          mrStatusFilter={mrStatusFilter}
+          onStatusFilterChange={setMrStatusFilter}
+          mrProjectFilter={mrProjectFilter}
+          onProjectFilterChange={setMrProjectFilter}
+          mrSearch={mrSearch}
+          onMrSearchChange={setMrSearch}
+          isCreatingRequest={isCreatingRequest}
+          onSetIsCreatingRequest={setIsCreatingRequest}
+          mrProjectId={mrProjectId}
+          onMrProjectIdChange={setMrProjectId}
+          mrAssemblyId={mrAssemblyId}
+          onMrAssemblyIdChange={setMrAssemblyId}
+          mrUrgency={mrUrgency}
+          onMrUrgencyChange={setMrUrgency}
+          mrNotes={mrNotes}
+          onMrNotesChange={setMrNotes}
+          mrLines={mrLines}
+          onSetMrLines={setMrLines}
+          mrError={mrError}
+          isBusy={isBusy}
+          onCreateMRSubmit={handleCreateMRSubmit}
+          rejectingMrId={rejectingMrId}
+          onSetRejectingMrId={setRejectingMrId}
+          rejectReason={rejectReason}
+          onRejectReasonChange={setRejectReason}
+          onRejectMRSubmit={handleRejectMRSubmit}
+          onApproveMR={handleApproveMR}
+          onIssueMR={handleIssueMR}
+          onDeleteRequest={(mr) =>
+            handleDeleteClick(
+              'Delete Material Request',
+              `Are you sure you want to delete Material Request "${mr.mrNo}"?`,
+              () => onDeleteMaterialRequest(mr.id)
+            )
+          }
+        />
       )}
 
-      {/* ========================================== */}
-      {/* TAB 3 — CONSUMPTION LOG                    */}
-      {/* ========================================== */}
+      {/* TAB 3 — CONSUMPTION LOGS */}
       {activeTab === 'logs' && (
-        <div className="space-y-6">
-          {/* MANUAL LOG DIALOG */}
-          {isAddingLog && (
-            <div className="bg-base-surface border border-base-accent rounded-xl p-5 shadow-xs space-y-4 animate-fade-in">
-              <div className="flex items-center justify-between border-b border-base-border pb-2">
-                <h3 className="font-condensed font-black uppercase text-sm text-base-accent tracking-wide flex items-center gap-1.5">
-                  <Activity className="h-4 w-4" />
-                  <span>Log Manual Stock Consumption Entry</span>
-                </h3>
-                <button
-                  onClick={() => setIsAddingLog(false)}
-                  className="p-1 rounded hover:bg-base-surface2 text-base-muted hover:text-base-text cursor-pointer"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-
-              {logError && (
-                <div className="p-2 text-xs text-red-500 bg-red-500/10 rounded-lg font-medium">
-                  {logError}
-                </div>
-              )}
-
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div>
-                  <label className="block text-[10px] uppercase font-bold text-base-muted mb-1 font-condensed">
-                    Consumption Date <span className="text-red-500">*</span>
-                  </label>
-                  <input
-                    type="date"
-                    required
-                    value={logDate}
-                    onChange={e => setLogDate(e.target.value)}
-                    className="w-full bg-base-surface2 border border-base-border rounded-lg px-3 py-2 text-xs focus:border-base-accent outline-none font-semibold text-base-text font-mono"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-[10px] uppercase font-bold text-base-muted mb-1 font-condensed">
-                    Select Material <span className="text-red-500">*</span>
-                  </label>
-                  <select
-                    required
-                    value={logMaterialId}
-                    onChange={e => setLogMaterialId(e.target.value)}
-                    className="w-full bg-base-surface2 border border-base-border rounded-lg px-3 py-2 text-xs focus:border-base-accent outline-none font-semibold text-base-text"
-                  >
-                    <option value="">-- Choose Material --</option>
-                    {materials.map(m => (
-                      <option key={m.id} value={m.id}>
-                        {m.partNumber ? `[${m.partNumber}] ` : ''}{m.name} ({m.unit} — Current Stock: {m.currentStock})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-[10px] uppercase font-bold text-base-muted mb-1 font-condensed">
-                    Quantity Used <span className="text-red-500">*</span>
-                  </label>
-                  <input
-                    type="number"
-                    min="0.1"
-                    step="any"
-                    required
-                    placeholder="e.g. 5"
-                    value={logQty}
-                    onChange={e => setLogQty(e.target.value)}
-                    className="w-full bg-base-surface2 border border-base-border rounded-lg px-3 py-2 text-xs focus:border-base-accent outline-none font-semibold text-base-text font-mono"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-[10px] uppercase font-bold text-base-muted mb-1 font-condensed">
-                    Project Allocation <span className="text-red-500">*</span>
-                  </label>
-                  <select
-                    required
-                    value={logProjectId}
-                    onChange={e => {
-                      setLogProjectId(e.target.value);
-                      setLogAssemblyId('');
-                    }}
-                    className="w-full bg-base-surface2 border border-base-border rounded-lg px-3 py-2 text-xs focus:border-base-accent outline-none font-semibold text-base-text"
-                  >
-                    <option value="">-- Choose Target Project --</option>
-                    {projects.map(p => (
-                      <option key={p.id} value={p.id}>
-                        {p.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-[10px] uppercase font-bold text-base-muted mb-1 font-condensed">
-                    Connected Sub-Assembly (Optional)
-                  </label>
-                  <select
-                    value={logAssemblyId}
-                    onChange={e => setLogAssemblyId(e.target.value)}
-                    disabled={!logProjectId}
-                    className="w-full bg-base-surface2 border border-base-border rounded-lg px-3 py-2 text-xs focus:border-base-accent outline-none font-semibold text-base-text disabled:opacity-50"
-                  >
-                    <option value="">-- Select Assembly --</option>
-                    {selectedLogProjectObj?.assemblies.map(a => (
-                      <option key={a.id} value={a.id}>
-                        {a.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-[10px] uppercase font-bold text-base-muted mb-1 font-condensed">
-                    Authorized Signatory / Staff
-                  </label>
-                  <input
-                    type="text"
-                    disabled
-                    value={currentUser?.name || 'Staff'}
-                    className="w-full bg-base-surface3 border border-base-border rounded-lg px-3 py-2 text-xs outline-none font-semibold text-base-text opacity-70"
-                  />
-                </div>
-
-                <div className="md:col-span-3">
-                  <label className="block text-[10px] uppercase font-bold text-base-muted mb-1 font-condensed">
-                    Specific Allocation Notes / Purpose
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="Specific joint weld-outs, workshop storage replacements..."
-                    value={logNotes}
-                    onChange={e => setLogNotes(e.target.value)}
-                    className="w-full bg-base-surface2 border border-base-border rounded-lg px-3 py-2 text-xs focus:border-base-accent outline-none font-semibold text-base-text"
-                  />
-                </div>
-
-                <div className="md:col-span-3 pt-2 border-t border-base-border">
-                  {stockWarning && (
-                    <div className="text-xs text-yellow-600 bg-yellow-50 border border-yellow-200 rounded-lg px-3 py-2 mb-3 animate-fade-in flex items-center gap-2">
-                      <span>⚠️</span>
-                      <span>{stockWarning}</span>
-                    </div>
-                  )}
-                  <div className="flex justify-end gap-2">
-                    {stockWarningPending ? (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => { setStockWarning(null); setStockWarningPending(false); }}
-                          className="px-4 py-2 border border-base-border hover:bg-base-surface2 rounded-lg text-xs font-condensed font-bold uppercase transition-all cursor-pointer text-base-text"
-                        >
-                          Cancel
-                        </button>
-                        <button
-                          type="button"
-                          onClick={handleManualLogSubmit}
-                          disabled={isBusy}
-                          className="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-white rounded-lg text-xs font-condensed font-bold uppercase transition-all cursor-pointer flex items-center gap-1.5"
-                        >
-                          <Check className="h-4 w-4" />
-                          <span>Save Anyway</span>
-                        </button>
-                      </>
-                    ) : (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => setIsAddingLog(false)}
-                          className="px-4 py-2 border border-base-border hover:bg-base-surface2 rounded-lg text-xs font-condensed font-bold uppercase transition-all cursor-pointer text-base-text"
-                        >
-                          Cancel
-                        </button>
-                        <button
-                          type="button"
-                          onClick={handleManualLogSubmit}
-                          disabled={isBusy}
-                          className="px-4 py-2 bg-base-accent text-white hover:bg-base-accent/90 rounded-lg text-xs font-condensed font-bold uppercase transition-all cursor-pointer flex items-center gap-1.5"
-                        >
-                          <Check className="h-4 w-4" />
-                          <span>Save Log Entry</span>
-                        </button>
-                      </>
-                    )}
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* LOGS FILTER BAR */}
-          <div className="flex flex-col md:flex-row items-center justify-between gap-3 bg-base-surface border border-base-border p-3.5 rounded-xl shadow-xs">
-            <div className="relative w-full md:w-80">
-              <Search className="absolute left-3 top-2.5 h-4 w-4 text-base-muted pointer-events-none" />
-              <input
-                type="text"
-                placeholder="Filter logs by material or project..."
-                value={logSearch}
-                onChange={e => setLogSearch(e.target.value)}
-                className="w-full bg-base-surface2 border border-base-border rounded-lg pl-9 pr-3 py-2 text-xs focus:border-base-accent outline-none font-semibold text-base-text"
-              />
-            </div>
-
-            <div className="flex items-center gap-2 w-full md:w-auto">
-              <button
-                onClick={handleExportLogsCSV}
-                className="flex-1 md:flex-none px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-condensed font-bold uppercase tracking-wide flex items-center justify-center gap-1.5 transition-all cursor-pointer"
-                title="Export list as Excel spreadsheet (.xlsx)"
-              >
-                <FileSpreadsheet className="h-4 w-4" />
-                <span>Export Excel</span>
-              </button>
-
-              {canManageMaterials && (
-                <button
-                  onClick={() => setIsAddingLog(true)}
-                  className="flex-1 md:flex-none px-4 py-2 bg-base-accent text-white hover:bg-base-accent/95 rounded-lg text-xs font-condensed font-bold uppercase tracking-wide flex items-center justify-center gap-1.5 transition-all cursor-pointer shadow-xs"
-                >
-                  <Plus className="h-4 w-4" />
-                  <span>Add Log Entry</span>
-                </button>
-              )}
-            </div>
-          </div>
-
-          {/* AUDITED LOG TABLE */}
-          <div className="overflow-x-auto overflow-y-auto max-h-[65vh] rounded-xl border border-base-border bg-base-surface shadow-xs">
-            <table className="w-full text-left border-collapse text-xs">
-              <thead className="sticky top-0 z-10 bg-base-surface2">
-                <tr className="bg-base-surface2 text-base-muted font-condensed font-bold uppercase tracking-wider border-b border-base-border">
-                  <th className="px-4 py-3">Date</th>
-                  <th className="px-4 py-3">Material Name</th>
-                  <th className="px-4 py-3 text-right">Qty Dispensed</th>
-                  <th className="px-4 py-3">Allocated Project & Assembly</th>
-                  <th className="px-4 py-3">Issued By</th>
-                  <th className="px-4 py-3">MR Reference</th>
-                  <th className="px-4 py-3">Notes</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-base-border text-base-text text-[11px] font-semibold">
-                {filteredLogs.length === 0 ? (
-                  <tr>
-                    <td colSpan={7} className="px-6 py-12 text-center text-base-muted italic">
-                      No consumption audit logs found matching current search.
-                    </td>
-                  </tr>
-                ) : (
-                  filteredLogs.map(log => (
-                    <tr key={log.id} className="hover:bg-base-surface2/30 transition-colors">
-                      <td className="px-4 py-1.5 font-mono text-base-muted whitespace-nowrap">
-                        {log.date}
-                      </td>
-                      <td className="px-4 py-1.5 font-bold text-base-text">
-                        {log.materialName}
-                      </td>
-                      <td className="px-4 py-1.5 text-right font-mono font-black text-amber-500 whitespace-nowrap">
-                        -{log.qtyUsed} <span className="text-[9px] font-normal uppercase text-base-muted">{log.unit}</span>
-                      </td>
-                      <td className="px-4 py-1.5">
-                        <span className="block font-bold text-base-text">{log.projectName}</span>
-                        {log.assemblyName && (
-                          <span className="block text-[10px] text-base-accent font-medium">
-                            {log.assemblyName}
-                          </span>
-                        )}
-                      </td>
-                      <td className="px-4 py-1.5 text-base-text">
-                        {log.issuedBy}
-                      </td>
-                      <td className="px-4 py-1.5">
-                        {log.mrNo ? (
-                          <span className="inline-flex px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-base-accent-dim text-base-accent">
-                            {log.mrNo}
-                          </span>
-                        ) : (
-                          <span className="text-base-muted italic text-[10px]">Manual Entry</span>
-                        )}
-                      </td>
-                      <td className="px-4 py-1.5 max-w-xs truncate text-base-muted font-normal italic" title={log.notes}>
-                        {log.notes || '-'}
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
+        <ConsumptionLogsTab
+          logs={filteredLogs}
+          totalLogsCount={consumptionLogs.length}
+          materials={materials}
+          projects={projects}
+          currentUser={currentUser}
+          canManageMaterials={canManageMaterials}
+          logSearch={logSearch}
+          onLogSearchChange={setLogSearch}
+          isAddingLog={isAddingLog}
+          onSetIsAddingLog={setIsAddingLog}
+          logDate={logDate}
+          onLogDateChange={setLogDate}
+          logMaterialId={logMaterialId}
+          onLogMaterialIdChange={setLogMaterialId}
+          logQty={logQty}
+          onLogQtyChange={setLogQty}
+          logProjectId={logProjectId}
+          onLogProjectIdChange={setLogProjectId}
+          logAssemblyId={logAssemblyId}
+          onLogAssemblyIdChange={setLogAssemblyId}
+          logNotes={logNotes}
+          onLogNotesChange={setLogNotes}
+          logError={logError}
+          stockWarning={stockWarning}
+          stockWarningPending={stockWarningPending}
+          onCancelWarning={() => {
+            setStockWarning(null);
+            setStockWarningPending(false);
+          }}
+          isBusy={isBusy}
+          onExportLogs={handleExportLogsCSV}
+          onManualLogSubmit={handleManualLogSubmit}
+        />
       )}
 
-      {/* Internal Delete Confirmation Modal Fallback */}
+      {/* DELETE CONFIRM MODAL FALLBACK */}
       {deleteConfirmModal.isOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-fade-in">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
           <div className="bg-base-surface border border-base-border rounded-xl shadow-2xl max-w-md w-full p-6 space-y-4">
             <div className="flex items-center gap-3 text-red-500">
               <div className="p-2 bg-red-500/10 rounded-lg">
@@ -2394,23 +1956,21 @@ export default function MaterialsView({
                 {deleteConfirmModal.title}
               </h3>
             </div>
-            <p className="text-sm text-base-muted">
-              {deleteConfirmModal.message}
-            </p>
+            <p className="text-sm text-base-muted">{deleteConfirmModal.message}</p>
             <div className="flex items-center justify-end gap-3 pt-2 border-t border-base-border">
               <button
                 type="button"
-                onClick={() => setDeleteConfirmModal(prev => ({ ...prev, isOpen: false }))}
-                className="px-4 py-2 bg-base-surface2 hover:bg-base-surface3 text-base-text rounded-lg text-xs font-bold uppercase transition-all cursor-pointer"
+                onClick={() =>
+                  setDeleteConfirmModal((prev) => ({ ...prev, isOpen: false }))
+                }
+                className="px-4 py-2 bg-base-surface2 hover:bg-base-surface3 text-base-text rounded-lg text-xs font-bold uppercase transition-colors cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  deleteConfirmModal.onConfirm();
-                }}
-                className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg text-xs font-bold uppercase transition-all shadow-xs cursor-pointer"
+                onClick={() => deleteConfirmModal.onConfirm()}
+                className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg text-xs font-bold uppercase transition-colors cursor-pointer"
               >
                 Delete Permanently
               </button>

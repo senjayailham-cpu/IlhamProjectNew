@@ -411,6 +411,8 @@ function AppContent() {
 
   // UI Store Navigation Sync (Store -> Local state)
   const storeActiveTab = useUIStore((s) => s.activeTab);
+  const pendingDeepLink = useUIStore((s) => s.pendingDeepLink);
+  const clearDeepLink = useUIStore((s) => s.clearDeepLink);
   const shopFloorMode = useUIStore((s) => s.shopFloorMode);
   const setShopFloorMode = useUIStore((s) => s.setShopFloorMode);
   const backgroundImage = useUIStore((s) => s.backgroundImage);
@@ -428,6 +430,32 @@ function AppContent() {
       }
     }
   }, [storeActiveTab]);
+
+  useEffect(() => {
+    if (!pendingDeepLink) return;
+
+    // Ensure local useProjects spotlight / QR overlays close when jumping to another module
+    if (pendingDeepLink.tab !== 'projects' || !pendingDeepLink.openSpotlightProjectId) {
+      projectsHook.setSpotlightOpen(false);
+    }
+    setQrProjectId(null);
+    storeCloseQrPanel();
+
+    if (pendingDeepLink.tab === 'materials' && pendingDeepLink.subTab) {
+      setWarehouseSubTab(pendingDeepLink.subTab);
+    }
+
+    if (pendingDeepLink.tab === 'projects') {
+      if (pendingDeepLink.searchQuery !== undefined) {
+        setProjectSearchQuery(pendingDeepLink.searchQuery);
+      }
+      if (pendingDeepLink.openSpotlightProjectId) {
+        projectsHook.setSpotlightProjectId(pendingDeepLink.openSpotlightProjectId);
+        projectsHook.setSpotlightOpen(true);
+      }
+      clearDeepLink();
+    }
+  }, [pendingDeepLink, clearDeepLink]);
 
   // Sync other UI state variables to useUIStore (without touching activeTab to prevent race conditions)
   useEffect(() => {
@@ -2216,6 +2244,8 @@ function AppContent() {
                   }}
                   openPrintView={() => window.print()}
                   timesheets={timesheets}
+                  inspections={inspections}
+                  problemReports={problemReports}
                   orgSettings={orgSettings}
                   currentUser={currentUser}
                 />

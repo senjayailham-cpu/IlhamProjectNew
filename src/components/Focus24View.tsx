@@ -4,6 +4,7 @@ import { useAppStore, useUIStore } from '../store';
 import { storage } from '../firebase';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import ConfirmDialog from './common/ConfirmDialog';
+import { showToast } from './Toast';
 import { 
   AlertTriangle, 
   CheckCircle2, 
@@ -211,7 +212,7 @@ export default function Focus24View({
         uploadedPhotoUrl = await getDownloadURL(snapshot.ref);
       } catch (err) {
         console.error("Firebase Storage Upload Error:", err);
-        alert("Photo upload to Firebase Storage failed. Please check your Firebase rules and internet connection.");
+        showToast("Photo upload failed. Please check Firebase Storage rules and connection.", 'error');
         setIsUploading(false);
         return;
       }

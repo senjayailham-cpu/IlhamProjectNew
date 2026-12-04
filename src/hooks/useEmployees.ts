@@ -3,6 +3,7 @@ import { Employee } from '../types';
 import { uid } from '../utils';
 import { useFirestore } from './useFirestore';
 import { useAppStore } from '../store';
+import { showToast } from '../components/Toast';
 
 export function useEmployees(
   verifyMarkChanged: () => void,
@@ -84,7 +85,10 @@ export function useEmployees(
   };
 
   const saveEmployeeForm = () => {
-    if (!empName.trim()) return alert('Name required.');
+    if (!empName.trim()) {
+      showToast('Employee name is required.', 'warning');
+      return;
+    }
     const parsedRate = typeof hourlyRate === 'number' && hourlyRate > 0 ? hourlyRate : undefined;
 
     if (editingEmpId) {
@@ -169,7 +173,10 @@ export function useEmployees(
   };
 
   const clearAllEmployees = () => {
-    if (employees.length === 0) return alert('No employees to delete.');
+    if (employees.length === 0) {
+      showToast('No employees to delete.', 'info');
+      return;
+    }
     setDeleteConfirm({
       isOpen: true,
       title: 'Delete All Employees',

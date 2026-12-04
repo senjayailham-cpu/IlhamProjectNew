@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Project, MaterialProcessing, ProcessingStageKey, ProcessingStage, User, Assembly } from '../types';
 import { X, Check, ArrowLeft, ArrowRight, ClipboardCopy, Info, ChevronDown, ChevronRight } from 'lucide-react';
 import { buildCopiedStructure } from '../utils/copyStructureUtils';
+import { showToast } from './Toast';
 
 interface CopyBomModalProps {
   isOpen: boolean;
@@ -118,7 +119,7 @@ export function CopyBomModal({
         successMsgParts.push(`copied ${copiedAssembliesCount} Sub-Assemblies (${copiedTasksCount} Tasks)`);
       } catch (err) {
         console.error('Failed to copy structure in modal:', err);
-        alert('Failed to copy Sub-Assembly & Task structure.');
+        showToast('Failed to copy Sub-Assembly & Task structure.', 'error');
       }
     }
 
@@ -170,7 +171,7 @@ export function CopyBomModal({
         successMsgParts.push(`copied ${copiedMaterialsCount} Material(s)`);
       } catch (err) {
         console.error('Failed to copy materials in modal:', err);
-        alert('Failed to copy material list.');
+        showToast('Failed to copy material list.', 'error');
       }
     }
 

@@ -5,6 +5,7 @@ import { jsPDF } from 'jspdf';
 import { Project, Assembly, Task, Dependency, User, WorkflowStatusType, OrgSettings, TimesheetEntry } from '../types';
 import { can } from '../utils/permissions';
 import { calcPct } from '../utils/projectUtils';
+import { getCompanyPdfHeader } from '../utils/orgBrandingUtils';
 
 import { 
   useGanttRows, 
@@ -1114,10 +1115,11 @@ export default function GanttView({
         }
 
         // Draw header on each page
+        const companyHeader = getCompanyPdfHeader(orgSettings);
         doc.setFont('helvetica', 'bold');
         doc.setFontSize(18);
         doc.setTextColor(31, 41, 55); // slate-800
-        doc.text(`Gantt Chart - ${downloadName || 'Project'}`, 30, 25);
+        doc.text(`${companyHeader} — Gantt Chart - ${downloadName || 'Project'}`, 30, 25);
 
         doc.setFont('helvetica', 'normal');
         doc.setFontSize(10);

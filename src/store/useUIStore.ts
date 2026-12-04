@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { DeepLinkTarget, getMappedRootTab } from '../utils/deepLinkUtils';
 
 export interface DeleteConfirmState {
   isOpen: boolean;
@@ -17,6 +18,11 @@ interface UIStore {
   // Navigation & Tabs
   activeTab: string;
   setActiveTab: (tab: string) => void;
+
+  // Contextual Cross-Module Deep Linking
+  pendingDeepLink: DeepLinkTarget | null;
+  navigateDeepLink: (target: DeepLinkTarget) => void;
+  clearDeepLink: () => void;
 
   // Mobile Menu
   mobileMenuOpen: boolean;
@@ -149,6 +155,36 @@ export const useUIStore = create<UIStore>((set, get) => ({
   // Navigation & Tabs
   activeTab: 'dash',
   setActiveTab: (tab) => set({ activeTab: tab }),
+
+  // Contextual Cross-Module Deep Linking
+  pendingDeepLink: null,
+  navigateDeepLink: (target) => {
+    const mappedRoot = getMappedRootTab(target);
+    set((state) => ({
+      pendingDeepLink: target,
+      activeTab: mappedRoot,
+      projectSearchQuery:
+        target.tab === 'projects' && target.searchQuery !== undefined
+          ? target.searchQuery
+          : state.projectSearchQuery,
+      // Dismiss floating overlays so the destination page is immediately focused
+      isSpotlightOpen:
+        target.tab === 'projects' && target.openSpotlightProjectId
+          ? true
+          : false,
+      spotlightProjectId:
+        target.tab === 'projects' && target.openSpotlightProjectId
+          ? target.openSpotlightProjectId
+          : target.tab === 'projects'
+            ? state.spotlightProjectId
+            : null,
+      isQrPanelOpen: false,
+      qrProjectId: null,
+      isQrScannerOpen: false,
+      mobileMenuOpen: false,
+    }));
+  },
+  clearDeepLink: () => set({ pendingDeepLink: null }),
 
   // Mobile Menu
   mobileMenuOpen: false,

@@ -1,6 +1,7 @@
 import { jsPDF } from 'jspdf';
 import { Project, ActivityLog, InspectionRequest, TimesheetEntry, ProblemReport, OrgSettings } from '../types';
 import { calcPct } from './projectUtils';
+import { getCompanyPdfHeader, getCompanyShortCode, getCompanyLocationsLabel } from './orgBrandingUtils';
 
 export interface DailyReportPdfOptions {
   reportDate: string; // ISO "YYYY-MM-DD"
@@ -97,8 +98,9 @@ export function downloadDailyReportPDF({
   doc.setFont('Helvetica', 'bold');
   doc.setFontSize(11);
   doc.setTextColor(255, 255, 255);
-  const orgName = 'EPC CONTROL SYSTEM';
-  doc.text(orgName, margin + 6, currentY + 6);
+  const orgName = getCompanyPdfHeader(orgSettings);
+  const shortCode = getCompanyShortCode(orgSettings);
+  doc.text(orgName, margin + 6, currentY + 6, { maxWidth: printableWidth - 36 });
 
   doc.setFont('Helvetica', 'normal');
   doc.setFontSize(7.5);
@@ -109,7 +111,7 @@ export function downloadDailyReportPDF({
   doc.setFont('Helvetica', 'bold');
   doc.setFontSize(7);
   doc.setTextColor(240, 168, 50);
-  doc.text("FORM: DSR-QC-01", printableWidth + margin - 26, currentY + 6);
+  doc.text(`FORM: ${shortCode}-DSR-01`, printableWidth + margin - 28, currentY + 6);
   doc.setFont('Helvetica', 'normal');
   doc.setTextColor(180, 195, 215);
   doc.text("CONFIDENTIAL", printableWidth + margin - 24, currentY + 10.5);
@@ -143,7 +145,7 @@ export function downloadDailyReportPDF({
   doc.setFont('Helvetica', 'normal');
   doc.setFontSize(8);
   doc.setTextColor(51, 65, 85);
-  doc.text(orgSettings?.projectLocations?.[0] || "Batam Workshop 1 & 2 / Heavy Fabrication Yard", margin + 28, currentY + 12);
+  doc.text(getCompanyLocationsLabel(orgSettings), margin + 28, currentY + 12, { maxWidth: 72 });
   doc.text("Off-Site Stakeholders, Project Directors, QA/QC Lead", margin + 28, currentY + 18);
 
   // Column 2
@@ -159,7 +161,7 @@ export function downloadDailyReportPDF({
   doc.setTextColor(51, 65, 85);
   doc.text(generatedBy, margin + 132, currentY + 6);
   doc.text(new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' }), margin + 132, currentY + 12);
-  doc.text("AI STUDIO FABRICATION v2.4", margin + 132, currentY + 18);
+  doc.text(`${shortCode}-OPS-DSR01`, margin + 132, currentY + 18);
 
   doc.restoreGraphicsState();
   currentY += 28;

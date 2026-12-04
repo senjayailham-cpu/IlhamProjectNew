@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Project, InspectionRequest, UserRoleType, User, OrgSettings } from '../types';
-import { useAppStore } from '../store';
+import { useAppStore, useUIStore } from '../store';
 import { can } from '../utils/permissions';
 import { 
   ClipboardCheck, 
@@ -122,10 +122,42 @@ export default function InspectionView({
   const selectedFormProject = projects.find(p => p.id === formProjectId);
   const formAssemblies = selectedFormProject?.assemblies || [];
 
+  const pendingDeepLink = useUIStore((s) => s.pendingDeepLink);
+  const clearDeepLink = useUIStore((s) => s.clearDeepLink);
+
   // Allowed to create: requestInspection permission check
   const canRequest = can(currentUser, 'requestInspection');
   // Allowed to inspect: approveInspection permission check
   const canInspect = can(currentUser, 'approveInspection');
+
+  useEffect(() => {
+    if (!pendingDeepLink || pendingDeepLink.tab !== 'inspections') return;
+    if (pendingDeepLink.searchQuery !== undefined) {
+      setSearchQuery(pendingDeepLink.searchQuery);
+    }
+    if (pendingDeepLink.statusFilter !== undefined) {
+      setSelectedStatusFilter(pendingDeepLink.statusFilter);
+    }
+    if (pendingDeepLink.projectId) {
+      setSelectedProjectFilter(pendingDeepLink.projectId);
+      setFormProjectId(pendingDeepLink.projectId);
+    }
+    if (pendingDeepLink.assemblyId) {
+      setFormAssemblyId(pendingDeepLink.assemblyId);
+    }
+    if (pendingDeepLink.openNewRfi) {
+      if (canRequest) {
+        setRfiFormOpen(true);
+      } else if (pendingDeepLink.projectId) {
+        window.dispatchEvent(
+          new CustomEvent('app-toast', {
+            detail: { type: 'info', message: 'Filtered inspections to the selected project.' },
+          })
+        );
+      }
+    }
+    clearDeepLink();
+  }, [pendingDeepLink, canRequest, clearDeepLink]);
 
   // Filter requests
   const filteredRequests = inspections.filter(r => {
@@ -151,7 +183,11 @@ export default function InspectionView({
   const handleSubmitRfi = (e: React.FormEvent) => {
     e.preventDefault();
     if (!formProjectId) {
-      alert('Please select a project.');
+      window.dispatchEvent(
+        new CustomEvent('app-toast', {
+          detail: { type: 'warning', message: 'Please select a project.' },
+        })
+      );
       return;
     }
     const proj = projects.find(p => p.id === formProjectId);
@@ -247,7 +283,11 @@ export default function InspectionView({
       'Ready for re-inspection after punchlist correction.',
       currentUser?.name || 'Coordinator'
     );
-    alert('RFI re-submitted successfully to QC queue!');
+    window.dispatchEvent(
+      new CustomEvent('app-toast', {
+        detail: { type: 'success', message: 'RFI re-submitted successfully to QC queue.' },
+      })
+    );
     setSelectedRfi(null);
   };
 
@@ -411,8 +451,8 @@ export default function InspectionView({
         </div>
       ) : (
         <div className="bg-base-surface border border-base-border rounded-xl shadow-sm overflow-hidden">
-          {/* Desktop Table View */}
-          <div className="hidden md:block overflow-x-auto">
+          {/* Desktop Table View (>= lg) */}
+          <div className="hidden lg:block overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="bg-base-surface2 border-b border-base-border text-[10px] font-condensed font-bold tracking-wider text-base-muted uppercase select-none">
@@ -462,7 +502,7 @@ export default function InspectionView({
                           <UserIcon className="w-3 h-3 text-base-muted" />
                           <span>{r.requestedBy}</span>
                         </div>
-                        <div className="text-[10px] text-base-muted text-[10px] mt-0.5 pl-4.5">{r.requestedDate}</div>
+                        <div className="text-[10px] text-base-muted mt-0.5 pl-4.5">{r.requestedDate}</div>
                       </td>
 
                       {/* Target/Due Inspection Date */}
@@ -483,7 +523,7 @@ export default function InspectionView({
                         )}
                         {r.status === 'Requested' && (
                           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[9px] font-condensed font-extrabold uppercase bg-amber-500/10 text-amber-500 border border-amber-500/20 tracking-wider">
-                            <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
+                            <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
                             Pending QC
                           </span>
                         )}
@@ -502,7 +542,7 @@ export default function InspectionView({
 
                       {/* Simple Chevron Arrow triggers details */}
                       <td className="py-3.5 px-4 text-right">
-                        <button className="p-1 px-2.5 font-condensed font-bold uppercase text-[10px] tracking-wider text-base-accent bg-base-surface3 hover:bg-base-accent hover:text-white rounded transition-all">
+                        <button className="p-1 px-2.5 font-condensed font-bold uppercase text-[10px] tracking-wider text-base-accent bg-base-surface3 hover:bg-base-accent hover:text-white rounded transition-all cursor-pointer">
                           Overview
                         </button>
                       </td>
@@ -513,47 +553,118 @@ export default function InspectionView({
             </table>
           </div>
 
-          {/* Mobile Stacking Cards View */}
-          <div className="block md:hidden divide-y divide-base-border/30">
+          {/* Tablet & Mobile Shop Floor Card View (< lg) */}
+          <div className="lg:hidden grid grid-cols-1 md:grid-cols-2 gap-3 p-3.5">
             {filteredRequests.map(r => (
               <div 
                 key={r.id} 
                 onClick={() => setSelectedRfi(r)}
-                className="p-4 space-y-3 hover:bg-base-surface2 transition-colors cursor-pointer"
+                className="p-4 rounded-xl border border-base-border bg-base-surface2/30 space-y-3 hover:bg-base-surface2 transition-colors cursor-pointer flex flex-col justify-between"
               >
-                <div className="flex items-center justify-between">
-                  <span className="font-mono font-bold text-xs text-base-text">{r.rfiNo}</span>
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono font-bold text-xs text-base-accent tabular-nums">{r.rfiNo}</span>
+                    <div>
+                      {r.status === 'Approved' && (
+                        <span className="px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-500 text-[10px] font-condensed font-extrabold uppercase border border-emerald-500/20 tracking-wider">
+                          PASSED
+                        </span>
+                      )}
+                      {r.status === 'Requested' && (
+                        <span className="px-2 py-0.5 rounded bg-amber-500/10 text-amber-500 text-[10px] font-condensed font-extrabold uppercase border border-amber-500/20 tracking-wider">
+                          PENDING QC
+                        </span>
+                      )}
+                      {r.status === 'Rejected / Punchlist' && (
+                        <span className="px-2 py-0.5 rounded bg-[#9b1c2e]/10 text-[#9b1c2e] text-[10px] font-condensed font-extrabold uppercase border border-[#9b1c2e]/20 tracking-wider">
+                          REWORK REQUIRED
+                        </span>
+                      )}
+                      {r.status === 'Draft' && (
+                        <span className="px-2 py-0.5 rounded bg-base-surface3 text-base-muted text-[10px] font-condensed font-extrabold uppercase border border-base-border tracking-wider">
+                          DRAFT
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
                   <div>
-                    {r.status === 'Approved' && (
-                      <span className="px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-500 text-[8px] font-black uppercase border border-emerald-500/20 tracking-wider">
-                        PASSED
-                      </span>
-                    )}
-                    {r.status === 'Requested' && (
-                      <span className="px-2 py-0.5 rounded bg-amber-500/10 text-amber-500 text-[8px] font-black uppercase border border-amber-500/20 tracking-wider">
-                        PENDING QC
-                      </span>
-                    )}
-                    {r.status === 'Rejected / Punchlist' && (
-                      <span className="px-2 py-0.5 rounded bg-[#9b1c2e]/10 text-[#9b1c2e] text-[8px] font-black uppercase border border-[#9b1c2e]/20 tracking-wider">
-                        REWORK REQUIRED
-                      </span>
-                    )}
+                    <h4 className="text-sm font-bold text-base-text leading-snug">{r.projectName}</h4>
+                    <div className="flex items-center flex-wrap gap-x-1.5 gap-y-0.5 text-[11px] text-base-muted mt-1">
+                      <span className="font-condensed font-bold uppercase text-base-accent">{r.inspectionType}</span>
+                      {r.assemblyName && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span>{r.assemblyName}</span>
+                        </>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-base-muted bg-base-surface border border-base-border rounded-lg px-3 py-2">
+                    <span>By <strong className="text-base-text">{r.requestedBy}</strong></span>
+                    <span className="font-mono tabular-nums">Target: <strong className="text-base-text">{r.targetDate}</strong></span>
                   </div>
                 </div>
 
-                <div>
-                  <h4 className="text-xs font-bold text-base-text">{r.projectName}</h4>
-                  {r.assemblyName && (
-                    <div className="text-[10px] text-base-muted mt-0.5">Asm: {r.assemblyName}</div>
+                <div className="flex items-center flex-wrap gap-2 pt-1" onClick={e => e.stopPropagation()}>
+                  {canInspect && r.status === 'Requested' && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedRfi(r);
+                          setQcComments('');
+                          setQcPunchlist('');
+                          setQcInspector(currentUser?.name || '');
+                          setShowQcRejectForm(false);
+                          setShowQcApprovalForm(true);
+                        }}
+                        className="flex-1 min-h-[42px] px-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-condensed font-bold uppercase text-xs tracking-wider flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+                      >
+                        <CheckCircle2 className="w-4 h-4" />
+                        <span>Sign-Off</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedRfi(r);
+                          setQcComments('');
+                          setQcPunchlist('');
+                          setQcInspector(currentUser?.name || '');
+                          setShowQcApprovalForm(false);
+                          setShowQcRejectForm(true);
+                        }}
+                        className="min-h-[42px] px-3 bg-[#9b1c2e]/15 hover:bg-[#9b1c2e] text-[#9b1c2e] hover:text-white rounded-lg font-condensed font-bold uppercase text-xs tracking-wider flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+                      >
+                        <XCircle className="w-4 h-4" />
+                        <span>Punchlist</span>
+                      </button>
+                    </>
                   )}
-                </div>
-
-                <div className="flex items-center justify-between text-[10px] text-base-muted pt-1">
-                  <div className="flex items-center gap-1 font-condensed font-bold text-base-accent uppercase">
-                    {r.inspectionType}
-                  </div>
-                  <div>Target: <span className="font-bold font-mono text-base-text">{r.targetDate}</span></div>
+                  {canRequest && r.status === 'Rejected / Punchlist' && (
+                    <button
+                      type="button"
+                      onClick={() => handleResubmitRfi(r.id)}
+                      className="flex-1 min-h-[42px] px-3 bg-amber-500 hover:bg-amber-600 text-white rounded-lg font-condensed font-bold uppercase text-xs tracking-wider flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+                    >
+                      <RotateCcw className="w-4 h-4" />
+                      <span>Re-Submit QC</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowQcApprovalForm(false);
+                      setShowQcRejectForm(false);
+                      setSelectedRfi(r);
+                    }}
+                    className={`min-h-[42px] px-3.5 bg-base-surface border border-base-border hover:border-base-accent text-base-text rounded-lg font-condensed font-bold uppercase text-xs tracking-wider cursor-pointer whitespace-nowrap ${
+                      !(canInspect && r.status === 'Requested') && !(canRequest && r.status === 'Rejected / Punchlist') ? 'flex-1' : ''
+                    }`}
+                  >
+                    Overview
+                  </button>
                 </div>
               </div>
             ))}
@@ -729,7 +840,7 @@ export default function InspectionView({
                     </div>
                   )}
                   {selectedRfi.status === 'Requested' && (
-                    <div className="p-2.5 bg-amber-500/10 rounded-full text-amber-500 border border-amber-500/20 animate-pulse">
+                    <div className="p-2.5 bg-amber-500/10 rounded-full text-amber-500 border border-amber-500/20">
                       <AlertCircle className="w-6 h-6" />
                     </div>
                   )}
@@ -1094,7 +1205,7 @@ export default function InspectionView({
                 className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white font-condensed font-bold uppercase tracking-wider rounded-lg transition-all cursor-pointer shadow-sm flex items-center gap-1.5"
               >
                 <Trash2 className="h-3.5 w-3.5" />
-                <span>Confirm DeletePermanent</span>
+                <span>Delete Permanently</span>
               </button>
             </div>
           </div>

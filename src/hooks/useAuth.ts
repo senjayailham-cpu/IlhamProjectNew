@@ -5,6 +5,7 @@ import { db, auth, signOut, signInWithEmailAndPassword, createUserWithEmailAndPa
 import { onAuthStateChanged, updatePassword } from 'firebase/auth';
 import { doc, getDoc, setDoc, updateDoc, onSnapshot } from 'firebase/firestore';
 import { sha256, cleanFirestoreData, handleFirestoreError, OperationType } from '../utils/helpers';
+import { showToast } from '../components/Toast';
 
 interface AuthContextType {
   currentUser: User | null;
@@ -295,7 +296,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (serverSessionId && localSessionId && serverSessionId !== localSessionId) {
           console.warn(`Concurrent session detected for ${currentUser.id}. Logging out...`);
           executeLogout();
-          alert("Session invalidated: This account has been logged in from another device or window.");
+          showToast('Session invalidated: This account has been logged in from another device or window.', 'warning');
         }
       }
     }, (err) => {

@@ -25,6 +25,11 @@ import {
   reorderBomItemsById,
   sanitizePdfDownloadName,
 } from '../utils/bomUtils';
+import {
+  computeShortageDeficit,
+  findMatchingBomTemplateForDeepLink,
+} from '../utils/deepLinkUtils';
+import { useUIStore } from '../store';
 import { BomTemplateSidebar } from './bom/BomTemplateSidebar';
 import { BomSchematicPanel } from './bom/BomSchematicPanel';
 import {
@@ -133,6 +138,11 @@ export default function BomView({
 }: BomViewProps) {
   const canEdit = can(currentUser, 'manageBom');
   const canDelete = (currentUser?.role || '').toLowerCase() === 'admin';
+  const canRequestMaterial = can(currentUser, 'requestMaterial');
+
+  const pendingDeepLink = useUIStore((s) => s.pendingDeepLink);
+  const navigateDeepLink = useUIStore((s) => s.navigateDeepLink);
+  const clearDeepLink = useUIStore((s) => s.clearDeepLink);
 
   // Sidebar Filters & Template Selection
   const [searchQuery, setSearchQuery] = useState('');
@@ -140,6 +150,7 @@ export default function BomView({
   const [modelFilter, setModelFilter] = useState<string>('all');
   const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(null);
   const pendingSelectNameRef = useRef<string | null>(null);
+  const pendingBomSearchRef = useRef<string | null>(null);
 
   // Project Scope & Multiplier
   const [showProjectTotals, setShowProjectTotals] = useState<boolean>(false);
@@ -410,13 +421,43 @@ export default function BomView({
     setSelectedProjectId(null);
     setCustomProjectUnits(null);
     setSelectedStageTab('all');
-    setPartSearchQuery('');
+    if (pendingBomSearchRef.current !== null) {
+      setPartSearchQuery(pendingBomSearchRef.current);
+      pendingBomSearchRef.current = null;
+    } else {
+      setPartSearchQuery('');
+    }
     setStockFilter('all');
     setZoneFilter(null);
     setSelectedZone(null);
     setEditingCell(null);
     setCollapsedGroups({});
   }, [selectedTemplate?.id]);
+
+  // Consume incoming BOM deep link
+  useEffect(() => {
+    if (!pendingDeepLink || pendingDeepLink.tab !== 'bom') return;
+    if (pendingDeepLink.gaNumber || pendingDeepLink.templateId) {
+      setStatusFilter('all');
+    }
+    const matched = findMatchingBomTemplateForDeepLink(bomTemplates, {
+      templateId: pendingDeepLink.templateId,
+      gaNumber: pendingDeepLink.gaNumber,
+    });
+    if (matched) {
+      if (pendingDeepLink.searchQuery !== undefined) {
+        pendingBomSearchRef.current = pendingDeepLink.searchQuery;
+      }
+      if (selectedTemplate?.id === matched.id && pendingDeepLink.searchQuery !== undefined) {
+        setPartSearchQuery(pendingDeepLink.searchQuery);
+        pendingBomSearchRef.current = null;
+      }
+      setSelectedTemplateId(matched.id);
+    } else if (pendingDeepLink.gaNumber) {
+      setSearchQuery(pendingDeepLink.gaNumber);
+    }
+    clearDeepLink();
+  }, [pendingDeepLink, bomTemplates, selectedTemplate?.id, clearDeepLink]);
 
   // Stock Status Helper
   const calculateStockStatus = useCallback(
@@ -430,11 +471,15 @@ export default function BomView({
           toneClass: 'text-base-muted',
           currentStock: 0,
           requiredWeight: evalRes.requiredWeightKg,
+          comparableRequired: evalRes.comparableRequired,
+          deficit: 1,
+          matchedMaterial: undefined as MaterialItem | undefined,
           unitMismatch: false,
         };
       }
 
       const subLabel = `${evalRes.availableStock.toLocaleString()} / ${evalRes.comparableRequired.toLocaleString()} ${evalRes.unitLabel}${evalRes.unitMismatch ? ' (!)' : ''}`;
+      const deficit = computeShortageDeficit(evalRes.comparableRequired, evalRes.availableStock);
       if (evalRes.status === 'out') {
         return {
           status: 'no_stock' as const,
@@ -443,6 +488,9 @@ export default function BomView({
           toneClass: 'text-base-red font-semibold',
           currentStock: evalRes.availableStock,
           requiredWeight: evalRes.requiredWeightKg,
+          comparableRequired: evalRes.comparableRequired,
+          deficit,
+          matchedMaterial: evalRes.matchedMaterial,
           unitMismatch: evalRes.unitMismatch,
         };
       }
@@ -454,6 +502,9 @@ export default function BomView({
           toneClass: 'text-base-accent font-semibold',
           currentStock: evalRes.availableStock,
           requiredWeight: evalRes.requiredWeightKg,
+          comparableRequired: evalRes.comparableRequired,
+          deficit,
+          matchedMaterial: evalRes.matchedMaterial,
           unitMismatch: evalRes.unitMismatch,
         };
       }
@@ -464,6 +515,9 @@ export default function BomView({
         toneClass: 'text-base-green font-semibold',
         currentStock: evalRes.availableStock,
         requiredWeight: evalRes.requiredWeightKg,
+        comparableRequired: evalRes.comparableRequired,
+        deficit: 0,
+        matchedMaterial: evalRes.matchedMaterial,
         unitMismatch: evalRes.unitMismatch,
       };
     },
@@ -1324,9 +1378,16 @@ export default function BomView({
           {item.drawingRef && (
             <button
               type="button"
-              onClick={() => setActiveTab('drawings')}
-              className="text-[11px] font-mono text-base-muted hover:text-base-accent hover:underline cursor-pointer block mt-0.5"
-              title="Open Drawing Register"
+              onClick={() =>
+                navigateDeepLink({
+                  tab: 'drawings',
+                  drawingNumber: item.drawingRef,
+                  projectId: activeLinkedProject?.id,
+                  openDetail: true,
+                })
+              }
+              className="text-[11px] font-mono text-base-muted hover:text-base-accent hover:underline cursor-pointer block mt-0.5 text-left"
+              title={`Open Drawing Register filtered to ${item.drawingRef}`}
             >
               Dwg: {item.drawingRef}
             </button>
@@ -1346,8 +1407,24 @@ export default function BomView({
 
         {/* Process Route (Combined PROS + Mfg status cleanly) */}
         <td className="py-2.5 px-3 whitespace-nowrap">
-          <span className={`text-xs font-mono block ${processColorClass}`}>{procInfo.processLabel}</span>
-          <span className="text-[10px] text-base-muted block">{procInfo.routeHint}</span>
+          <button
+            type="button"
+            onClick={() =>
+              navigateDeepLink({
+                tab: 'matprocessing',
+                projectId: activeLinkedProject?.id,
+                searchQuery: item.partNumber,
+                subTab: 'stages',
+              })
+            }
+            className="text-left group cursor-pointer"
+            title={`Track ${item.partNumber} in Material Processing`}
+          >
+            <span className={`text-xs font-mono block group-hover:underline ${processColorClass}`}>
+              {procInfo.processLabel}
+            </span>
+            <span className="text-[10px] text-base-muted block">{procInfo.routeHint}</span>
+          </button>
         </td>
 
         {/* Stage / Sub-Assy */}
@@ -1451,9 +1528,67 @@ export default function BomView({
 
         {/* Stock Status */}
         <td className="py-2.5 px-3 whitespace-nowrap">
-          <span className={`text-[11px] block ${stockRes.toneClass}`}>{stockRes.label}</span>
-          {stockRes.subLabel && (
-            <span className="text-[10px] font-mono tabular-nums text-base-muted block">{stockRes.subLabel}</span>
+          {stockRes.status === 'none' ? (
+            <button
+              type="button"
+              onClick={() =>
+                navigateDeepLink({
+                  tab: 'materials',
+                  subTab: 'materials',
+                  materialTab: 'stock',
+                  searchQuery: item.material || item.partNumber,
+                })
+              }
+              className="text-left cursor-pointer hover:underline"
+              title="Search Warehouse stock for this material"
+            >
+              <span className={`text-[11px] block ${stockRes.toneClass}`}>{stockRes.label}</span>
+            </button>
+          ) : (
+            <div className="space-y-0.5">
+              <button
+                type="button"
+                onClick={() =>
+                  navigateDeepLink({
+                    tab: 'materials',
+                    subTab: 'materials',
+                    materialTab: 'stock',
+                    searchQuery: stockRes.matchedMaterial?.name || item.partNumber || item.material,
+                  })
+                }
+                className="text-left cursor-pointer hover:underline block"
+                title="Open matching item in Warehouse Stock"
+              >
+                <span className={`text-[11px] block ${stockRes.toneClass}`}>{stockRes.label}</span>
+                {stockRes.subLabel && (
+                  <span className="text-[10px] font-mono tabular-nums text-base-muted block">
+                    {stockRes.subLabel}
+                  </span>
+                )}
+              </button>
+              {isShortage && canRequestMaterial && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    navigateDeepLink({
+                      tab: 'materials',
+                      subTab: 'materials',
+                      materialTab: 'requests',
+                      openRequestFor: {
+                        projectId: activeLinkedProject?.id,
+                        materialId: stockRes.matchedMaterial?.id,
+                        materialName: stockRes.matchedMaterial?.name || item.material,
+                        qty: stockRes.deficit,
+                      },
+                    })
+                  }
+                  className="text-[10px] font-condensed font-bold uppercase tracking-wider text-base-accent hover:underline cursor-pointer block"
+                  title="Draft Material Request (MR) for shortage"
+                >
+                  Request MR →
+                </button>
+              )}
+            </div>
           )}
         </td>
 
@@ -1594,8 +1729,15 @@ export default function BomView({
                         <span aria-hidden="true">·</span>
                         <button
                           type="button"
-                          onClick={() => setActiveTab('projects')}
+                          onClick={() =>
+                            navigateDeepLink({
+                              tab: 'projects',
+                              searchQuery: selectedTemplate.gaNumber,
+                              openSpotlightProjectId: activeLinkedProject?.id,
+                            })
+                          }
                           className="font-mono font-semibold text-base-accent hover:underline cursor-pointer"
+                          title={`Open Projects matching GA ${selectedTemplate.gaNumber}`}
                         >
                           GA {selectedTemplate.gaNumber}
                         </button>
@@ -1919,8 +2061,15 @@ export default function BomView({
                   {activeLinkedProject && (!bomSyncDiff || !bomSyncDiff.hasChanges) && (
                     <button
                       type="button"
-                      onClick={() => setActiveTab('matprocessing')}
+                      onClick={() =>
+                        navigateDeepLink({
+                          tab: 'matprocessing',
+                          projectId: activeLinkedProject.id,
+                          subTab: 'stages',
+                        })
+                      }
                       className="px-2.5 py-1 border border-base-border hover:bg-base-surface2 text-base-text font-condensed font-bold uppercase text-[11px] rounded-lg flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                      title={`Open Material Processing for ${activeLinkedProject.name}`}
                     >
                       <CheckCircle2 className="h-3 w-3 text-base-green" />
                       Processing ({bomSyncDiff?.matchedCount ?? 0}/{bomSyncDiff?.totalBomItems ?? 0})
@@ -1929,8 +2078,17 @@ export default function BomView({
 
                   <button
                     type="button"
-                    onClick={() => setActiveTab('materials')}
+                    onClick={() =>
+                      navigateDeepLink({
+                        tab: 'materials',
+                        subTab: 'materials',
+                        materialTab: 'stock',
+                        searchQuery: partSearchQuery.trim() || undefined,
+                        onlyShortage: stockFilter === 'shortage' && stockSummary.shortageCount > 0,
+                      })
+                    }
                     className="px-2.5 py-1 border border-base-border hover:bg-base-surface2 text-base-text font-condensed font-bold uppercase text-[11px] rounded-lg cursor-pointer whitespace-nowrap"
+                    title="Open Warehouse Stock"
                   >
                     Warehouse Stock
                   </button>

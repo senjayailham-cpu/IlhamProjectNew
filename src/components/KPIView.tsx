@@ -16,10 +16,8 @@ import {
   Calendar, 
   ChevronDown, 
   ChevronUp, 
-  Download, 
-  Users, 
+  Download,
   Briefcase,
-  X,
   TrendingUp,
   Award,
   Clock
@@ -485,317 +483,337 @@ export default function KPIView({
   };
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto px-4 md:px-0 animate-fade-in">
-
-      {/* HEADER ROW */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-base-border pb-4">
-        <div>
-          <h2 className="text-xl font-condensed font-black uppercase tracking-tight text-base-text flex items-center gap-2">
-            <Trophy className="h-5 w-5 text-amber-500" />
-            <span>Personnel Consumption KPI Analytics</span>
-          </h2>
-          <p className="text-xs text-base-muted font-sans font-medium mt-1">
-            Real-time tracking of consumables allocation and usage KPI per employee to optimize shopfloor efficiency.
-          </p>
-        </div>
-
-        <button
-          onClick={handleExportCSV}
-          disabled={filteredEmployeeKPIs.length === 0}
-          className="self-start md:self-center px-4 py-2 bg-amber-500 hover:bg-amber-600 text-slate-950 transition-all cursor-pointer font-condensed font-bold text-xs rounded-xl uppercase tracking-wider flex items-center gap-2 shadow-xs disabled:opacity-45"
-        >
-          <Download className="h-4 w-4" />
-          <span>Export KPI Report (CSV)</span>
-        </button>
-      </div>
-
-      {/* FILTERS PANEL: DATE RANGE + POSITION GROUPS */}
-      <div className="bg-base-surface border border-base-border p-4 rounded-2xl shadow-card space-y-4">
-        
-        {/* DATE RANGE PANEL */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="space-y-1.5">
-            <label className="text-base-muted flex items-center gap-1.5 uppercase font-bold text-[10px] tracking-wider">
+    <div className="space-y-5 max-w-7xl mx-auto px-4 md:px-0">
+      {/* FILTERS PANEL: TIME RANGE, POSITION & EXPORT */}
+      <div className="bg-base-surface border border-base-border p-4 rounded-xl space-y-3.5">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-base-muted flex items-center gap-1.5 uppercase font-bold text-[11px] font-condensed tracking-wider mr-1">
               <Calendar className="h-3.5 w-3.5 text-amber-500" />
-              <span>Time Period Filter</span>
-            </label>
-            <div className="flex flex-wrap gap-1 bg-base-surface2 border border-base-border p-1 rounded-xl w-fit">
-              {(['week', 'month', '3months', 'year', 'all', 'custom'] as const).map(pill => {
-                const labelMap: Record<DatePill, string> = {
-                  week: 'This Week',
-                  month: 'This Month',
-                  '3months': 'Last 3 Months',
-                  year: 'This Year',
-                  all: 'All Time',
-                  custom: 'Custom Range'
-                };
-                return (
-                  <button
-                    key={pill}
-                    onClick={() => setActiveDatePill(pill)}
-                    className={`px-3 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-wider transition-all ${
-                      activeDatePill === pill
-                        ? 'bg-amber-500 text-slate-950 font-black shadow-xs'
-                        : 'text-base-muted hover:text-base-text'
-                    }`}
-                  >
-                    {labelMap[pill]}
-                  </button>
-                );
-              })}
+              <span>Period:</span>
+            </span>
+            <div className="inline-flex flex-wrap gap-1 bg-base-surface2 border border-base-border p-1 rounded-xl">
+              {(['week', 'month', '3months', 'year', 'all', 'custom'] as const).map(
+                (pill) => {
+                  const labelMap: Record<DatePill, string> = {
+                    week: 'This Week',
+                    month: 'This Month',
+                    '3months': 'Last 3 Months',
+                    year: 'This Year',
+                    all: 'All Time',
+                    custom: 'Custom',
+                  };
+                  return (
+                    <button
+                      key={pill}
+                      type="button"
+                      onClick={() => setActiveDatePill(pill)}
+                      className={`px-3 py-1 rounded-lg text-[11px] font-condensed font-bold uppercase tracking-wider transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                        activeDatePill === pill
+                          ? 'bg-amber-500 text-slate-950 font-black'
+                          : 'text-base-muted hover:text-base-text'
+                      }`}
+                    >
+                      {labelMap[pill]}
+                    </button>
+                  );
+                }
+              )}
             </div>
+
+            {activeDatePill === 'custom' && (
+              <div className="flex items-center gap-2 bg-base-surface2 border border-base-border px-2.5 py-1 rounded-lg">
+                <input
+                  type="date"
+                  aria-label="From date"
+                  value={customFrom}
+                  onChange={(e) => setCustomFrom(e.target.value)}
+                  className="bg-transparent text-xs font-mono font-semibold text-base-text outline-none"
+                />
+                <span className="text-xs text-base-muted">–</span>
+                <input
+                  type="date"
+                  aria-label="To date"
+                  value={customTo}
+                  onChange={(e) => setCustomTo(e.target.value)}
+                  className="bg-transparent text-xs font-mono font-semibold text-base-text outline-none"
+                />
+              </div>
+            )}
           </div>
 
-          {/* CUSTOM INPUTS */}
-          {activeDatePill === 'custom' && (
-            <div className="flex items-center gap-2 animate-fade-in bg-base-surface2 border border-base-border p-2 rounded-xl">
-              <div className="flex items-center gap-1.5">
-                <span className="text-[10px] text-base-muted uppercase font-bold">From:</span>
-                <input
-                  type="date"
-                  value={customFrom}
-                  onChange={e => setCustomFrom(e.target.value)}
-                  className="px-2 py-1 bg-base-surface border border-base-border rounded-lg text-[11px] font-semibold text-base-text"
-                />
-              </div>
-              <div className="flex items-center gap-1.5">
-                <span className="text-[10px] text-base-muted uppercase font-bold">To:</span>
-                <input
-                  type="date"
-                  value={customTo}
-                  onChange={e => setCustomTo(e.target.value)}
-                  className="px-2 py-1 bg-base-surface border border-base-border rounded-lg text-[11px] font-semibold text-base-text"
-                />
-              </div>
-            </div>
-          )}
+          <button
+            type="button"
+            onClick={handleExportCSV}
+            disabled={filteredEmployeeKPIs.length === 0}
+            className="self-start lg:self-auto px-3.5 py-2 bg-amber-500 hover:bg-amber-600 text-slate-950 transition-colors cursor-pointer font-condensed font-bold text-xs rounded-lg uppercase tracking-wider flex items-center gap-1.5 disabled:opacity-45 whitespace-nowrap shrink-0"
+          >
+            <Download className="h-3.5 w-3.5" />
+            <span>Export KPI CSV</span>
+          </button>
         </div>
 
         {/* POSITION GROUP FILTER */}
-        <div className="space-y-1.5 border-t border-base-border/50 pt-3">
-          <label className="text-base-muted flex items-center gap-1.5 uppercase font-bold text-[10px] tracking-wider">
+        <div className="flex flex-wrap items-center gap-2 border-t border-base-border pt-3">
+          <span className="text-base-muted flex items-center gap-1.5 uppercase font-bold text-[11px] font-condensed tracking-wider mr-1">
             <Briefcase className="h-3.5 w-3.5 text-amber-500" />
-            <span>Position Group Filter</span>
-          </label>
-          <div className="flex flex-wrap gap-1.5">
-            {(['all', 'welder', 'fitter', 'grinder', 'coordinator', 'supervisor'] as const).map(pill => {
-              const isActive = activePositionPill === pill;
-              
-              // Map colors for active pill
-              let activeColorClass = 'bg-amber-500 text-slate-950 font-black';
-              if (isActive) {
-                if (pill === 'welder') activeColorClass = 'bg-blue-500 text-white font-black border-blue-500/30';
-                if (pill === 'fitter') activeColorClass = 'bg-emerald-500 text-white font-black border-emerald-500/30';
-                if (pill === 'grinder') activeColorClass = 'bg-amber-500 text-slate-950 font-black border-amber-500/30';
-                if (pill === 'coordinator') activeColorClass = 'bg-purple-500 text-white font-black border-purple-500/30';
-                if (pill === 'supervisor') activeColorClass = 'bg-teal-500 text-white font-black border-teal-500/30';
-              }
+            <span>Role:</span>
+          </span>
+          {(
+            ['all', 'welder', 'fitter', 'grinder', 'coordinator', 'supervisor'] as const
+          ).map((pill) => {
+            const isActive = activePositionPill === pill;
+            let activeColorClass = 'bg-amber-500 text-slate-950 border-amber-500 font-black';
+            if (isActive) {
+              if (pill === 'welder') activeColorClass = 'bg-blue-600 text-white border-blue-600';
+              if (pill === 'fitter') activeColorClass = 'bg-emerald-600 text-white border-emerald-600';
+              if (pill === 'grinder') activeColorClass = 'bg-amber-500 text-slate-950 border-amber-500';
+              if (pill === 'coordinator') activeColorClass = 'bg-purple-600 text-white border-purple-600';
+              if (pill === 'supervisor') activeColorClass = 'bg-teal-600 text-white border-teal-600';
+            }
 
-              return (
-                <button
-                  key={pill}
-                  onClick={() => setActivePositionPill(pill)}
-                  className={`px-3.5 py-1.5 rounded-xl text-[10px] font-bold uppercase tracking-wider transition-all border ${
-                    isActive
-                      ? `${activeColorClass} shadow-xs`
-                      : 'bg-base-surface2 border-base-border text-base-muted hover:text-base-text hover:border-base-muted'
-                  }`}
-                >
-                  {pill}
-                </button>
-              );
-            })}
-          </div>
+            return (
+              <button
+                key={pill}
+                type="button"
+                onClick={() => setActivePositionPill(pill)}
+                className={`px-3 py-1 rounded-lg text-[11px] font-condensed font-bold uppercase tracking-wider transition-colors border cursor-pointer whitespace-nowrap shrink-0 ${
+                  isActive
+                    ? activeColorClass
+                    : 'bg-base-surface2 border-base-border text-base-muted hover:text-base-text'
+                }`}
+              >
+                {pill}
+              </button>
+            );
+          })}
         </div>
-
       </div>
 
-      {/* TOP SUMMARY STRIP ROW (5 CARDS) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-        
-        {/* Total Wire Card */}
-        <div className="bg-base-surface border border-base-border p-4 rounded-2xl shadow-card flex items-center gap-4">
-          <div className="h-10 w-10 shrink-0 rounded-xl bg-blue-500/10 flex items-center justify-center border border-blue-500/20">
+      {/* TOP SUMMARY STRIP (5 CARDS) */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
+        <div className="bg-base-surface border border-base-border p-4 rounded-xl flex items-center gap-3.5">
+          <div className="h-10 w-10 shrink-0 rounded-lg bg-blue-500/10 flex items-center justify-center">
             <Flame className="h-5 w-5 text-blue-500" />
           </div>
-          <div>
-            <span className="block text-[10px] font-condensed font-bold text-base-muted uppercase tracking-widest">Total Wire Issued</span>
-            <span className="text-lg font-mono font-black text-blue-500 block mt-0.5">
-              {overallTotals.totalWire.toFixed(1)} <span className="font-sans text-[10px] font-normal text-base-muted">kg</span>
+          <div className="min-w-0">
+            <span className="block text-[11px] font-condensed font-bold text-base-muted uppercase tracking-wider">
+              Total Wire Issued
+            </span>
+            <span className="text-lg font-mono font-black tabular-nums text-blue-600 dark:text-blue-400 block mt-0.5">
+              {overallTotals.totalWire.toFixed(1)}{' '}
+              <span className="font-sans text-xs font-normal text-base-muted">
+                kg
+              </span>
             </span>
           </div>
         </div>
 
-        {/* Total PPE Issued */}
-        <div className="bg-base-surface border border-base-border p-4 rounded-2xl shadow-card flex items-center gap-4">
-          <div className="h-10 w-10 shrink-0 rounded-xl bg-emerald-500/10 flex items-center justify-center border border-emerald-500/20">
+        <div className="bg-base-surface border border-base-border p-4 rounded-xl flex items-center gap-3.5">
+          <div className="h-10 w-10 shrink-0 rounded-lg bg-emerald-500/10 flex items-center justify-center">
             <ShieldAlert className="h-5 w-5 text-emerald-500" />
           </div>
-          <div>
-            <span className="block text-[10px] font-condensed font-bold text-base-muted uppercase tracking-widest">Total PPE Issued</span>
-            <span className="text-lg font-mono font-black text-emerald-500 block mt-0.5">
-              {overallTotals.totalPpe} <span className="font-sans text-[10px] font-normal text-base-muted">pcs</span>
+          <div className="min-w-0">
+            <span className="block text-[11px] font-condensed font-bold text-base-muted uppercase tracking-wider">
+              Total PPE Issued
+            </span>
+            <span className="text-lg font-mono font-black tabular-nums text-emerald-600 dark:text-emerald-400 block mt-0.5">
+              {overallTotals.totalPpe}{' '}
+              <span className="font-sans text-xs font-normal text-base-muted">
+                pcs
+              </span>
             </span>
           </div>
         </div>
 
-        {/* Total Welding Consumable */}
-        <div className="bg-base-surface border border-base-border p-4 rounded-2xl shadow-card flex items-center gap-4">
-          <div className="h-10 w-10 shrink-0 rounded-xl bg-amber-500/10 flex items-center justify-center border border-amber-500/20">
+        <div className="bg-base-surface border border-base-border p-4 rounded-xl flex items-center gap-3.5">
+          <div className="h-10 w-10 shrink-0 rounded-lg bg-amber-500/10 flex items-center justify-center">
             <Wrench className="h-5 w-5 text-amber-500" />
           </div>
-          <div>
-            <span className="block text-[10px] font-condensed font-bold text-base-muted uppercase tracking-widest">Accessories Issued</span>
-            <span className="text-lg font-mono font-black text-amber-500 block mt-0.5">
-              {overallTotals.totalAcc} <span className="font-sans text-[10px] font-normal text-base-muted">pcs</span>
+          <div className="min-w-0">
+            <span className="block text-[11px] font-condensed font-bold text-base-muted uppercase tracking-wider">
+              Accessories Issued
+            </span>
+            <span className="text-lg font-mono font-black tabular-nums text-amber-600 dark:text-amber-400 block mt-0.5">
+              {overallTotals.totalAcc}{' '}
+              <span className="font-sans text-xs font-normal text-base-muted">
+                pcs
+              </span>
             </span>
           </div>
         </div>
 
-        {/* Total Work Hours Card */}
-        <div className="bg-base-surface border border-base-border p-4 rounded-2xl shadow-card flex items-center gap-4">
-          <div className="h-10 w-10 shrink-0 rounded-xl bg-indigo-500/10 flex items-center justify-center border border-indigo-500/20">
+        <div className="bg-base-surface border border-base-border p-4 rounded-xl flex items-center gap-3.5">
+          <div className="h-10 w-10 shrink-0 rounded-lg bg-indigo-500/10 flex items-center justify-center">
             <Clock className="h-5 w-5 text-indigo-500" />
           </div>
-          <div>
-            <span className="block text-[10px] font-condensed font-bold text-base-muted uppercase tracking-widest">Total Work Hours</span>
-            <span className="text-lg font-mono font-black text-indigo-500 block mt-0.5">
-              {overallTotals.totalHoursAll.toFixed(1)} <span className="font-sans text-[10px] font-normal text-base-muted">hrs</span>
+          <div className="min-w-0">
+            <span className="block text-[11px] font-condensed font-bold text-base-muted uppercase tracking-wider">
+              Total Work Hours
+            </span>
+            <span className="text-lg font-mono font-black tabular-nums text-indigo-600 dark:text-indigo-400 block mt-0.5">
+              {overallTotals.totalHoursAll.toFixed(1)}{' '}
+              <span className="font-sans text-xs font-normal text-base-muted">
+                hrs
+              </span>
             </span>
           </div>
         </div>
 
-        {/* Most Active Employee */}
-        <div className="bg-base-surface border border-base-border p-4 rounded-2xl shadow-card flex items-center gap-4">
-          <div className="h-10 w-10 shrink-0 rounded-xl bg-purple-500/10 flex items-center justify-center border border-purple-500/20">
-            <Trophy className="h-5 w-5 text-purple-500 animate-bounce" />
+        <div className="bg-base-surface border border-base-border p-4 rounded-xl flex items-center gap-3.5">
+          <div className="h-10 w-10 shrink-0 rounded-lg bg-purple-500/10 flex items-center justify-center">
+            <Trophy className="h-5 w-5 text-purple-500" />
           </div>
           <div className="min-w-0 flex-1">
-            <span className="block text-[10px] font-condensed font-bold text-base-muted uppercase tracking-widest">Most Active Employee</span>
+            <span className="block text-[11px] font-condensed font-bold text-base-muted uppercase tracking-wider">
+              Most Active
+            </span>
             {overallTotals.mostActive ? (
               <div className="mt-0.5 min-w-0">
-                <span className="block text-xs font-black truncate text-base-text">{overallTotals.mostActive.name}</span>
-                <span className="inline-block text-[9px] font-bold px-1.5 py-0.1 uppercase text-purple-400 bg-purple-500/10 rounded-full">
+                <span className="block text-sm font-bold truncate text-base-text">
+                  {overallTotals.mostActive.name}
+                </span>
+                <span className="block text-[11px] font-medium text-purple-600 dark:text-purple-400 truncate">
                   {overallTotals.mostActive.position}
                 </span>
               </div>
             ) : (
-              <span className="text-xs text-base-muted block mt-0.5">No issued orders</span>
+              <span className="text-xs text-base-muted block mt-0.5">
+                No issued orders
+              </span>
             )}
           </div>
         </div>
-
       </div>
 
-      {/* MAIN BODY: LEADERBOARD GRID */}
-      <div className="bg-base-surface border border-base-border rounded-2xl shadow-card p-5 space-y-4">
-        
-        {/* LEADERBOARD TITLE & SEARCH */}
+      {/* PERSONNEL LEADERBOARD */}
+      <div className="bg-base-surface border border-base-border rounded-xl p-5 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-base-border pb-3.5">
           <div className="flex items-center gap-2">
-            <Award className="h-5 w-5 text-amber-500" />
-            <span className="font-condensed font-extrabold uppercase text-xs text-base-text tracking-wider">Personnel Consumption Rankings</span>
+            <Award className="h-4.5 w-4.5 text-amber-500 shrink-0" />
+            <span className="font-condensed font-extrabold uppercase text-xs text-base-text tracking-wider">
+              Personnel Consumption Rankings
+            </span>
+            <span className="text-xs font-mono tabular-nums text-base-muted">
+              ({filteredEmployeeKPIs.length})
+            </span>
           </div>
-          
+
           <div className="relative w-full sm:w-72">
-            <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-base-muted" />
+            <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-base-muted pointer-events-none" />
             <input
               type="text"
-              placeholder="Search employee by name..."
+              placeholder="Search employee or role..."
               value={kpiSearchQuery}
-              onChange={e => setKpiSearchQuery(e.target.value)}
-              className="w-full pl-9 pr-4 py-2 bg-base-surface2 border border-base-border rounded-lg text-xs outline-none focus:ring-1 focus:ring-amber-500 text-base-text font-medium placeholder:font-normal"
+              onChange={(e) => setKpiSearchQuery(e.target.value)}
+              className="w-full pl-9 pr-3 py-1.5 bg-base-surface2 border border-base-border rounded-lg text-xs outline-none focus:border-base-accent text-base-text font-medium"
             />
           </div>
         </div>
 
-        {/* LEADERBOARD TABLE */}
-        <div className="overflow-x-auto rounded-xl border border-base-border bg-base-surface2/30">
-          <table className="w-full text-left border-collapse text-xs">
+        <div className="overflow-x-auto rounded-xl border border-base-border bg-base-surface">
+          <table className="w-full text-left border-collapse text-xs min-w-[880px]">
             <thead>
-              <tr className="bg-base-surface2/70 text-base-muted font-condensed font-bold uppercase tracking-wider border-b border-base-border select-none">
-                <th className="px-4 py-3 text-center w-16">Rank</th>
-                <th 
-                  onClick={() => handleToggleSort('name')} 
-                  className="px-4 py-3 cursor-pointer hover:text-base-text transition-colors"
+              <tr className="bg-base-surface2 text-base-muted font-condensed font-bold uppercase tracking-wider border-b border-base-border text-[11px] select-none">
+                <th className="px-3.5 py-2.5 text-center w-14">Rank</th>
+                <th
+                  onClick={() => handleToggleSort('name')}
+                  className="px-3.5 py-2.5 cursor-pointer hover:text-base-text transition-colors"
                 >
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex items-center gap-1">
                     <span>Employee</span>
-                    {kpiSortField === 'name' ? (kpiSortOrder === 'asc' ? <ChevronUp className="h-3 w-3 text-amber-500" /> : <ChevronDown className="h-3 w-3 text-amber-500" />) : null}
+                    {kpiSortField === 'name' &&
+                      (kpiSortOrder === 'asc' ? (
+                        <ChevronUp className="h-3 w-3 text-amber-500" />
+                      ) : (
+                        <ChevronDown className="h-3 w-3 text-amber-500" />
+                      ))}
                   </div>
                 </th>
-                <th className="px-4 py-3">Position</th>
-                <th 
-                  onClick={() => handleToggleSort('hours')} 
-                  className="px-4 py-3 text-center cursor-pointer hover:text-base-text transition-colors"
-                  title="Calculated from timesheets"
+                <th className="px-3.5 py-2.5">Position</th>
+                <th
+                  onClick={() => handleToggleSort('hours')}
+                  className="px-3.5 py-2.5 text-right cursor-pointer hover:text-base-text transition-colors"
                 >
-                  <div className="flex items-center justify-center gap-1.5">
-                    <span>Total Hours</span>
-                    {kpiSortField === 'hours' ? (kpiSortOrder === 'asc' ? <ChevronUp className="h-3 w-3 text-amber-500" /> : <ChevronDown className="h-3 w-3 text-amber-500" />) : null}
+                  <div className="flex items-center justify-end gap-1">
+                    <span>Work Hours</span>
+                    {kpiSortField === 'hours' &&
+                      (kpiSortOrder === 'asc' ? (
+                        <ChevronUp className="h-3 w-3 text-amber-500" />
+                      ) : (
+                        <ChevronDown className="h-3 w-3 text-amber-500" />
+                      ))}
                   </div>
                 </th>
-                <th 
-                  onClick={() => handleToggleSort('wire')} 
-                  className="px-4 py-3 text-center cursor-pointer hover:text-base-text transition-colors"
-                  title="Calculated from issued Material Requests"
+                <th
+                  onClick={() => handleToggleSort('wire')}
+                  className="px-3.5 py-2.5 text-right cursor-pointer hover:text-base-text transition-colors"
                 >
-                  <div className="flex items-center justify-center gap-1.5">
+                  <div className="flex items-center justify-end gap-1">
                     <span>Wire (kg)</span>
-                    {kpiSortField === 'wire' ? (kpiSortOrder === 'asc' ? <ChevronUp className="h-3 w-3 text-amber-500" /> : <ChevronDown className="h-3 w-3 text-amber-500" />) : null}
+                    {kpiSortField === 'wire' &&
+                      (kpiSortOrder === 'asc' ? (
+                        <ChevronUp className="h-3 w-3 text-amber-500" />
+                      ) : (
+                        <ChevronDown className="h-3 w-3 text-amber-500" />
+                      ))}
                   </div>
                 </th>
-                <th 
-                  onClick={() => handleToggleSort('ppe')} 
-                  className="px-4 py-3 text-center cursor-pointer hover:text-base-text transition-colors"
-                  title="Calculated from issued Material Requests"
+                <th
+                  onClick={() => handleToggleSort('ppe')}
+                  className="px-3.5 py-2.5 text-right cursor-pointer hover:text-base-text transition-colors"
                 >
-                  <div className="flex items-center justify-center gap-1.5">
+                  <div className="flex items-center justify-end gap-1">
                     <span>PPE (pcs)</span>
-                    {kpiSortField === 'ppe' ? (kpiSortOrder === 'asc' ? <ChevronUp className="h-3 w-3 text-amber-500" /> : <ChevronDown className="h-3 w-3 text-amber-500" />) : null}
+                    {kpiSortField === 'ppe' &&
+                      (kpiSortOrder === 'asc' ? (
+                        <ChevronUp className="h-3 w-3 text-amber-500" />
+                      ) : (
+                        <ChevronDown className="h-3 w-3 text-amber-500" />
+                      ))}
                   </div>
                 </th>
-                <th 
-                  onClick={() => handleToggleSort('accessory')} 
-                  className="px-4 py-3 text-center cursor-pointer hover:text-base-text transition-colors"
-                  title="Calculated from issued Material Requests"
+                <th
+                  onClick={() => handleToggleSort('accessory')}
+                  className="px-3.5 py-2.5 text-right cursor-pointer hover:text-base-text transition-colors"
                 >
-                  <div className="flex items-center justify-center gap-1.5">
-                    <span>Weld. Consumable (pcs)</span>
-                    {kpiSortField === 'accessory' ? (kpiSortOrder === 'asc' ? <ChevronUp className="h-3 w-3 text-amber-500" /> : <ChevronDown className="h-3 w-3 text-amber-500" />) : null}
+                  <div className="flex items-center justify-end gap-1">
+                    <span>Accessories</span>
+                    {kpiSortField === 'accessory' &&
+                      (kpiSortOrder === 'asc' ? (
+                        <ChevronUp className="h-3 w-3 text-amber-500" />
+                      ) : (
+                        <ChevronDown className="h-3 w-3 text-amber-500" />
+                      ))}
                   </div>
                 </th>
-                <th 
-                  onClick={() => handleToggleSort('total')} 
-                  className="px-4 py-3 text-center cursor-pointer hover:text-base-text transition-colors"
-                  title="Calculated from issued Material Requests"
+                <th
+                  onClick={() => handleToggleSort('total')}
+                  className="px-3.5 py-2.5 text-right cursor-pointer hover:text-base-text transition-colors"
                 >
-                  <div className="flex items-center justify-center gap-1.5">
-                    <span>Combined Total</span>
-                    {kpiSortField === 'total' ? (kpiSortOrder === 'asc' ? <ChevronUp className="h-3 w-3 text-amber-500" /> : <ChevronDown className="h-3 w-3 text-amber-500" />) : null}
+                  <div className="flex items-center justify-end gap-1">
+                    <span>Total</span>
+                    {kpiSortField === 'total' &&
+                      (kpiSortOrder === 'asc' ? (
+                        <ChevronUp className="h-3 w-3 text-amber-500" />
+                      ) : (
+                        <ChevronDown className="h-3 w-3 text-amber-500" />
+                      ))}
                   </div>
                 </th>
-                <th className="px-4 py-3 text-center w-28">Last 4 Weeks</th>
+                <th className="px-3.5 py-2.5 text-center w-24">4W Trend</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-base-border text-base-text">
               {filteredEmployeeKPIs.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="px-6 py-8 text-center text-base-muted italic">
-                    No matching issued KPIs found.
+                  <td colSpan={9} className="px-6 py-8 text-center text-base-muted">
+                    No matching employee consumption KPIs found.
                   </td>
                 </tr>
               ) : (
                 filteredEmployeeKPIs.map((kpi, idx) => {
                   const isExpanded = expandedEmployeeId === kpi.employee.id;
-                  
-                  // Rank icon/pills
-                  let rankIndicator: React.ReactNode = idx + 1;
-                  if (idx === 0) rankIndicator = <span className="text-lg">🥇</span>;
-                  else if (idx === 1) rankIndicator = <span className="text-lg">🥈</span>;
-                  else if (idx === 2) rankIndicator = <span className="text-lg">🥉</span>;
-
-                  // Weekly usage sparkline helpers
                   const maxWeeklyVal = Math.max(...kpi.weeklyTrend);
                   const sparklineHeight = 18;
                   const sparklineWidth = 36;
@@ -804,52 +822,70 @@ export default function KPIView({
 
                   return (
                     <React.Fragment key={kpi.employee.id}>
-                      <tr 
-                        onClick={() => setExpandedEmployeeId(isExpanded ? null : kpi.employee.id)}
-                        className={`hover:bg-base-surface/60 transition-all cursor-pointer ${
-                          isExpanded ? 'bg-base-surface border-l-4 border-l-amber-500' : 'bg-transparent'
+                      <tr
+                        onClick={() =>
+                          setExpandedEmployeeId(isExpanded ? null : kpi.employee.id)
+                        }
+                        className={`hover:bg-base-surface2/50 transition-colors cursor-pointer ${
+                          isExpanded
+                            ? 'bg-amber-500/5 ring-1 ring-inset ring-amber-500/35'
+                            : ''
                         }`}
-                        title="Click to view project consumption breakdown"
+                        title="Click to inspect project consumption breakdown"
                       >
-                        <td className="px-4 py-3.5 text-center font-mono font-bold text-base-muted">
-                           {rankIndicator}
+                        <td className="px-3.5 py-3 text-center font-mono font-bold tabular-nums text-base-muted">
+                          #{idx + 1}
                         </td>
-                        <td className="px-4 py-3.5 font-bold text-base-text">
-                          <div className="flex items-center gap-2">
-                            <span>{kpi.employee.name}</span>
-                            <span className="text-[9px] text-base-muted font-normal bg-base-surface3 px-1.5 py-0.5 rounded border border-base-border">
-                              {kpi.totalLogsCount} issued
-                            </span>
-                          </div>
+                        <td className="px-3.5 py-3">
+                          <span className="font-semibold text-base-text">
+                            {kpi.employee.name}
+                          </span>
+                          <span className="ml-2 text-[11px] font-mono tabular-nums text-base-muted">
+                            · {kpi.totalLogsCount} issued
+                          </span>
                         </td>
-                        <td className="px-4 py-3.5">
-                          {kpi.employee.position && (
-                            <span className={`inline-block text-[9px] font-bold px-2 py-0.5 rounded-full uppercase ${getPositionColorClass(kpi.employee.position)}`}>
+                        <td className="px-3.5 py-3">
+                          {kpi.employee.position ? (
+                            <span
+                              className={`inline-block text-[11px] font-semibold px-2 py-0.5 rounded-md ${getPositionColorClass(
+                                kpi.employee.position
+                              )}`}
+                            >
                               {kpi.employee.position}
                             </span>
+                          ) : (
+                            <span className="text-base-muted">—</span>
                           )}
                         </td>
-                        <td className="px-4 py-3.5 text-center font-mono font-bold text-indigo-400">
-                          {kpi.totalHours > 0 ? `${kpi.totalHours.toFixed(1)} hrs` : '-'}
+                        <td className="px-3.5 py-3 text-right font-mono font-semibold tabular-nums text-indigo-600 dark:text-indigo-400">
+                          {kpi.totalHours > 0 ? `${kpi.totalHours.toFixed(1)} h` : '—'}
                         </td>
-                        <td className="px-4 py-3.5 text-center font-mono font-bold text-blue-400">
-                          {kpi.totalWireKg > 0 ? `${kpi.totalWireKg.toFixed(1)} kg` : '-'}
+                        <td className="px-3.5 py-3 text-right font-mono font-semibold tabular-nums text-blue-600 dark:text-blue-400">
+                          {kpi.totalWireKg > 0
+                            ? `${kpi.totalWireKg.toFixed(1)} kg`
+                            : '—'}
                         </td>
-                        <td className="px-4 py-3.5 text-center font-mono font-bold text-emerald-400">
-                          {kpi.totalPpePcs > 0 ? `${kpi.totalPpePcs} pcs` : '-'}
+                        <td className="px-3.5 py-3 text-right font-mono font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">
+                          {kpi.totalPpePcs > 0 ? `${kpi.totalPpePcs}` : '—'}
                         </td>
-                        <td className="px-4 py-3.5 text-center font-mono font-bold text-amber-500">
-                          {kpi.totalAccessoryPcs > 0 ? `${kpi.totalAccessoryPcs} pcs` : '-'}
+                        <td className="px-3.5 py-3 text-right font-mono font-semibold tabular-nums text-amber-600 dark:text-amber-400">
+                          {kpi.totalAccessoryPcs > 0 ? `${kpi.totalAccessoryPcs}` : '—'}
                         </td>
-                        <td className="px-4 py-3.5 text-center font-mono font-black text-amber-500 dark:text-amber-300">
-                          {kpi.combinedTotal > 0 ? kpi.combinedTotal.toFixed(1) : '-'}
+                        <td className="px-3.5 py-3 text-right font-mono font-black tabular-nums text-base-text">
+                          {kpi.combinedTotal > 0 ? kpi.combinedTotal.toFixed(1) : '—'}
                         </td>
-                        <td className="px-4 py-3.5 text-center">
-                          {/* Sparkline */}
+                        <td className="px-3.5 py-3 text-center">
                           <div className="inline-flex items-center justify-center">
-                            <svg width={sparklineWidth} height={sparklineHeight} className="overflow-visible">
+                            <svg
+                              width={sparklineWidth}
+                              height={sparklineHeight}
+                              className="overflow-visible"
+                            >
                               {kpi.weeklyTrend.map((val, bIdx) => {
-                                const height = maxWeeklyVal > 0 ? (val / maxWeeklyVal) * (sparklineHeight - 3) + 3 : 2;
+                                const height =
+                                  maxWeeklyVal > 0
+                                    ? (val / maxWeeklyVal) * (sparklineHeight - 3) + 3
+                                    : 2;
                                 const y = sparklineHeight - height;
                                 const x = bIdx * (barWidth + gap);
                                 return (
@@ -859,10 +895,10 @@ export default function KPIView({
                                     y={y}
                                     width={barWidth}
                                     height={height}
-                                    fill={val > 0 ? '#f59e0b' : '#374151'}
+                                    fill={val > 0 ? '#f59e0b' : '#475569'}
                                     rx={1}
                                   >
-                                    <title>{`Week ${bIdx+1}: ${val.toFixed(1)} units`}</title>
+                                    <title>{`Week ${bIdx + 1}: ${val.toFixed(1)} units`}</title>
                                   </rect>
                                 );
                               })}
@@ -871,42 +907,62 @@ export default function KPIView({
                         </td>
                       </tr>
 
-                      {/* INLINE EXPANSION: PROJECT BREAKDOWN */}
                       {isExpanded && (
                         <tr>
-                          <td colSpan={9} className="bg-base-surface2/50 p-4 border-y border-base-border/70">
-                            <div className="space-y-2">
-                              <span className="block text-[10px] font-condensed font-extrabold uppercase text-base-text tracking-wider flex items-center gap-1.5">
+                          <td
+                            colSpan={9}
+                            className="bg-base-surface2/50 px-5 py-4 border-y border-base-border"
+                          >
+                            <div className="space-y-3">
+                              <div className="text-[11px] font-condensed font-extrabold uppercase text-base-text tracking-wider flex items-center gap-1.5">
                                 <TrendingUp className="h-3.5 w-3.5 text-amber-500" />
-                                <span>Project Breakdown for {kpi.employee.name} ({activeRange?.start} to {activeRange?.end})</span>
-                              </span>
-                              
+                                <span>
+                                  Project Breakdown · {kpi.employee.name} (
+                                  {activeRange?.start} to {activeRange?.end})
+                                </span>
+                              </div>
+
                               {expandedProjectStats.length === 0 ? (
-                                <p className="text-xs text-base-muted italic pl-5">No project orders issued for this range.</p>
+                                <p className="text-xs text-base-muted pl-5">
+                                  No project orders issued for this period.
+                                </p>
                               ) : (
-                                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
                                   {expandedProjectStats.map((pStat, sIdx) => (
-                                    <div key={sIdx} className="bg-base-surface border border-base-border/70 p-3 rounded-xl flex flex-col justify-between space-y-2">
-                                      <span className="block font-bold text-xs text-base-text truncate">{pStat.projectName}</span>
-                                      
-                                      <div className="grid grid-cols-3 gap-1 text-[10px] text-center font-mono font-semibold">
-                                        <div className="bg-base-surface2 p-1 rounded">
-                                          <span className="block text-base-muted text-[8px] uppercase font-bold">Wire</span>
-                                          <span className="text-blue-400 font-extrabold">{pStat.wire > 0 ? `${pStat.wire.toFixed(1)}k` : '-'}</span>
-                                        </div>
-                                        <div className="bg-base-surface2 p-1 rounded">
-                                          <span className="block text-base-muted text-[8px] uppercase font-bold">PPE</span>
-                                          <span className="text-emerald-400 font-extrabold">{pStat.ppe > 0 ? pStat.ppe : '-'}</span>
-                                        </div>
-                                        <div className="bg-base-surface2 p-1 rounded">
-                                          <span className="block text-base-muted text-[8px] uppercase font-bold">Weld.C</span>
-                                          <span className="text-amber-500 font-extrabold">{pStat.acc > 0 ? pStat.acc : '-'}</span>
-                                        </div>
+                                    <div
+                                      key={sIdx}
+                                      className="bg-base-surface border border-base-border p-3 rounded-lg space-y-2"
+                                    >
+                                      <div className="flex items-center justify-between gap-2">
+                                        <span className="font-semibold text-xs text-base-text truncate">
+                                          {pStat.projectName}
+                                        </span>
+                                        <span className="font-mono font-bold tabular-nums text-xs text-amber-600 dark:text-amber-400 shrink-0">
+                                          {pStat.total.toFixed(1)}
+                                        </span>
                                       </div>
 
-                                      <div className="border-t border-base-border/50 pt-1.5 flex justify-between items-center text-[9px]">
-                                        <span className="text-base-muted font-bold uppercase">Combined Load</span>
-                                        <span className="font-mono font-black text-amber-500">{pStat.total.toFixed(1)}</span>
+                                      <div className="flex items-center justify-between text-[11px] font-mono tabular-nums text-base-muted border-t border-base-border/60 pt-1.5">
+                                        <span>
+                                          Wire:{' '}
+                                          <strong className="text-blue-600 dark:text-blue-400">
+                                            {pStat.wire > 0
+                                              ? `${pStat.wire.toFixed(1)} kg`
+                                              : '—'}
+                                          </strong>
+                                        </span>
+                                        <span>
+                                          PPE:{' '}
+                                          <strong className="text-emerald-600 dark:text-emerald-400">
+                                            {pStat.ppe > 0 ? pStat.ppe : '—'}
+                                          </strong>
+                                        </span>
+                                        <span>
+                                          Acc:{' '}
+                                          <strong className="text-amber-600 dark:text-amber-400">
+                                            {pStat.acc > 0 ? pStat.acc : '—'}
+                                          </strong>
+                                        </span>
                                       </div>
                                     </div>
                                   ))}
@@ -925,21 +981,26 @@ export default function KPIView({
         </div>
       </div>
 
-      {/* RECHARTS SECTION (TWO CHARTS SIDE BY SIDE) */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        
-        {/* CHART A: Usage by Position */}
-        <div className="bg-base-surface border border-base-border p-5 rounded-2xl shadow-card space-y-4">
+      {/* CHARTS SECTION */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <div className="bg-base-surface border border-base-border p-5 rounded-xl space-y-4">
           <div className="border-b border-base-border pb-3">
             <span className="font-condensed font-extrabold uppercase text-xs text-base-text tracking-wider block">
               Cumulative Usage by Position Group
             </span>
-            <span className="text-[10px] text-base-muted">Total share of consumable allocations in current period</span>
+            <span className="text-[11px] text-base-muted">
+              Share of consumable allocations in selected period
+            </span>
           </div>
 
-          <div className="h-64 w-full min-h-[256px] min-w-0 flex items-center justify-center" style={{ width: '100%', height: 256 }}>
+          <div
+            className="h-64 w-full min-h-[256px] min-w-0 flex items-center justify-center"
+            style={{ width: '100%', height: 256 }}
+          >
             {positionChartData.data.length === 0 ? (
-              <div className="text-xs text-base-muted italic">No data records found for selected filters</div>
+              <div className="text-xs text-base-muted">
+                No consumption records found for selected filters.
+              </div>
             ) : (
               <ResponsiveContainer width="100%" height="100%" minHeight={256}>
                 <PieChart>
@@ -955,17 +1016,21 @@ export default function KPIView({
                       <Cell key={`cell-${index}`} fill={entry.color} />
                     ))}
                   </Pie>
-                  <Tooltip 
-                    contentStyle={{ backgroundColor: '#1e293b', border: '1px solid #475569', borderRadius: '8px' }}
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: '#1e293b',
+                      border: '1px solid #475569',
+                      borderRadius: '8px',
+                    }}
                     itemStyle={{ color: '#fff', fontSize: '11px' }}
                     labelStyle={{ fontSize: '11px', fontWeight: 'bold' }}
                     formatter={(val) => [`${val} Units`, 'Allocation']}
                   />
-                  <Legend 
-                    verticalAlign="bottom" 
-                    height={36} 
+                  <Legend
+                    verticalAlign="bottom"
+                    height={36}
                     iconType="circle"
-                    wrapperStyle={{ fontSize: '10px' }}
+                    wrapperStyle={{ fontSize: '11px' }}
                   />
                 </PieChart>
               </ResponsiveContainer>
@@ -973,66 +1038,72 @@ export default function KPIView({
           </div>
         </div>
 
-        {/* CHART B: Monthly Consumable Trend */}
-        <div className="bg-base-surface border border-base-border p-5 rounded-2xl shadow-card space-y-4">
+        <div className="bg-base-surface border border-base-border p-5 rounded-xl space-y-4">
           <div className="border-b border-base-border pb-3">
             <span className="font-condensed font-extrabold uppercase text-xs text-base-text tracking-wider block">
               Monthly Consumption Trend
             </span>
-            <span className="text-[10px] text-base-muted">Monthly historical breakdown for the last 6 months</span>
+            <span className="text-[11px] text-base-muted">
+              Historical breakdown over the last 6 months
+            </span>
           </div>
 
-          <div className="h-64 w-full min-h-[256px] min-w-0" style={{ width: '100%', height: 256 }}>
+          <div
+            className="h-64 w-full min-h-[256px] min-w-0"
+            style={{ width: '100%', height: 256 }}
+          >
             <ResponsiveContainer width="100%" height="100%" minHeight={256}>
-              <LineChart data={monthlyTrendData} margin={{ top: 10, right: 10, left: -25, bottom: 0 }}>
-                <XAxis 
-                  dataKey="month" 
-                  stroke="currentColor" 
-                  className="text-[9px] text-base-muted" 
+              <LineChart
+                data={monthlyTrendData}
+                margin={{ top: 10, right: 10, left: -25, bottom: 0 }}
+              >
+                <XAxis
+                  dataKey="month"
+                  stroke="currentColor"
+                  className="text-[11px] text-base-muted"
                   tickLine={false}
                 />
-                <YAxis 
-                  stroke="currentColor" 
-                  className="text-[9px] text-base-muted" 
+                <YAxis
+                  stroke="currentColor"
+                  className="text-[11px] text-base-muted"
                   tickLine={false}
                 />
-                <Tooltip 
-                  contentStyle={{ backgroundColor: '#1e293b', border: '1px solid #475569', borderRadius: '8px' }}
+                <Tooltip
+                  contentStyle={{
+                    backgroundColor: '#1e293b',
+                    border: '1px solid #475569',
+                    borderRadius: '8px',
+                  }}
                   itemStyle={{ fontSize: '11px', color: '#fff' }}
                   labelStyle={{ fontSize: '11px', fontWeight: 'bold', color: '#fff' }}
                 />
-                <Legend 
-                  wrapperStyle={{ fontSize: '10px' }} 
-                  iconType="plainline"
+                <Legend wrapperStyle={{ fontSize: '11px' }} iconType="plainline" />
+                <Line
+                  type="monotone"
+                  dataKey="Wire (kg)"
+                  stroke="#3b82f6"
+                  strokeWidth={2.5}
+                  dot={{ r: 3 }}
                 />
-                <Line 
-                  type="monotone" 
-                  dataKey="Wire (kg)" 
-                  stroke="#3b82f6" 
-                  strokeWidth={2.5} 
-                  dot={{ r: 3 }} 
+                <Line
+                  type="monotone"
+                  dataKey="PPE (pcs)"
+                  stroke="#10b981"
+                  strokeWidth={2.5}
+                  dot={{ r: 3 }}
                 />
-                <Line 
-                  type="monotone" 
-                  dataKey="PPE (pcs)" 
-                  stroke="#10b981" 
-                  strokeWidth={2.5} 
-                  dot={{ r: 3 }} 
-                />
-                <Line 
-                  type="monotone" 
-                  dataKey="Accessories (pcs)" 
-                  stroke="#f59e0b" 
-                  strokeWidth={2.5} 
-                  dot={{ r: 3 }} 
+                <Line
+                  type="monotone"
+                  dataKey="Accessories (pcs)"
+                  stroke="#f59e0b"
+                  strokeWidth={2.5}
+                  dot={{ r: 3 }}
                 />
               </LineChart>
             </ResponsiveContainer>
           </div>
         </div>
-
       </div>
-
     </div>
   );
 }

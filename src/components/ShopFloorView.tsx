@@ -67,6 +67,7 @@ export default function ShopFloorView({
   const storeCurrentUser = useAppStore((s) => s.currentUser);
 
   const setActiveTab = useUIStore((s) => s.setActiveTab);
+  const navigateDeepLink = useUIStore((s) => s.navigateDeepLink);
   const storeOpenSpotlight = useUIStore((s) => s.openSpotlight);
   const setShopFloorMode = useUIStore((s) => s.setShopFloorMode);
   const storeOpenQrPanel = useUIStore((s) => s.openQrPanel);
@@ -402,41 +403,80 @@ export default function ShopFloorView({
             const riskBadge = getRiskBadgeClasses(risk.score);
 
             return (
-              <button
+              <div
                 key={p.id}
-                onClick={() => openSpotlight(p.id)}
-                className="p-4 rounded-xl bg-base-surface2 hover:bg-base-surface3 border-2 border-base-border hover:border-base-accent transition-all text-left flex flex-col justify-between gap-3 cursor-pointer active:scale-98 shadow-xs group"
+                className="p-4 rounded-xl bg-base-surface2 hover:bg-base-surface3 border-2 border-base-border hover:border-base-accent transition-all text-left flex flex-col justify-between gap-3 shadow-xs group"
               >
-                <div>
-                  <div className="flex items-center justify-between gap-2 mb-1">
-                    <span className="font-mono text-[10px] font-bold text-base-muted uppercase truncate">
-                      {p.gaNumber || p.client || 'WO-PROJ'}
-                    </span>
-                    <span className={`text-[9px] font-condensed font-extrabold uppercase px-1.5 py-0.5 rounded border ${riskBadge}`}>
-                      Risk: {risk.score}
-                    </span>
+                <button
+                  type="button"
+                  onClick={() => openSpotlight(p.id)}
+                  className="text-left cursor-pointer space-y-2.5 w-full"
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                      <span className="font-mono text-[10px] font-bold text-base-muted uppercase truncate">
+                        {p.gaNumber || p.client || 'WO-PROJ'}
+                      </span>
+                      <span className={`text-[9px] font-condensed font-extrabold uppercase px-1.5 py-0.5 rounded border ${riskBadge}`}>
+                        Risk: {risk.score}
+                      </span>
+                    </div>
+                    <h4 className="font-condensed font-black text-base text-base-text uppercase line-clamp-1 group-hover:text-base-accent transition-colors">
+                      {p.name}
+                    </h4>
+                    <p className="text-[11px] text-base-muted truncate mt-0.5">
+                      {p.client ? `Client: ${p.client}` : 'Standard Fabrication'} • Due: {p.due || 'TBD'}
+                    </p>
                   </div>
-                  <h4 className="font-condensed font-black text-base text-base-text uppercase line-clamp-1 group-hover:text-base-accent transition-colors">
-                    {p.name}
-                  </h4>
-                  <p className="text-[11px] text-base-muted truncate mt-0.5">
-                    {p.client ? `Client: ${p.client}` : 'Standard Fabrication'} • Due: {p.due || 'TBD'}
-                  </p>
-                </div>
 
-                <div className="space-y-1.5 pt-2 border-t border-base-border/70">
-                  <div className="flex justify-between items-center text-[10px] font-condensed font-bold uppercase">
-                    <span className="text-base-muted">Progress</span>
-                    <span className="text-base-accent font-mono">{pct}%</span>
+                  <div className="space-y-1.5 pt-2 border-t border-base-border/70">
+                    <div className="flex justify-between items-center text-[10px] font-condensed font-bold uppercase">
+                      <span className="text-base-muted">Progress</span>
+                      <span className="text-base-accent font-mono tabular-nums">{pct}%</span>
+                    </div>
+                    <div className="w-full h-2 rounded-full bg-base-surface3 border border-base-border overflow-hidden">
+                      <div
+                        className="h-full bg-base-accent transition-all duration-300 rounded-full"
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
                   </div>
-                  <div className="w-full h-2 rounded-full bg-base-surface3 border border-base-border overflow-hidden">
-                    <div
-                      className="h-full bg-base-accent transition-all duration-300 rounded-full"
-                      style={{ width: `${pct}%` }}
-                    />
-                  </div>
+                </button>
+
+                <div className="flex items-center justify-between gap-2 pt-2 border-t border-base-border/50">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      navigateDeepLink({
+                        tab: 'inspections',
+                        projectId: p.id,
+                        assemblyId: p.assemblies?.[0]?.id,
+                        openNewRfi: true,
+                      })
+                    }
+                    className="inline-flex items-center gap-1 text-[10px] font-condensed font-bold uppercase tracking-wider text-base-muted hover:text-base-accent cursor-pointer whitespace-nowrap"
+                    title={`Request QC inspection for ${p.name}`}
+                  >
+                    <ClipboardCheck className="h-3 w-3" />
+                    <span>Request QC</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      navigateDeepLink({
+                        tab: 'matprocessing',
+                        projectId: p.id,
+                        subTab: 'kiosk',
+                      })
+                    }
+                    className="inline-flex items-center gap-1 text-[10px] font-condensed font-bold uppercase tracking-wider text-base-muted hover:text-base-accent cursor-pointer whitespace-nowrap"
+                    title={`Open Cutting Kiosk for ${p.name}`}
+                  >
+                    <Layers className="h-3 w-3" />
+                    <span>Cutting Kiosk</span>
+                  </button>
                 </div>
-              </button>
+              </div>
             );
           })}
         </div>

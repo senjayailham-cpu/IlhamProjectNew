@@ -1,6 +1,8 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { DrawingRevision, Project, User } from '../types';
 import { can } from '../utils/permissions';
+import { useUIStore } from '../store';
+import { findMatchingDrawingForDeepLink } from '../utils/deepLinkUtils';
 import { 
   Search, Plus, Eye, CornerUpRight, Ban, Trash2, X, FileText, 
   ExternalLink, Layers, CheckCircle2, Clock, AlertTriangle, FileBadge,
@@ -30,6 +32,9 @@ export default function DrawingRegisterView({
   const normalizedRole = (currentUser?.role || '').toLowerCase();
   const canEdit = can(currentUser, 'manageDrawings') || ['admin', 'manager', 'coordinator', 'project control', 'project_control'].includes(normalizedRole);
   const canDeletePermanent = normalizedRole === 'admin';
+
+  const pendingDeepLink = useUIStore((s) => s.pendingDeepLink);
+  const clearDeepLink = useUIStore((s) => s.clearDeepLink);
 
   // State Filters
   const [searchQuery, setSearchQuery] = useState('');
@@ -82,6 +87,26 @@ export default function DrawingRegisterView({
 
   const safeDrawings = Array.isArray(drawings) ? drawings : [];
   const safeProjects = Array.isArray(projects) ? projects : [];
+
+  useEffect(() => {
+    if (!pendingDeepLink || pendingDeepLink.tab !== 'drawings') return;
+    const { drawing, shouldFilterByProject } = findMatchingDrawingForDeepLink(
+      safeDrawings,
+      pendingDeepLink.drawingNumber,
+      pendingDeepLink.projectId
+    );
+    setSearchQuery(pendingDeepLink.drawingNumber ?? '');
+    setStatusFilter(pendingDeepLink.drawingNumber ? 'all' : 'active');
+    setDisciplineFilter('all');
+    setProjectFilter(
+      pendingDeepLink.projectId && shouldFilterByProject ? pendingDeepLink.projectId : 'all'
+    );
+    if (pendingDeepLink.openDetail && drawing) {
+      setSelectedDrawing(drawing);
+      setIsDetailModalOpen(true);
+    }
+    clearDeepLink();
+  }, [pendingDeepLink, safeDrawings, clearDeepLink]);
 
   // Unique Drawing Numbers for Autocomplete
   const existingDrawingNumbers = useMemo(() => {
@@ -355,6 +380,20 @@ export default function DrawingRegisterView({
               <Filter className="h-4 w-4 text-base-accent" />
               Drawing Control
             </h2>
+            {(searchQuery || statusFilter !== 'active' || disciplineFilter !== 'all' || projectFilter !== 'all') && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchQuery('');
+                  setStatusFilter('active');
+                  setDisciplineFilter('all');
+                  setProjectFilter('all');
+                }}
+                className="text-[11px] font-semibold text-base-accent hover:underline cursor-pointer"
+              >
+                Reset
+              </button>
+            )}
           </div>
 
           {/* Search Box */}
@@ -446,10 +485,10 @@ export default function DrawingRegisterView({
             <FileBadge className="h-6 w-6 text-base-accent opacity-80" />
           </div>
 
-          <div className="bg-base-surface border border-base-border p-3.5 rounded-xl shadow-card flex items-center justify-between border-l-4 border-l-base-green">
+          <div className="bg-base-surface border border-base-border p-3.5 rounded-xl shadow-card flex items-center justify-between">
             <div>
               <p className="text-[10px] font-condensed font-bold uppercase tracking-wider text-base-muted">Active Drawings</p>
-              <p className="text-xl font-condensed font-black text-base-green">{stats.activeCount}</p>
+              <p className="text-xl font-condensed font-black text-base-green tabular-nums">{stats.activeCount}</p>
             </div>
             <CheckCircle2 className="h-6 w-6 text-base-green opacity-80" />
           </div>
@@ -501,9 +540,152 @@ export default function DrawingRegisterView({
           )}
         </div>
 
-        {/* Table Container */}
+        {/* Drawings Cards (< lg) & Desktop Table (>= lg) */}
         <div className="bg-base-surface border border-base-border rounded-xl shadow-card overflow-hidden">
-          <div className="overflow-x-auto">
+          {/* Tablet & Mobile Shop Floor Card View (< lg) */}
+          <div className="lg:hidden grid grid-cols-1 md:grid-cols-2 gap-3 p-3.5">
+            {filteredDrawings.length === 0 ? (
+              <div className="col-span-full text-center py-12 text-base-muted">
+                <FileText className="h-8 w-8 mx-auto mb-2 opacity-40 text-base-muted" />
+                <p className="font-condensed font-bold uppercase tracking-wider text-xs">No drawings found</p>
+                <p className="text-[11px] mt-1">Try adjusting search query or filters</p>
+              </div>
+            ) : (
+              filteredDrawings.map(d => {
+                const isSupersededOrVoid = d.status === 'superseded' || d.status === 'void';
+
+                return (
+                  <div
+                    key={`dwg_card_${d.id}`}
+                    onClick={() => {
+                      setSelectedDrawing(d);
+                      setIsDetailModalOpen(true);
+                    }}
+                    className={`rounded-xl border border-base-border p-4 space-y-3 hover:bg-base-surface2/60 transition-colors cursor-pointer flex flex-col justify-between ${
+                      isSupersededOrVoid ? 'opacity-70 bg-base-surface2/40' : 'bg-base-surface2/20'
+                    }`}
+                  >
+                    <div className="space-y-2">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-mono font-bold text-xs text-base-accent">
+                            {d.drawingNumber}
+                          </span>
+                          <span className={`px-2 py-0.5 rounded-md text-[10px] font-condensed font-extrabold border ${getRevisionBadgeStyle(d.revision)}`}>
+                            {d.revision}
+                          </span>
+                        </div>
+
+                        {d.status === 'active' && (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-base-green-dim text-base-green border border-base-green/20 text-[10px] font-condensed font-bold uppercase shrink-0">
+                            <span className="w-1.5 h-1.5 rounded-full bg-base-green" />
+                            ACTIVE
+                          </span>
+                        )}
+                        {d.status === 'superseded' && (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-base-surface2 text-base-muted border border-base-border text-[10px] font-condensed font-bold uppercase shrink-0">
+                            SUPERSEDED
+                          </span>
+                        )}
+                        {d.status === 'void' && (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-base-red-dim text-base-red border border-base-red/20 text-[10px] font-condensed font-bold uppercase shrink-0">
+                            VOID
+                          </span>
+                        )}
+                      </div>
+
+                      <div className={`font-bold text-sm text-base-text leading-snug ${d.status === 'superseded' ? 'line-through text-base-muted' : ''}`}>
+                        {d.title}
+                      </div>
+
+                      <div className="flex items-center flex-wrap gap-x-1.5 gap-y-0.5 text-[11px] text-base-muted">
+                        <span className="font-condensed font-bold uppercase text-base-text">{d.discipline}</span>
+                        {d.projectName && (
+                          <>
+                            <span aria-hidden="true">·</span>
+                            <span className="truncate max-w-[180px]">{d.projectName}</span>
+                          </>
+                        )}
+                        <span aria-hidden="true">·</span>
+                        <span>{d.uploadedByName}</span>
+                        {d.uploadedAt && (
+                          <>
+                            <span aria-hidden="true">·</span>
+                            <span className="font-mono tabular-nums">{d.uploadedAt.slice(0, 10)}</span>
+                          </>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="flex items-center flex-wrap gap-2 pt-2 border-t border-base-border/50" onClick={e => e.stopPropagation()}>
+                      {d.fileUrl ? (
+                        <a
+                          href={d.fileUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="flex-1 min-h-[40px] px-3 rounded-lg bg-base-accent/10 hover:bg-base-accent text-base-accent hover:text-white font-condensed font-bold uppercase text-xs flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
+                        >
+                          <ExternalLink className="h-3.5 w-3.5" />
+                          <span>Open File</span>
+                        </a>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedDrawing(d);
+                            setIsDetailModalOpen(true);
+                          }}
+                          className="flex-1 min-h-[40px] px-3 rounded-lg bg-base-surface border border-base-border hover:border-base-accent text-base-text font-condensed font-bold uppercase text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                        >
+                          <Eye className="h-3.5 w-3.5" />
+                          <span>Details</span>
+                        </button>
+                      )}
+
+                      {canEdit && d.status === 'active' && (
+                        <button
+                          type="button"
+                          onClick={(e) => handleOpenReviseModal(d, e)}
+                          className="min-h-[40px] px-3 rounded-lg bg-base-surface border border-base-border hover:border-base-accent text-base-accent font-condensed font-bold uppercase text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                          title="Create New Revision"
+                        >
+                          <CornerUpRight className="h-3.5 w-3.5" />
+                          <span>Revise</span>
+                        </button>
+                      )}
+
+                      {canEdit && d.status !== 'void' && (
+                        <button
+                          type="button"
+                          onClick={() => setVoidConfirmModal({ isOpen: true, drawing: d })}
+                          title="Void Drawing"
+                          aria-label={`Void ${d.drawingNumber}`}
+                          className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg border border-base-border hover:bg-base-red-dim text-base-red transition-colors cursor-pointer"
+                        >
+                          <Ban className="h-4 w-4" />
+                        </button>
+                      )}
+
+                      {canDeletePermanent && onDeleteDrawing && (
+                        <button
+                          type="button"
+                          onClick={() => onDeleteDrawing(d.id)}
+                          title="Delete Permanently"
+                          aria-label={`Delete ${d.drawingNumber}`}
+                          className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg border border-base-border hover:bg-base-red-dim text-base-red transition-colors cursor-pointer"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+
+          {/* Desktop Table View (>= lg) */}
+          <div className="hidden lg:block overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="bg-base-surface2 border-b border-base-border text-[11px] font-condensed font-bold uppercase tracking-wider text-base-muted">
@@ -575,7 +757,7 @@ export default function DrawingRegisterView({
                         <td className="py-3 px-4 whitespace-nowrap">
                           {d.status === 'active' && (
                             <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-base-green-dim text-base-green border border-base-green/20 text-[10px] font-condensed font-bold uppercase">
-                              <span className="w-1.5 h-1.5 rounded-full bg-base-green animate-pulse" />
+                              <span className="w-1.5 h-1.5 rounded-full bg-base-green" />
                               ACTIVE
                             </span>
                           )}

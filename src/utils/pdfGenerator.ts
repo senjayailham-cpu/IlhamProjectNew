@@ -1,12 +1,14 @@
 import { jsPDF } from 'jspdf';
-import { Project, TimesheetEntry, WireLog, MaterialConsumptionLog } from '../types';
+import { Project, TimesheetEntry, WireLog, MaterialConsumptionLog, OrgSettings } from '../types';
 import { fmtHrs } from './projectUtils';
+import { getCompanyPdfHeader } from './orgBrandingUtils';
 
 export function downloadProjectPDF(
   project: Project,
   timesheets: TimesheetEntry[],
   wireLogs: WireLog[],
-  consumptionLogs?: MaterialConsumptionLog[]
+  consumptionLogs?: MaterialConsumptionLog[],
+  orgSettings?: OrgSettings
 ) {
   // Create PDF document
   const doc = new jsPDF({
@@ -15,6 +17,7 @@ export function downloadProjectPDF(
     format: 'a4',
   });
 
+  const companyHeader = getCompanyPdfHeader(orgSettings);
   const pageHeight = 297;
   const margin = 15;
   const printableWidth = 180;
@@ -32,7 +35,7 @@ export function downloadProjectPDF(
     doc.line(margin, pageHeight - 12, 210 - margin, pageHeight - 12);
 
     doc.text(
-      `EPC CONTROL SYSTEM — Project Summary Report [WO: ${project.client}]`,
+      `${companyHeader} — Project Summary Report [WO: ${project.client}]`,
       margin,
       pageHeight - 8
     );
@@ -54,15 +57,17 @@ export function downloadProjectPDF(
   doc.saveGraphicsState();
   // Primary visual accent band
   doc.setFillColor(34, 43, 69); // Dark blue header accent
-  doc.rect(margin, currentY, printableWidth, 12, 'F');
+  doc.rect(margin, currentY, printableWidth, 14, 'F');
   
   doc.setTextColor(255, 255, 255);
   doc.setFont('Helvetica', 'bold');
-  doc.setFontSize(12);
-  doc.text("PROJECT COMPLETION & PERFORMANCE REPORT", margin + 6, currentY + 7.5);
+  doc.setFontSize(11);
+  doc.text(`${companyHeader} — PROJECT COMPLETION & PERFORMANCE REPORT`, margin + 5, currentY + 8.5, {
+    maxWidth: printableWidth - 10
+  });
   doc.restoreGraphicsState();
 
-  currentY += 18;
+  currentY += 19;
 
   // --- Project Metadata Grid ---
   checkPageBreak(55);

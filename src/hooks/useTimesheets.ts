@@ -3,6 +3,8 @@ import { TimesheetEntry } from '../types';
 import { uid } from '../utils';
 import { useFirestore } from './useFirestore';
 import { useAppStore } from '../store';
+import { reconcileTimesheetBatch } from '../utils/timesheetHelpers';
+import { showToast } from '../components/Toast';
 
 export function useTimesheets(
   verifyMarkChanged: () => void,
@@ -42,7 +44,7 @@ export function useTimesheets(
   const [editingTsId, setEditingTsId] = useState<string | null>(null);
   const [preselectedEmpId, setPreselectedEmpId] = useState<string | null>(null);
 
-  const { saveItem, removeItem, saveBatch } = useFirestore();
+  const { saveItem, removeItem, saveBatch, removeBatch } = useFirestore();
 
   const openTimesheetBulkAdd = () => {
     setEditingTsId(null);
@@ -62,68 +64,47 @@ export function useTimesheets(
     setTimesheetModalOpen(true);
   };
 
-  const saveTimesheetsBulkImport = (rawLogs: any[]) => {
-    const writtenItems: TimesheetEntry[] = [];
-    setTimesheets(prev => {
-      const copy = [...prev];
-      rawLogs.forEach(rl => {
-        const hrs = Math.max(0, Number(rl.totalHours) || 0);
-        const normalizedLog = {
-          ...rl,
-          totalHours: hrs,
-          regularHours: Math.min(8, hrs),
-          overtimeHours: Math.max(0, hrs - 8),
-        };
-
-        if (editingTsId) {
-          const idx = copy.findIndex(x => x.id === editingTsId);
-          if (idx > -1) {
-            const updated = { ...copy[idx], ...normalizedLog };
-            copy[idx] = updated;
-            writtenItems.push(updated);
-          } else {
-            const newItem = { id: uid(), date: timesheetDate, ...normalizedLog };
-            copy.push(newItem);
-            writtenItems.push(newItem);
-          }
-        } else {
-          let idx = -1;
-          if (rl.id) {
-            idx = copy.findIndex(x => x.id === rl.id);
-          } else {
-            const keyWo = (rl.workOrder || '').trim().toLowerCase();
-            const keyAsm = (rl.assemblyId || '').trim();
-            const keyTask = (rl.taskId || '').trim();
-            idx = copy.findIndex(x =>
-              x.date === timesheetDate &&
-              x.empId === rl.empId &&
-              (x.workOrder || '').trim().toLowerCase() === keyWo &&
-              (x.assemblyId || '').trim() === keyAsm &&
-              (x.taskId || '').trim() === keyTask
-            );
-          }
-
-          if (idx > -1) {
-            const updated = { ...copy[idx], ...normalizedLog };
-            copy[idx] = updated;
-            writtenItems.push(updated);
-          } else {
-            const newItem = { id: rl.id || uid(), date: timesheetDate, ...normalizedLog };
-            copy.push(newItem);
-            writtenItems.push(newItem);
-          }
-        }
-      });
-      return copy;
+  const saveTimesheetsBulkImport = (
+    rawLogs: any[],
+    options?: { deletedIds?: string[]; keepOpen?: boolean }
+  ) => {
+    const result = reconcileTimesheetBatch(timesheets, rawLogs, timesheetDate, {
+      editingTsId,
+      deletedIds: options?.deletedIds,
+      generateId: uid,
     });
 
-    if (writtenItems.length > 0) {
-      saveBatch('timesheets', writtenItems);
+    setTimesheets(result.nextTimesheets);
+
+    if (result.removedIds.length > 0) {
+      removeBatch('timesheets', result.removedIds);
+    }
+    if (result.writtenItems.length > 0) {
+      saveBatch('timesheets', result.writtenItems);
     }
 
-    setEditingTsId(null);
-    setPreselectedEmpId(null);
-    setTimesheetModalOpen(false);
+    if (result.writtenItems.length > 0 && result.removedIds.length > 0) {
+      showToast(
+        `Saved ${result.writtenItems.length} log(s) and deleted ${result.removedIds.length} old log(s) for ${timesheetDate}.`,
+        'success'
+      );
+    } else if (result.writtenItems.length > 0) {
+      showToast(
+        `Saved ${result.writtenItems.length} timesheet log(s) for ${timesheetDate}.`,
+        'success'
+      );
+    } else if (result.removedIds.length > 0) {
+      showToast(
+        `Deleted ${result.removedIds.length} timesheet log(s) for ${timesheetDate}.`,
+        'info'
+      );
+    }
+
+    if (!options?.keepOpen) {
+      setEditingTsId(null);
+      setPreselectedEmpId(null);
+      setTimesheetModalOpen(false);
+    }
     verifyMarkChanged();
   };
 

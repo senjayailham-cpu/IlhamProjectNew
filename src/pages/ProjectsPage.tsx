@@ -8,6 +8,8 @@ import { ResponsiveContainer, RadialBarChart, RadialBar, PolarAngleAxis } from '
 import { calcPct, calcTaskCounts, fmtHrs, getManHoursForWorkOrder, exportProjectsCSV } from '../utils/projectUtils';
 import { calcProjectRiskScore } from '../utils/riskScore';
 import { downloadProjectPDF } from '../utils/pdfGenerator';
+import { getSafeFilePrefix } from '../utils/orgBrandingUtils';
+import { showToast } from '../components/Toast';
 import { useAuth } from '../hooks/useAuth';
 import { useAppStore, useUIStore } from '../store';
 import { can as canUtil } from '../utils/permissions';
@@ -465,7 +467,7 @@ export function ProjectsPage({
         const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' }) as any[][];
 
         if (!rows.length) {
-          alert('No data found inside spreadsheet.');
+          showToast('No data found inside spreadsheet.', 'warning');
           return;
         }
 
@@ -670,15 +672,15 @@ export function ProjectsPage({
         if (finalProjects.length > 0) {
           if (importProjectsExcel) {
             importProjectsExcel(finalProjects);
-            alert(`Success! Imported ${finalProjects.length} projects containing ${finalProjects.reduce((acc, curr) => acc + curr.assemblies.length, 0)} assemblies successfully.`);
+            showToast(`Imported ${finalProjects.length} projects (${finalProjects.reduce((acc, curr) => acc + curr.assemblies.length, 0)} assemblies) successfully.`, 'success');
           } else {
-            alert('Import handler not configured.');
+            showToast('Import handler not configured.', 'error');
           }
         } else {
-          alert('No valid projects found to import.');
+          showToast('No valid projects found to import.', 'warning');
         }
       } catch (err: any) {
-        alert('Parsing spreadsheet documents crashed: ' + err.message);
+        showToast('Failed to parse spreadsheet: ' + err.message, 'error');
       }
       ev.target.value = '';
     };
@@ -777,9 +779,10 @@ export function ProjectsPage({
       ];
       XLSX.utils.book_append_sheet(wb, wsGuide, 'Guide');
 
-      XLSX.writeFile(wb, 'Austin_Batam_Project_Template.xlsx');
+      const prefix = getSafeFilePrefix(orgSettings);
+      XLSX.writeFile(wb, `${prefix}_Project_Import_Template.xlsx`);
     } catch (err: any) {
-      alert('Error creating template: ' + err.message);
+      showToast('Error creating template: ' + err.message, 'error');
     }
   };
 
@@ -1710,7 +1713,7 @@ export function ProjectsPage({
                         ) : p.status === 'completed' ? (
                           <button
                             type="button"
-                            onClick={() => downloadProjectPDF(p, timesheets, wireLogs, consumptionLogs)}
+                            onClick={() => downloadProjectPDF(p, timesheets, wireLogs, consumptionLogs, orgSettings)}
                             className="px-2 py-1 text-xs font-medium text-base-muted hover:text-base-text hover:bg-base-surface2 rounded-lg transition-colors cursor-pointer"
                             title="Download completion PDF"
                           >
@@ -1772,7 +1775,7 @@ export function ProjectsPage({
                                   type="button"
                                   onClick={() => {
                                     setOpenRowMenuId(null);
-                                    downloadProjectPDF(p, timesheets, wireLogs, consumptionLogs);
+                                    downloadProjectPDF(p, timesheets, wireLogs, consumptionLogs, orgSettings);
                                   }}
                                   className="w-full px-3.5 py-2 text-xs font-medium text-base-text hover:bg-base-surface2 flex items-center gap-2.5 cursor-pointer transition-colors"
                                 >

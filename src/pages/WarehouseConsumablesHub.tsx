@@ -72,42 +72,52 @@ export default function WarehouseConsumablesHub({
   const consumableLabel = orgSettings?.terminology?.wireConsumableLabel || 'Consumables & Wire';
   const openQuickOrder = useUIStore((s) => s.openQuickOrder);
   const canRequestMaterial = can(currentUser, 'requestMaterial');
+  const pendingMrCount = materialRequests.filter((mr) => mr.status === 'Submitted').length;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       {/* Unified Warehouse & Consumables Sub-Navigation */}
-      <div className="bg-base-surface border border-base-border rounded-xl p-2 flex flex-wrap items-center justify-between gap-3 shadow-xs">
-        <div className="flex flex-wrap items-center gap-1.5 bg-base-surface2 border border-base-border p-1 rounded-xl">
+      <div className="bg-base-surface border border-base-border rounded-xl p-2 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-1 bg-base-surface2 border border-base-border p-1 rounded-xl">
           <button
             type="button"
             onClick={() => onSubTabChange('materials')}
-            className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-condensed font-bold uppercase tracking-wider transition-all cursor-pointer ${
+            className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-condensed font-bold uppercase tracking-wider transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
               subTab === 'materials'
-                ? 'bg-[#9b1c2e] text-white shadow-xs'
+                ? 'bg-[#9b1c2e] text-white'
                 : 'text-base-muted hover:text-base-text hover:bg-base-surface/60'
             }`}
           >
             <Package className="h-3.5 w-3.5" />
             <span>Stock &amp; Material Requests</span>
+            {pendingMrCount > 0 && (
+              <span
+                className={`font-mono tabular-nums text-[11px] ${
+                  subTab === 'materials' ? 'text-white/90' : 'text-amber-600 dark:text-amber-400'
+                }`}
+              >
+                ({pendingMrCount})
+              </span>
+            )}
           </button>
           <button
             type="button"
             onClick={() => onSubTabChange('consumable')}
-            className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-condensed font-bold uppercase tracking-wider transition-all cursor-pointer ${
+            className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-condensed font-bold uppercase tracking-wider transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
               subTab === 'consumable'
-                ? 'bg-[#9b1c2e] text-white shadow-xs'
+                ? 'bg-[#9b1c2e] text-white'
                 : 'text-base-muted hover:text-base-text hover:bg-base-surface/60'
             }`}
           >
             <Droplets className="h-3.5 w-3.5" />
-            <span>{consumableLabel} & PPE</span>
+            <span>{consumableLabel} &amp; PPE</span>
           </button>
           <button
             type="button"
             onClick={() => onSubTabChange('kpi')}
-            className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-condensed font-bold uppercase tracking-wider transition-all cursor-pointer ${
+            className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-condensed font-bold uppercase tracking-wider transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
               subTab === 'kpi'
-                ? 'bg-[#9b1c2e] text-white shadow-xs'
+                ? 'bg-[#9b1c2e] text-white'
                 : 'text-base-muted hover:text-base-text hover:bg-base-surface/60'
             }`}
           >
@@ -117,8 +127,8 @@ export default function WarehouseConsumablesHub({
         </div>
 
         <div className="flex items-center gap-3 ml-auto">
-          <span className="text-[11px] text-base-muted font-sans hidden xl:inline">
-            Warehouse stock management, material requests, welding wire/PPE usage logs, &amp; KPI analytics.
+          <span className="text-xs text-base-muted hidden xl:inline">
+            Stock control, material requests, consumable checkout &amp; KPI analytics
           </span>
           {canRequestMaterial && (
             <button
@@ -128,7 +138,7 @@ export default function WarehouseConsumablesHub({
                   category: subTab === 'consumable' ? 'consumable' : 'all',
                 })
               }
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-base-accent hover:bg-base-accent/90 text-white text-xs font-condensed font-bold uppercase tracking-wider transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-xs"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-base-accent hover:bg-base-accent/90 text-white text-xs font-condensed font-bold uppercase tracking-wider transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <ShoppingCart className="h-3.5 w-3.5" />
               <span>Quick Order</span>

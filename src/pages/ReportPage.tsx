@@ -1,6 +1,6 @@
 import React from 'react';
 import DailyReportView from '../components/DailyReportView';
-import { Project, ActivityLog, TimesheetEntry } from '../types';
+import { Project, ActivityLog, TimesheetEntry, OrgSettings, User, InspectionRequest, ProblemReport } from '../types';
 
 interface ReportPageProps {
   projects: Project[];
@@ -10,6 +10,10 @@ interface ReportPageProps {
   clearActivityLogs: () => void;
   openPrintView: () => void;
   timesheets: TimesheetEntry[];
+  inspections?: InspectionRequest[];
+  problemReports?: ProblemReport[];
+  orgSettings?: OrgSettings;
+  currentUser?: User | null;
 }
 
 export function ReportPage({
@@ -19,7 +23,11 @@ export function ReportPage({
   setReportDate,
   clearActivityLogs,
   openPrintView,
-  timesheets
+  timesheets,
+  inspections,
+  problemReports,
+  orgSettings,
+  currentUser
 }: ReportPageProps) {
   return (
     <DailyReportView
@@ -30,6 +38,10 @@ export function ReportPage({
       clearActivityLogs={clearActivityLogs}
       openPrintView={openPrintView}
       timesheets={timesheets}
+      inspections={inspections}
+      problemReports={problemReports}
+      orgSettings={orgSettings}
+      currentUser={currentUser}
     />
   );
 }

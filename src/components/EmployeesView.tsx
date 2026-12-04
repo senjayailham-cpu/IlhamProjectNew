@@ -23,6 +23,7 @@ import {
   DollarSign
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
+import { showToast } from './Toast';
 import { formatCurrency, getEmployeeRate } from '../utils/costEngine';
 import { useAppStore } from '../store';
 import {
@@ -176,7 +177,7 @@ export default function EmployeesView({
 
   const handleApplyBulkChanges = () => {
     if (!onBulkUpdateEmployees) {
-      alert("Bulk update function is not configured.");
+      showToast('Bulk update function is not configured.', 'error');
       return;
     }
     const updates: Partial<Employee> = {};
@@ -369,7 +370,7 @@ export default function EmployeesView({
         const rows = XLSX.utils.sheet_to_json(ws, { defval: '' });
 
         if (!rows.length) {
-          alert('No logs found inside spreadsheet document template.');
+          showToast('No records found inside spreadsheet template.', 'warning');
           return;
         }
 
@@ -395,7 +396,7 @@ export default function EmployeesView({
         const kStatus = findKey(first, 'status ', 'status'); // Status has a trailing space
 
         if (!kName) {
-          alert('Could not map "Name" headers. Ensure Column 1 or headers contains Full Name, Position, Location, etc.');
+          showToast('Could not find "Name" column header in spreadsheet.', 'warning');
           return;
         }
 
@@ -419,12 +420,12 @@ export default function EmployeesView({
 
         if (validImport.length > 0) {
           onImportExcel(validImport);
-          alert(`Success! Imported ${validImport.length} employee records.`);
+          showToast(`Imported ${validImport.length} employee records successfully.`, 'success');
         } else {
-          alert('No valid employees found to import.');
+          showToast('No valid employees found to import.', 'warning');
         }
       } catch (err: any) {
-        alert('Parsing spreadsheet documents crashed: ' + err.message);
+        showToast('Failed to parse spreadsheet: ' + err.message, 'error');
       }
       ev.target.value = '';
     };
@@ -433,7 +434,7 @@ export default function EmployeesView({
 
   const handleMarkExSubmit = (empId: string) => {
     if (!resignDate || !resignReason.trim()) {
-      alert('Resignation date and reason are required.');
+      showToast('Resignation date and reason are required.', 'warning');
       return;
     }
     onMarkExEmployee(empId, resignDate, resignReason.trim());

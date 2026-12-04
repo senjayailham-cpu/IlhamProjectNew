@@ -3,7 +3,7 @@ import { Project, Assembly, Task } from '../../types';
 import { getManHoursForAssembly, fmtHrs } from '../../utils/projectUtils';
 import { 
   ClipboardList, MapPin, Calendar, BookOpen, ChevronRight, 
-  Clock, Flame, Edit2, Plus, Lock, Target, Trash2, FileText, Link2
+  Clock, Flame, Edit2, Plus, Lock, Target, Trash2, FileText, Link2, ClipboardCheck
 } from 'lucide-react';
 
 interface SpotlightOverviewTabProps {
@@ -49,6 +49,8 @@ interface SpotlightOverviewTabProps {
   setQuickTaskFinishDates: React.Dispatch<React.SetStateAction<Record<string, string>>>;
   handleQuickAddTask: (a: Assembly) => void;
   onOpenDepModal?: (rowKey: string) => void;
+  canRequestInspection?: boolean;
+  onRequestQc?: (assembly: Assembly) => void;
 }
 
 export function SpotlightOverviewTab({
@@ -83,6 +85,8 @@ export function SpotlightOverviewTab({
   setQuickTaskFinishDates,
   handleQuickAddTask,
   onOpenDepModal,
+  canRequestInspection,
+  onRequestQc,
 }: SpotlightOverviewTabProps) {
   return (
     <div className="flex-1 overflow-y-auto p-5 space-y-5">
@@ -251,6 +255,21 @@ export function SpotlightOverviewTab({
                           }
                         >
                           <Link2 className="w-3 h-3" />
+                        </button>
+                      )}
+
+                      {canRequestInspection && onRequestQc && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onRequestQc(a);
+                          }}
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded bg-base-surface3 border border-base-border hover:border-base-accent hover:text-base-accent text-base-muted text-[10px] font-condensed font-bold uppercase tracking-wider transition-colors cursor-pointer whitespace-nowrap"
+                          title={`Request QC Inspection (RFI) for ${a.name}`}
+                        >
+                          <ClipboardCheck className="w-3 h-3" />
+                          <span>Request QC</span>
                         </button>
                       )}
 

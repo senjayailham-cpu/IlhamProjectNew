@@ -21,6 +21,8 @@ import { MaterialProcessingKiosk } from './MaterialProcessingKiosk';
 import { MaterialVarianceDashboard } from './MaterialVarianceDashboard';
 import { can } from '../utils/permissions';
 import { computeBomProjectSyncDiff } from '../utils/materialPipelineUtils';
+import { useUIStore } from '../store';
+import { showToast } from './Toast';
 import {
   Plus,
   Search,
@@ -227,12 +229,32 @@ export default function MaterialProcessingView({
     }
   }, [prefs?.matProcessingViewMode]);
 
+  const pendingDeepLink = useUIStore((s) => s.pendingDeepLink);
+  const clearDeepLink = useUIStore((s) => s.clearDeepLink);
+
   // Search & Filters state
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedProjectId, setSelectedProjectId] = useState(initialProjectId || '');
   const [selectedMonthFilter, setSelectedMonthFilter] = useState<string>(''); // empty means "All Months"
 
   const hasAutoSelected = React.useRef(false);
+
+  // Consume incoming contextual deep link cleanly (takes precedence over default auto-select)
+  React.useEffect(() => {
+    if (!pendingDeepLink || pendingDeepLink.tab !== 'matprocessing') return;
+    hasAutoSelected.current = true;
+    if (pendingDeepLink.subTab) {
+      setActiveSubTab(pendingDeepLink.subTab);
+    }
+    if (pendingDeepLink.projectId) {
+      setSelectedMonthFilter('');
+      setSelectedProjectId(pendingDeepLink.projectId);
+    }
+    if (pendingDeepLink.searchQuery !== undefined) {
+      setSearchQuery(pendingDeepLink.searchQuery);
+    }
+    clearDeepLink();
+  }, [pendingDeepLink, clearDeepLink]);
 
   // Auto-select first active project on mount if none is specified
   React.useEffect(() => {
@@ -435,7 +457,7 @@ export default function MaterialProcessingView({
     }
 
     if (itemsToDelete.length === 0) {
-      alert('No material processing items available to delete.');
+      showToast('No material processing items available to delete.', 'warning');
       return;
     }
 
@@ -692,7 +714,7 @@ export default function MaterialProcessingView({
   const handleSavePasteImport = async () => {
     const targetId = pasteTargetProjectId || selectedProjectId;
     if (!targetId) {
-      alert('Please select a project first.');
+      showToast('Please select a project first.', 'warning');
       return;
     }
     const targetProject = projects.find(p => p.id === targetId);
@@ -746,7 +768,7 @@ export default function MaterialProcessingView({
     setPasteImportOpen(false);
     setPasteRawText('');
     setPasteParsedRows([]);
-    alert(`Successfully imported ${pasteParsedRows.length} items into project "${targetProject.name}".`);
+    showToast(`Imported ${pasteParsedRows.length} items into "${targetProject.name}".`, 'success');
   };
 
   // Open add material processing modal
@@ -788,7 +810,7 @@ export default function MaterialProcessingView({
   const handleSubmitAdd = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formProjectId || !formMaterialName.trim() || formQty <= 0) {
-      alert('Please fill out all required fields.');
+      showToast('Please fill out all required fields.', 'warning');
       return;
     }
 
@@ -1366,7 +1388,267 @@ export default function MaterialProcessingView({
       </div>
 
       <div className="space-y-4">
-        <div className="overflow-x-auto max-h-[70vh] overflow-y-auto rounded-lg border border-base-border bg-base-surface shadow-sm">
+        {/* TABLET & MOBILE SHOP FLOOR CARD VIEW (< lg) */}
+        <div className="lg:hidden space-y-3">
+          {filteredProcessings.length === 0 ? (
+            <div className="py-10 px-5 text-center rounded-xl border border-base-border bg-base-surface text-xs text-base-muted">
+              No materials found matching filters.
+            </div>
+          ) : (() => {
+            const renderCard = (mp: MaterialProcessing) => {
+              const isItemSelected = selectedItemIds.includes(mp.id);
+              const rawActive = (mp.activeStages && mp.activeStages.length > 0) ? mp.activeStages : stageKeys;
+              const activeStagesList = rawActive.flatMap(s => (s as string) === 'nesting_cnc' ? ['nesting', 'cnc'] : [s]);
+
+              return (
+                <div
+                  key={`card_${mp.id}`}
+                  className={`rounded-xl border p-4 space-y-3 transition-colors ${
+                    isItemSelected
+                      ? 'bg-red-500/5 border-red-500/40'
+                      : 'bg-base-surface border-base-border'
+                  }`}
+                >
+                  {/* Top Row: Selection + Material Title + Stock/State + Delete */}
+                  <div className="flex items-start justify-between gap-2.5">
+                    <div className="flex items-start gap-2.5 min-w-0 flex-1">
+                      {canBulkDelete && (
+                        <input
+                          type="checkbox"
+                          checked={isItemSelected}
+                          onChange={() => handleToggleSelectItem(mp.id)}
+                          aria-label={`Select ${mp.materialName || mp.partNo || 'material'}`}
+                          className="accent-red-500 h-5 w-5 mt-0.5 cursor-pointer shrink-0"
+                        />
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <div className="font-bold text-sm text-base-text leading-snug">
+                          {mp.materialName || mp.description || 'Unnamed Part'}
+                        </div>
+                        <div className="flex items-center flex-wrap gap-x-1.5 gap-y-0.5 text-[11px] text-base-muted mt-0.5">
+                          <span className="font-semibold text-base-text truncate max-w-[180px]">{mp.projectName}</span>
+                          {mp.workOrder && (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span className="font-mono">{mp.workOrder}</span>
+                            </>
+                          )}
+                          {mp.gaNumber && (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span className="font-mono font-semibold text-base-accent">{mp.gaNumber}</span>
+                            </>
+                          )}
+                        </div>
+                        <div className="flex items-center flex-wrap gap-x-2 gap-y-0.5 text-[11px] text-base-muted font-mono mt-1">
+                          {mp.partNo && <span>PN: <strong className="text-base-text">{mp.partNo}</strong></span>}
+                          {mp.assemblyName && <span>Sub: <strong className="text-base-accent">{mp.assemblyName}</strong></span>}
+                          {mp.grade && <span>Grade: <strong className="text-base-text">{mp.grade}</strong></span>}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {mp.isStocked ? (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-condensed font-bold uppercase bg-emerald-500/15 text-emerald-500 border border-emerald-500/30 whitespace-nowrap">
+                          <Warehouse className="h-3 w-3" />
+                          +{mp.stockedQty ?? mp.qty}
+                        </span>
+                      ) : mp.isCompleted || mp.overallPct === 100 ? (
+                        <span className="px-2 py-0.5 rounded text-[10px] font-condensed font-bold uppercase bg-blue-500/15 text-blue-400 border border-blue-500/30 whitespace-nowrap">
+                          WIP Ready
+                        </span>
+                      ) : mp.rawDeducted ? (
+                        <span className="px-2 py-0.5 rounded text-[10px] font-condensed font-bold uppercase bg-amber-500/15 text-amber-500 border border-amber-500/30 whitespace-nowrap">
+                          Raw Issued
+                        </span>
+                      ) : (
+                        <span className="text-[10px] font-mono text-base-muted whitespace-nowrap">
+                          {mp.stockingMode === 'wip_only' ? 'WIP Queue' : 'Staging'}
+                        </span>
+                      )}
+
+                      {canBulkDelete && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (setDeleteConfirm) {
+                              setDeleteConfirm({
+                                isOpen: true,
+                                title: 'Delete Material Processing',
+                                message: `Are you sure you want to permanently delete the tracking for "${mp.materialName}"?`,
+                                onConfirm: () => {
+                                  onDelete(mp.projectId, mp.id);
+                                  setDeleteConfirm((prev: any) => ({ ...prev, isOpen: false }));
+                                }
+                              });
+                            } else {
+                              onDelete(mp.projectId, mp.id);
+                            }
+                          }}
+                          className="min-h-[36px] min-w-[36px] flex items-center justify-center hover:bg-red-500/10 text-base-muted hover:text-red-500 rounded-lg transition cursor-pointer"
+                          title="Delete Material"
+                          aria-label={`Delete ${mp.materialName || 'material'}`}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Specs + Overall Progress */}
+                  <div className="flex flex-wrap items-center justify-between gap-3 bg-base-surface2/60 border border-base-border rounded-lg px-3 py-2 text-[11px]">
+                    <div className="flex items-center flex-wrap gap-x-2.5 gap-y-1 font-mono tabular-nums text-base-muted">
+                      <span>
+                        Qty: <strong className="text-base-text">{mp.qty} {mp.unit}</strong>
+                      </span>
+                      {(mp.lengthMm !== undefined || mp.widthMm !== undefined) && (
+                        <span>
+                          Dim: <strong className="text-base-text">{mp.lengthMm ?? '—'}×{mp.widthMm ?? '—'} mm</strong>
+                        </span>
+                      )}
+                      {mp.massKg !== undefined && (
+                        <span>
+                          Mass: <strong className="text-base-text">{mp.massKg} kg</strong>
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2 min-w-[110px]">
+                      <div className="flex-1 bg-base-surface3 rounded-full h-1.5 overflow-hidden">
+                        <div
+                          className="h-full bg-base-accent rounded-full transition-all duration-300"
+                          style={{ width: `${mp.overallPct}%` }}
+                        />
+                      </div>
+                      <span className="font-mono font-bold tabular-nums text-xs text-base-text">
+                        {mp.overallPct}%
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Touch Stage Controls Grid */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {stageKeys.map(stageKey => {
+                      const isApp = activeStagesList.includes(stageKey as ProcessingStageKey);
+                      if (!isApp) return null;
+
+                      const st = getStageDisplay(stageKey);
+                      const sd = mp.stages[stageKey] || ((stageKey === 'nesting' || stageKey === 'cnc') ? (mp.stages as any)?.nesting_cnc : undefined);
+                      const pct = sd?.pct ?? 0;
+                      const status = sd?.status ?? 'pending';
+
+                      const borderTone = status === 'done'
+                        ? 'border-emerald-500/35 bg-emerald-500/10'
+                        : status === 'in-progress'
+                          ? 'border-amber-500/35 bg-amber-500/10'
+                          : 'border-base-border bg-base-surface2/40';
+
+                      const applyStagePct = (nextVal: number) => {
+                        if (isReadOnly) return;
+                        const clamped = Math.min(100, Math.max(0, nextVal));
+                        const nextStatus: ProcessingStatus =
+                          clamped === 100 ? 'done' : clamped === 0 ? 'pending' : 'in-progress';
+                        onUpdateStage(mp.projectId, mp.id, stageKey, {
+                          pct: clamped,
+                          status: nextStatus,
+                          operator: sd?.operator || currentUser.name
+                        });
+                      };
+
+                      return (
+                        <div
+                          key={stageKey}
+                          className={`rounded-lg border p-2.5 flex items-center justify-between gap-2 ${borderTone}`}
+                        >
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5 text-xs font-condensed font-bold uppercase tracking-wide text-base-text">
+                              <span>{st.icon}</span>
+                              <span className="truncate">{st.label}</span>
+                            </div>
+                            <div className="text-[10px] text-base-muted font-mono truncate mt-0.5">
+                              {sd?.operator ? `Op: ${sd.operator}` : status === 'done' ? 'Completed' : 'Tap to update'}
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <input
+                              type="number"
+                              min="0"
+                              max="100"
+                              value={pct}
+                              disabled={isReadOnly}
+                              onChange={(e) => applyStagePct(parseInt(e.target.value) || 0)}
+                              className="w-14 min-h-[38px] px-1.5 bg-base-bg text-base-text border border-base-border rounded-md text-xs font-mono font-bold tabular-nums text-center focus:border-base-accent focus:outline-none"
+                              aria-label={`${st.label} percentage`}
+                            />
+                            {!isReadOnly && pct < 100 && (
+                              <button
+                                type="button"
+                                onClick={() => applyStagePct(100)}
+                                className="min-h-[38px] px-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-md text-[11px] font-condensed font-bold uppercase cursor-pointer whitespace-nowrap"
+                                title={`Mark ${st.label} 100%`}
+                              >
+                                Done
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => handleOpenUpdateStage(mp, stageKey)}
+                              className="min-h-[38px] min-w-[38px] flex items-center justify-center bg-base-surface border border-base-border hover:border-base-accent text-base-muted hover:text-base-accent rounded-md transition cursor-pointer"
+                              title="Edit Operator, Dates & Remarks"
+                              aria-label={`Edit ${st.label} details`}
+                            >
+                              <FileText className="h-4 w-4" />
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            };
+
+            if (!groupBySubAssy) {
+              return filteredProcessings.map(renderCard);
+            }
+
+            return Object.entries(groupedProcessings).map(([subAssyName, subItems]) => {
+              const isCollapsed = collapsedSubAssies[subAssyName];
+              const totalQty = subItems.reduce((sum, item) => sum + (item.qty || 0), 0);
+              const totalMass = subItems.reduce((sum, item) => sum + ((item.massKg || 0) * (item.qty || 1)), 0);
+
+              return (
+                <div key={`mob-subassy-${subAssyName}`} className="space-y-2.5">
+                  <button
+                    type="button"
+                    onClick={() => toggleCollapseSubAssy(subAssyName)}
+                    className="w-full flex flex-wrap items-center justify-between gap-2 px-3.5 py-3 rounded-xl bg-base-surface2 border border-base-border text-left cursor-pointer"
+                  >
+                    <span className="flex items-center gap-2 font-condensed font-extrabold uppercase text-xs text-base-accent">
+                      {isCollapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+                      <span>SUB-ASSY: {subAssyName}</span>
+                      <span className="px-2 py-0.5 rounded-md bg-base-surface border border-base-border text-[10px] font-mono text-base-text">
+                        {subItems.length}
+                      </span>
+                    </span>
+                    <span className="text-[11px] font-mono text-base-muted">
+                      {totalQty} pcs{totalMass > 0 ? ` · ${totalMass.toFixed(1)} kg` : ''}
+                    </span>
+                  </button>
+                  {!isCollapsed && (
+                    <div className="space-y-2.5">
+                      {subItems.map(renderCard)}
+                    </div>
+                  )}
+                </div>
+              );
+            });
+          })()}
+        </div>
+
+        {/* DESKTOP TABLE VIEW (>= lg) */}
+        <div className="hidden lg:block overflow-x-auto max-h-[70vh] overflow-y-auto rounded-lg border border-base-border bg-base-surface shadow-sm">
           <table className="w-full border-collapse text-left min-w-[1000px]">
                   <thead>
                     <tr className="bg-base-surface2 border-b border-base-border text-[10px] font-condensed font-bold uppercase tracking-wider text-base-muted sticky top-0 z-10">
@@ -2320,7 +2602,7 @@ export default function MaterialProcessingView({
           onAdd={onAdd}
           onCopyStructure={onCopyStructure}
           onSuccess={(message) => {
-            alert(message);
+            showToast(message, 'success');
           }}
         />
       )}

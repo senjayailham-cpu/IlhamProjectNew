@@ -2,7 +2,8 @@ import React, { useState, useMemo } from 'react';
 import { User, Project, Assembly, Task, MaterialConsumptionLog, MaterialProcessing, ProcessingStageKey, ProcessingStage, OrgSettings } from '../types';
 import { useAppStore, useUIStore } from '../store';
 import { calcPct, calcTaskCounts, getManHoursForWorkOrder, getManHoursForAssembly, fmtHrs, esc } from '../utils/projectUtils';
-import { ClipboardList, Users, MapPin, Calendar, Clock, BookOpen, AlertTriangle, FileText, ChevronRight, Edit2, Trash2, Plus, Flame, Download, Target, Lock, Layers, BarChart2, QrCode, DollarSign } from 'lucide-react';
+import { ClipboardList, Users, MapPin, Calendar, Clock, BookOpen, AlertTriangle, FileText, ChevronRight, Edit2, Trash2, Plus, Flame, Download, Target, Lock, Layers, BarChart2, QrCode, DollarSign, FileBadge, ListTree, ClipboardCheck, ArrowRight } from 'lucide-react';
+import { can } from '../utils/permissions';
 import { normalizePosition, CRAFT_COLORS } from '../utils/manpowerUtils';
 import { downloadProjectPDF } from '../utils/pdfGenerator';
 import ProjectQrModal from './ProjectQrModal';
@@ -90,6 +91,7 @@ export default function SpotlightModal({
   const storeIsSpotlightOpen = useUIStore((s) => s.isSpotlightOpen);
   const storeSpotlightProjectId = useUIStore((s) => s.spotlightProjectId);
   const storeCloseSpotlight = useUIStore((s) => s.closeSpotlight);
+  const navigateDeepLink = useUIStore((s) => s.navigateDeepLink);
 
   const isOpen = propIsOpen !== undefined ? propIsOpen : storeIsSpotlightOpen;
   const onClose = propOnClose || storeCloseSpotlight;
@@ -101,6 +103,7 @@ export default function SpotlightModal({
   const currentUser = propUser || storeCurrentUser;
 
   const isAdmin = currentUser?.role === 'admin';
+  const canRequestInspection = can(currentUser, 'requestInspection');
   const [isQrModalOpen, setIsQrModalOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<'overview' | 'assemblies' | 'processing' | 'cost'>('overview');
   const [collapsedAsms, setCollapsedAsms] = useState<Record<string, boolean>>({});
@@ -353,7 +356,52 @@ export default function SpotlightModal({
             </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                navigateDeepLink({ tab: 'drawings', projectId: p.id });
+              }}
+              className="hidden sm:flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-base-surface2 hover:bg-base-surface3 text-base-text border border-base-border transition-colors cursor-pointer"
+              title="Open Engineering Drawings for this project"
+            >
+              <FileBadge className="h-3.5 w-3.5 text-base-accent" />
+              <span>Drawings</span>
+            </button>
+            {p.gaNumber && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  navigateDeepLink({ tab: 'bom', gaNumber: p.gaNumber });
+                }}
+                className="hidden sm:flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-base-surface2 hover:bg-base-surface3 text-base-text border border-base-border transition-colors cursor-pointer"
+                title={`Open BOM matching GA ${p.gaNumber}`}
+              >
+                <ListTree className="h-3.5 w-3.5 text-base-accent" />
+                <span>BOM</span>
+              </button>
+            )}
+            {canRequestInspection && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  navigateDeepLink({
+                    tab: 'inspections',
+                    projectId: p.id,
+                    assemblyId: asms[0]?.id,
+                    openNewRfi: true,
+                  });
+                }}
+                className="hidden md:flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-base-surface2 hover:bg-base-surface3 text-base-text border border-base-border transition-colors cursor-pointer"
+                title="Request QC Inspection (RFI) for this project"
+              >
+                <ClipboardCheck className="h-3.5 w-3.5 text-base-accent" />
+                <span>Request QC</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setIsQrModalOpen(true)}
@@ -588,9 +636,26 @@ export default function SpotlightModal({
 
                 {/* MATERIAL PROCESSING STATUS CARD */}
                 <div className="bg-base-surface2 border border-base-border rounded-xl p-3">
-                  <div className="flex items-center gap-1.5 text-[11px] font-condensed font-bold uppercase tracking-wider text-base-text mb-2.5">
-                    <Layers className="h-3.5 w-3.5" />
-                    <span>Material Processing Status</span>
+                  <div className="flex items-center justify-between text-[11px] font-condensed font-bold uppercase tracking-wider text-base-text mb-2.5">
+                    <div className="flex items-center gap-1.5">
+                      <Layers className="h-3.5 w-3.5" />
+                      <span>Material Processing Status</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        navigateDeepLink({
+                          tab: 'matprocessing',
+                          projectId: p.id,
+                          subTab: 'stages',
+                        });
+                      }}
+                      className="inline-flex items-center gap-1 text-[10px] text-base-accent hover:underline cursor-pointer"
+                    >
+                      <span>Open Module</span>
+                      <ArrowRight className="h-3 w-3" />
+                    </button>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[10px]">
                     {['nesting', 'cnc', 'bending', 'machining'].map(stage => {
@@ -659,6 +724,16 @@ export default function SpotlightModal({
             setQuickTaskFinishDates={setQuickTaskFinishDates}
             handleQuickAddTask={handleQuickAddTask}
             onOpenDepModal={onOpenDepModal}
+            canRequestInspection={canRequestInspection}
+            onRequestQc={(asm) => {
+              onClose();
+              navigateDeepLink({
+                tab: 'inspections',
+                projectId: p.id,
+                assemblyId: asm.id,
+                openNewRfi: true,
+              });
+            }}
           />
         )}
 
@@ -708,7 +783,7 @@ export default function SpotlightModal({
           <div className="flex flex-wrap gap-2">
             {p.status === 'completed' && (
               <button
-                onClick={() => downloadProjectPDF(p, timesheets, wireLogs || [], consumptionLogs)}
+                onClick={() => downloadProjectPDF(p, timesheets, wireLogs || [], consumptionLogs, orgSettings)}
                 className="px-3.5 py-1.5 border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500 text-emerald-500 hover:text-white rounded-lg font-condensed font-bold uppercase tracking-wider cursor-pointer flex items-center gap-1.5 transition-all"
                 title="Download completion report in PDF format"
               >

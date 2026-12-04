@@ -3,6 +3,7 @@ import { TimesheetEntry, Employee, Project, User } from '../../types';
 import { fmtHrs, calcPct } from '../../utils/projectUtils';
 import { can } from '../../utils/permissions';
 import * as XLSX from 'xlsx';
+import { showToast } from '../Toast';
 import { 
   ClipboardList, 
   Users, 
@@ -342,7 +343,7 @@ export const ProjectHoursAllTimeTab: React.FC<ProjectHoursAllTimeTabProps> = ({
   // Export Full Summary to Excel
   const handleExportSummaryExcel = () => {
     if (workOrdersList.length === 0) {
-      alert('No work orders available to export.');
+      showToast('No work orders available to export.', 'warning');
       return;
     }
 

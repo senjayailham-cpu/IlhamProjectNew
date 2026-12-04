@@ -6,6 +6,11 @@ import {
   isTimesheetDraftRowValid,
   findPreviousCrewTimesheets,
   calculateSplitRemainingHours,
+  classifyTimesheetDraftRow,
+  findDuplicateTimesheetRowKeys,
+  applyBulkActionToDraftRows,
+  reconcileTimesheetBatch,
+  computeTimesheetModalSummary,
 } from '../timesheetHelpers';
 import type { Project, TimesheetEntry } from '../../types';
 
@@ -21,7 +26,9 @@ const mockProjects: Project[] = [
     created: '2026-10-01',
     start: '2026-10-01',
     due: '2026-12-01',
-    assemblies: [],
+    assemblies: [
+      { id: 'asm-1', name: 'Shell', tasks: [{ id: 'task-1', name: 'Weld Seam', pct: 0, done: false }] },
+    ],
   },
   {
     id: 'proj-2',
@@ -34,7 +41,9 @@ const mockProjects: Project[] = [
     created: '2026-10-05',
     start: '2026-10-05',
     due: '2026-12-15',
-    assemblies: [],
+    assemblies: [
+      { id: 'asm-2', name: 'Side Frame', tasks: [{ id: 'task-2', name: 'Fit-Up Frame', pct: 0, done: false }] },
+    ],
   },
 ];
 
@@ -116,4 +125,211 @@ describe('timesheetHelpers', () => {
       expect(calculateSplitRemainingHours(10, 8)).toBe('');
     });
   });
+
+  describe('classifyTimesheetDraftRow (incomplete row detection)', () => {
+    it('classifies untouched default row as blank', () => {
+      const res = classifyTimesheetDraftRow({
+        empId: 'e1',
+        workOrder: '',
+        assemblyId: '',
+        taskId: '',
+        totalHours: '',
+        status: 'present',
+        desc: '',
+        included: true,
+      });
+      expect(res.state).toBe('blank');
+    });
+
+    it('flags half-filled rows as incomplete with specific missing fields', () => {
+      const missingHrs = classifyTimesheetDraftRow({
+        empId: 'e1',
+        workOrder: 'WO-1001',
+        totalHours: '',
+        status: 'present',
+        included: true,
+      });
+      expect(missingHrs).toMatchObject({
+        state: 'incomplete',
+        missingWorkOrder: false,
+        missingOrInvalidHours: true,
+      });
+
+      const missingWo = classifyTimesheetDraftRow({
+        empId: 'e1',
+        workOrder: '',
+        totalHours: '8',
+        status: 'present',
+        included: true,
+      });
+      expect(missingWo).toMatchObject({
+        state: 'incomplete',
+        missingWorkOrder: true,
+        missingOrInvalidHours: false,
+      });
+
+      const lateEmpty = classifyTimesheetDraftRow({
+        empId: 'e1',
+        workOrder: '',
+        totalHours: '',
+        status: 'late',
+        included: true,
+      });
+      expect(lateEmpty).toMatchObject({
+        state: 'incomplete',
+        missingWorkOrder: true,
+        missingOrInvalidHours: true,
+      });
+    });
+  });
+
+  describe('findDuplicateTimesheetRowKeys', () => {
+    it('flags identical WO + Asm + Task + Category for same employee but allows distinct categories', () => {
+      const rows = [
+        { rowKey: 'r1', empId: 'e1', workOrder: 'WO-1001', assemblyId: 'asm-1', taskId: 'task-1', category: 'Fit-Up', totalHours: '4', status: 'present' as const, included: true },
+        { rowKey: 'r2', empId: 'e1', workOrder: 'WO-1001', assemblyId: 'asm-1', taskId: 'task-1', category: 'Root Pass', totalHours: '4', status: 'present' as const, included: true },
+        { rowKey: 'r3', empId: 'e1', workOrder: ' wo-1001 ', assemblyId: 'asm-1', taskId: 'task-1', category: 'fit-up', totalHours: '2', status: 'present' as const, included: true },
+      ];
+      const dupes = findDuplicateTimesheetRowKeys(rows);
+      expect(dupes.has('r1')).toBe(true);
+      expect(dupes.has('r3')).toBe(true);
+      expect(dupes.has('r2')).toBe(false);
+    });
+  });
+
+  describe('applyBulkActionToDraftRows (scoped Bulk Apply)', () => {
+    const baseRows = [
+      { rowKey: '1', empId: 'e1', position: 'Welder', workOrder: '', assemblyId: '', taskId: '', category: '', totalHours: '', desc: '', status: 'present' as const, included: true },
+      { rowKey: '2', empId: 'e2', position: 'Fitter', workOrder: 'WO-1001', assemblyId: 'asm-1', taskId: 'task-1', category: 'Others', totalHours: '6', desc: 'Custom', status: 'present' as const, included: true },
+      { rowKey: '3', empId: 'e3', position: 'Grinder', workOrder: '', assemblyId: '', taskId: '', category: 'Cleaning', totalHours: '0', desc: '', status: 'absent' as const, included: true },
+      { rowKey: '4', empId: 'e4', position: 'Welder', workOrder: 'WO-2002', assemblyId: 'asm-2', taskId: 'task-2', category: 'Capping', totalHours: '4', desc: '', status: 'present' as const, included: false },
+    ];
+
+    it('never mutates unchecked or absent/leave rows when applying WO or 8h', () => {
+      const afterWo = applyBulkActionToDraftRows(baseRows, { type: 'workOrder', value: 'WO-1001' }, mockProjects);
+      expect(afterWo[0].workOrder).toBe('WO-1001');
+      // Row 2 already on WO-1001 preserves assembly & task
+      expect(afterWo[1].assemblyId).toBe('asm-1');
+      expect(afterWo[1].taskId).toBe('task-1');
+      // Absent row untouched
+      expect(afterWo[2].workOrder).toBe('');
+      // Unchecked row untouched
+      expect(afterWo[3].workOrder).toBe('WO-2002');
+
+      const afterHrs = applyBulkActionToDraftRows(afterWo, { type: 'totalHours', value: '8' }, mockProjects);
+      expect(afterHrs[0].totalHours).toBe('8');
+      expect(afterHrs[1].totalHours).toBe('8');
+      expect(afterHrs[2].totalHours).toBe('0');
+      expect(afterHrs[3].totalHours).toBe('4');
+    });
+
+    it('supports onlyEmpty mode, desc bulk note, and autoCategory by role', () => {
+      const onlyEmptyWo = applyBulkActionToDraftRows(
+        baseRows,
+        { type: 'workOrder', value: 'WO-2002' },
+        mockProjects,
+        { onlyEmpty: true }
+      );
+      expect(onlyEmptyWo[0].workOrder).toBe('WO-2002');
+      expect(onlyEmptyWo[1].workOrder).toBe('WO-1001'); // already filled, preserved
+
+      const autoCat = applyBulkActionToDraftRows(baseRows, { type: 'autoCategory' }, mockProjects);
+      expect(autoCat[0].category).toBe('Root Pass'); // Welder default
+      expect(autoCat[1].category).toBe('Fit-Up'); // Fitter default
+      expect(autoCat[2].category).toBe('Cleaning'); // Absent untouched
+      expect(autoCat[3].category).toBe('Capping'); // Unchecked untouched
+
+      const withNote = applyBulkActionToDraftRows(
+        baseRows,
+        { type: 'desc', value: 'Shift Pagi' },
+        mockProjects,
+        { onlyEmpty: true }
+      );
+      expect(withNote[0].desc).toBe('Shift Pagi');
+      expect(withNote[1].desc).toBe('Custom');
+      expect(withNote[2].desc).toBe('');
+    });
+
+    it('only applies assemblyId to checked active rows belonging to targetProject', () => {
+      const rows = [
+        { ...baseRows[0], workOrder: 'WO-1001' },
+        { ...baseRows[3], included: true }, // WO-2002
+      ];
+      const afterAsm = applyBulkActionToDraftRows(
+        rows,
+        { type: 'assemblyId', value: 'asm-1', targetProject: mockProjects[0] },
+        mockProjects
+      );
+      expect(afterAsm[0].assemblyId).toBe('asm-1');
+      expect(afterAsm[1].assemblyId).toBe('asm-2'); // unchanged because different WO
+    });
+  });
+
+  describe('computeTimesheetModalSummary', () => {
+    it('computes crew statuses and per-employee 8h regular/OT split across split rows', () => {
+      const summary = computeTimesheetModalSummary([
+        { empId: 'e1', workOrder: 'WO-1001', totalHours: '6', status: 'present', included: true },
+        { empId: 'e1', workOrder: 'WO-2002', totalHours: '4', status: 'present', included: true }, // 10h => 8 reg + 2 OT
+        { empId: 'e2', workOrder: 'WO-1001', totalHours: '13', status: 'late', included: true }, // 13h => 8 reg + 5 OT, overload
+        { empId: 'e3', workOrder: '', totalHours: '0', status: 'absent', included: true },
+        { empId: 'e4', workOrder: '', totalHours: '', status: 'present', included: true }, // blank/unlogged
+      ]);
+
+      expect(summary).toEqual({
+        totalEmployees: 4,
+        presentCount: 1,
+        lateCount: 1,
+        absentLeaveCount: 1,
+        unloggedCount: 1,
+        totalHours: 23,
+        regularHours: 16,
+        overtimeHours: 7,
+        overloadCount: 1,
+      });
+    });
+  });
+
+  describe('reconcileTimesheetBatch (split-row preservation & deletion sync)', () => {
+    it('deletes removed/replaced existing logs and never lets two new split rows overwrite each other', () => {
+      const existing: TimesheetEntry[] = [
+        { id: 'keep-1', date: '2026-11-24', empId: 'e9', empName: 'Zaki', workOrder: 'WO-1001', totalHours: 8, status: 'present' },
+        { id: 'del-split-2', date: '2026-11-24', empId: 'e1', empName: 'Budi', workOrder: 'WO-OLD', totalHours: 3, status: 'present' },
+      ];
+
+      let seq = 0;
+      const res = reconcileTimesheetBatch(
+        existing,
+        [
+          { empId: 'e1', empName: 'Budi', workOrder: 'WO-1001', assemblyId: 'asm-1', taskId: 'task-1', category: 'Fit-Up', totalHours: 5, status: 'present' },
+          { empId: 'e1', empName: 'Budi', workOrder: 'WO-1001', assemblyId: 'asm-1', taskId: 'task-1', category: 'Root Pass', totalHours: 4, status: 'present' },
+        ],
+        '2026-11-24',
+        { deletedIds: ['del-split-2'], generateId: () => `new-${++seq}` }
+      );
+
+      expect(res.removedIds).toEqual(['del-split-2']);
+      expect(res.nextTimesheets.find(t => t.id === 'del-split-2')).toBeUndefined();
+      expect(res.writtenItems).toHaveLength(2);
+      expect(res.nextTimesheets.filter(t => t.empId === 'e1')).toHaveLength(2);
+      expect(res.nextTimesheets.find(t => t.id === 'new-1')?.category).toBe('Fit-Up');
+      expect(res.nextTimesheets.find(t => t.id === 'new-2')?.category).toBe('Root Pass');
+    });
+
+    it('preserves two identical unkeyed split rows in the same batch without overwriting', () => {
+      let seq = 0;
+      const res = reconcileTimesheetBatch(
+        [],
+        [
+          { empId: 'e1', empName: 'Budi', workOrder: 'WO-1001', assemblyId: 'asm-1', taskId: 'task-1', category: 'Root Pass', totalHours: 4, status: 'present', desc: 'Morning' },
+          { empId: 'e1', empName: 'Budi', workOrder: 'WO-1001', assemblyId: 'asm-1', taskId: 'task-1', category: 'Root Pass', totalHours: 4, status: 'present', desc: 'Afternoon' },
+        ],
+        '2026-11-24',
+        { generateId: () => `new-${++seq}` }
+      );
+
+      expect(res.writtenItems).toHaveLength(2);
+      expect(res.nextTimesheets.map(t => t.desc)).toEqual(['Morning', 'Afternoon']);
+    });
+  });
 });
+

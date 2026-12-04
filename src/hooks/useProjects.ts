@@ -5,6 +5,7 @@ import { buildCopiedStructure, buildStructureFromBomTemplate } from '../utils/co
 import { useFirestore } from './useFirestore';
 import { propagateAllSchedules } from '../utils/projectUtils';
 import { useAppStore } from '../store';
+import { showToast } from '../components/Toast';
 
 export function useProjects(
   logActivity: (type: any, action: string, projId?: string, projName?: string, asmName?: string, task?: string, oldP?: number, newP?: number, details?: string) => void,
@@ -287,7 +288,10 @@ export function useProjects(
   };
 
   const saveProjectForm = () => {
-    if (!pName.trim()) return alert('Insert project name.');
+    if (!pName.trim()) {
+      showToast('Please enter a project name.', 'warning');
+      return;
+    }
     const wo = pWorkOrder.trim() || 'WO-' + uid().toUpperCase();
     const parsedBudget = pBudgetHours.trim() ? parseFloat(pBudgetHours) : undefined;
 
@@ -552,7 +556,7 @@ export function useProjects(
     });
 
     if (nonTargetProjects.length === 0) {
-      alert(`No other projects found to delete. Remaining projects have Work Order: ${targetWorkOrder}`);
+      showToast(`No other projects found to delete. Remaining projects have Work Order: ${targetWorkOrder}`, 'info');
       return;
     }
 
@@ -673,7 +677,10 @@ export function useProjects(
   };
 
   const saveAssemblyForm = () => {
-    if (!aName.trim()) return alert('Assembly name required.');
+    if (!aName.trim()) {
+      showToast('Assembly name is required.', 'warning');
+      return;
+    }
     const p = projects.find(x => x.id === targetAsmProjectId);
     if (!p) return;
     const parsedAsmBudget = aBudgetHours.trim() ? parseFloat(aBudgetHours) : undefined;
@@ -903,7 +910,10 @@ export function useProjects(
   const confirmCopyMultiplier = () => {
     const src = projects.find(x => x.id === copySourceId);
     if (!src) return;
-    if (!copyName.trim()) return alert('Name project copy.');
+    if (!copyName.trim()) {
+      showToast('Please enter a name for the cloned project.', 'warning');
+      return;
+    }
 
     const copiedProj: Project = {
       id: uid(),
@@ -927,7 +937,7 @@ export function useProjects(
     saveItem('projects', copiedProj);
     setCopyModalOpen(false);
     verifyMarkChanged();
-    alert('Project cloned!');
+    showToast('Project cloned successfully!', 'success');
   };
 
   const saveDependenciesHandler = (targetKey: string, preds: any[], succs: any[]) => {

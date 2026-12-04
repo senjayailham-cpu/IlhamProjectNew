@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Project, Dependency } from '../types';
 import { esc, getSequenceNumber } from '../utils/projectUtils';
 import { Link2, Trash2, Search, ChevronDown, Plus } from 'lucide-react';
+import { showToast } from './Toast';
 
 interface DepModalProps {
   isOpen: boolean;
@@ -126,19 +127,19 @@ export default function DepModal({
     const lagStr = isPred ? addPredLag : addSuccLag;
 
     if (!inputVal) {
-      alert('Please write a sequence number.');
+      showToast('Please enter a sequence number.', 'warning');
       return;
     }
 
     const matched = findRowBySeq(inputVal);
     if (!matched) {
-      alert(`No matching row found for sequence "${inputVal}". Please verify the project, sub-assembly, or task numbering.`);
+      showToast(`No matching row found for sequence "${inputVal}". Please verify the numbering.`, 'warning');
       return;
     }
 
     const target = matched.key;
     if (target === rowKey) {
-      alert('Cannot connect a task constraint to itself.');
+      showToast('Cannot connect a task constraint to itself.', 'warning');
       return;
     }
 
@@ -146,7 +147,7 @@ export default function DepModal({
     const targetArr = isPred ? preds : succs;
 
     if (targetArr.some(x => x.key === target)) {
-      alert('A dependency connection to this sequence number already exists.');
+      showToast('A dependency connection to this sequence number already exists.', 'warning');
       return;
     }
 

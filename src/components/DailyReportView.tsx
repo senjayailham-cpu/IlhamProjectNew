@@ -4,8 +4,6 @@ import { calcPct, esc } from '../utils/projectUtils';
 import { useAppStore, useUIStore } from '../store';
 import { FileText, Printer, Trash2, ArrowUp, ArrowDown, HelpCircle, Activity, TrendingUp, Users, Clock, BarChart2, FileCheck, AlertTriangle, Download, Loader2 } from 'lucide-react';
 import { downloadDailyReportPDF } from '../utils/dailyReportPdf';
-import { db } from '../services/firebase';
-import { collection, onSnapshot } from 'firebase/firestore';
 import {
   ResponsiveContainer,
   LineChart,
@@ -25,6 +23,8 @@ interface DailyReportViewProps {
   clearActivityLogs?: () => void;
   openPrintView?: () => void;
   timesheets?: TimesheetEntry[];
+  inspections?: InspectionRequest[];
+  problemReports?: ProblemReport[];
   orgSettings?: OrgSettings;
   currentUser?: User | null;
 }
@@ -55,6 +55,8 @@ export default function DailyReportView({
   clearActivityLogs = () => {},
   openPrintView = () => {},
   timesheets: propTimesheets,
+  inspections: propInspections,
+  problemReports: propProblemReports,
   orgSettings,
   currentUser: propCurrentUser
 }: DailyReportViewProps) {
@@ -63,6 +65,7 @@ export default function DailyReportView({
   const storeTimesheets = useAppStore((s) => s.timesheets);
   const storeInspections = useAppStore((s) => s.inspections);
   const storeProblemReports = useAppStore((s) => s.problemReports);
+  const storeCurrentUser = useAppStore((s) => s.currentUser);
 
   const storeReportDate = useUIStore((s) => s.reportDate);
   const storeSetReportDate = useUIStore((s) => s.setReportDate);
@@ -70,6 +73,8 @@ export default function DailyReportView({
   const projects = propProjects?.length ? propProjects : storeProjects;
   const activityLogs = propActivityLogs?.length ? propActivityLogs : storeActivityLogs;
   const timesheets = propTimesheets?.length ? propTimesheets : storeTimesheets;
+  const inspections = propInspections !== undefined ? propInspections : storeInspections;
+  const problemReports = propProblemReports !== undefined ? propProblemReports : storeProblemReports;
   const reportDate = propReportDate || storeReportDate;
   const setReportDate = propSetReportDate || storeSetReportDate;
 
@@ -78,10 +83,7 @@ export default function DailyReportView({
   const [attendanceMetric, setAttendanceMetric] = useState<'hours' | 'headcount'>('hours');
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
 
-  const [inspections, setInspections] = useState<InspectionRequest[]>([]);
-  const [problemReports, setProblemReports] = useState<ProblemReport[]>([]);
-
-  const activeUser = propCurrentUser || useAppStore((s) => s.currentUser);
+  const activeUser = propCurrentUser || storeCurrentUser;
 
   const handleDownloadPDF = async () => {
     try {
@@ -104,34 +106,6 @@ export default function DailyReportView({
       setIsGeneratingPdf(false);
     }
   };
-
-  useEffect(() => {
-    if (storeInspections.length > 0) setInspections(storeInspections);
-    if (storeProblemReports.length > 0) setProblemReports(storeProblemReports);
-  }, [storeInspections, storeProblemReports]);
-
-  useEffect(() => {
-    const unsubInspections = onSnapshot(collection(db, 'inspections'), (snapshot) => {
-      const list: InspectionRequest[] = [];
-      snapshot.forEach((doc) => {
-        list.push({ id: doc.id, ...doc.data() } as InspectionRequest);
-      });
-      setInspections(list);
-    });
-
-    const unsubProblems = onSnapshot(collection(db, 'problemReports'), (snapshot) => {
-      const list: ProblemReport[] = [];
-      snapshot.forEach((doc) => {
-        list.push({ id: doc.id, ...doc.data() } as ProblemReport);
-      });
-      setProblemReports(list);
-    });
-
-    return () => {
-      unsubInspections();
-      unsubProblems();
-    };
-  }, []);
 
   const shiftDate = (d: number) => {
     const dt = new Date(reportDate + 'T12:00:00');
@@ -754,7 +728,7 @@ export default function DailyReportView({
                     content={({ active, payload, label }) => {
                       if (active && payload && payload.length) {
                         return (
-                          <div className="bg-base-surface border border-base-border p-3 rounded-xl shadow-modal text-xs space-y-2 font-bold border-l-4 border-l-base-accent">
+                          <div className="bg-base-surface border border-base-border p-3 rounded-xl shadow-modal text-xs space-y-2 font-bold">
                             <p className="text-base-text border-b border-base-border/50 pb-1 font-condensed tracking-wider uppercase">{label}</p>
                             <div className="flex items-center justify-between gap-4">
                               <span className="flex items-center gap-1.5 text-base-blue">
@@ -856,7 +830,7 @@ export default function DailyReportView({
                         {/* Added progress highlight segment */}
                         {projectDelta > 0 && (
                           <div 
-                            className="absolute top-0 h-full bg-emerald-500 animate-pulse" 
+                            className="absolute top-0 h-full bg-emerald-500" 
                             style={{ left: `${beforePct}%`, width: `${projectDelta}%` }} 
                           />
                         )}
@@ -1160,7 +1134,7 @@ export default function DailyReportView({
                             <span className={`px-2 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider flex items-center gap-1 ${
                               isResolved 
                                 ? 'bg-emerald-500/10 text-emerald-500' 
-                                : 'bg-red-500/10 text-red-500 animate-pulse'
+                                : 'bg-red-500/10 text-red-500'
                             }`}>
                               {isResolved ? '✓ Resolved' : '● Open'}
                             </span>

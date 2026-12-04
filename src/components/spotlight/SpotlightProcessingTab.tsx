@@ -11,6 +11,7 @@ import {
 } from '../../types';
 import ConfirmDialog from '../common/ConfirmDialog';
 import { computeAssemblyMaterialReadiness } from '../../utils/materialPipelineUtils';
+import { showToast } from '../Toast';
 import {
   Plus,
   Trash2,
@@ -257,7 +258,7 @@ export function SpotlightProcessingTab({
   const handleQuickAddSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!formMaterialName.trim() || formQty <= 0) {
-      alert('Please fill out the material name and quantity.');
+      showToast('Please fill out the material name and quantity.', 'warning');
       return;
     }
 

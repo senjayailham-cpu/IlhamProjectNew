@@ -12,6 +12,7 @@ import {
   ProcessingStageKey,
   ProcessingStage
 } from '../types';
+import { showToast } from './Toast';
 import {
   Scan,
   AlertTriangle,
@@ -475,11 +476,11 @@ export const MaterialProcessingKiosk: React.FC<MaterialProcessingKioskProps> = (
         setCurrentStep(3);
       } else {
         const err = await res.json();
-        alert(`Failed to save log: ${err?.error || 'Unknown error'}`);
+        showToast(`Failed to save log: ${err?.error || 'Unknown error'}`, 'error');
       }
     } catch (err: any) {
       console.error('Submit log error:', err);
-      alert('Network or server error while submitting cutting log.');
+      showToast('Network or server error while submitting cutting log.', 'error');
     } finally {
       setIsSubmittingLog(false);
     }
