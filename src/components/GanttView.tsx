@@ -16,7 +16,6 @@ import {
   addDaysToLocalDate, 
   parseLocalDate 
 } from './useGanttRows';
-import { runP6ScheduleF9 } from '../utils/cpmEngine';
 import { 
   GanttGrid, 
   getCompanyColorClass, 
@@ -68,8 +67,7 @@ import {
   Scan,
   FileSpreadsheet,
   SlidersHorizontal,
-  Play,
-  Bookmark,
+  TrendingUp,
   CheckSquare
 } from 'lucide-react';
 import { highlightText } from '../utils/helpers';
@@ -606,8 +604,6 @@ export default function GanttView({
   const [customPixelsPerDay, setCustomPixelsPerDay] = useState<number | null>(null);
   const skipNextZoomAutoScrollRef = useRef<boolean>(false);
   const pendingZoomScrollRef = useRef<{ anchorTimeMs: number; viewportOffsetX: number } | null>(null);
-  const [showArrows, setShowArrows] = useState<boolean>(true);
-  const [showProgress, setShowProgress] = useState<boolean>(true);
   const [showCriticalPath, setShowCriticalPath] = useState<boolean>(false);
   const [showSCurve, setShowSCurve] = useState<boolean>(() =>
     prefs?.ganttShowSCurve ?? (localStorage.getItem('gantt_showSCurve') === 'true')
@@ -681,7 +677,7 @@ export default function GanttView({
   const [showResourceLoad, setShowResourceLoad] = useState<boolean>(() => {
     if (prefs?.ganttShowResourceLoad !== undefined) return prefs.ganttShowResourceLoad;
     const saved = localStorage.getItem('gantt_showResourceLoad');
-    return saved !== null ? saved === 'true' : true;
+    return saved !== null ? saved === 'true' : false;
   });
 
   const handleSetShowResourceLoad = (val: boolean) => {
@@ -708,10 +704,6 @@ export default function GanttView({
     x: number;
     y: number;
   } | null>(null);
-
-  useEffect(() => {
-    localStorage.setItem('gantt_showResourceLoad', String(showResourceLoad));
-  }, [showResourceLoad]);
 
   // ── SMART SCHEDULE ENGINE (DRY-RUN PREVIEW + APPLY) ──
   interface SmartSchedulePreviewItem {
@@ -849,17 +841,6 @@ export default function GanttView({
     }, 4000);
   };
 
-  // ── ORACLE PRIMAVERA P6 SCHEDULE (F9) ENGINE ──
-  const [p6ModalData, setP6ModalData] = useState<{
-    isOpen: boolean;
-    dataDate: string;
-    totalTasks: number;
-    criticalCount: number;
-    longestPath: number;
-    shiftedCount: number;
-    hasLoops: boolean;
-  } | null>(null);
-
   const [baselineConfirm, setBaselineConfirm] = useState<{
     isOpen: boolean;
     title: string;
@@ -868,47 +849,6 @@ export default function GanttView({
     tone: 'primary' | 'danger';
     onConfirm: () => void;
   } | null>(null);
-
-  const handleRunP6Schedule = () => {
-    if (!onUpdateProject || projectsList.length === 0) return;
-
-    let overallTotalTasks = 0;
-    let overallCriticalCount = 0;
-    let overallLongestPath = 0;
-    let overallShiftedCount = 0;
-    let anyLoops = false;
-
-    projectsList.forEach(proj => {
-      const { updatedProject, cpmResult, shiftedCount } = runP6ScheduleF9(proj);
-      overallTotalTasks += cpmResult.totalTaskCount;
-      overallCriticalCount += cpmResult.criticalCount;
-      overallLongestPath = Math.max(overallLongestPath, cpmResult.longestPathDuration);
-      overallShiftedCount += shiftedCount;
-      if (cpmResult.hasLoops) anyLoops = true;
-      if (shiftedCount > 0) {
-        onUpdateProject(updatedProject);
-      }
-    });
-
-    const dataDateStr = new Date().toISOString().slice(0, 10);
-    setP6ModalData({
-      isOpen: true,
-      dataDate: dataDateStr,
-      totalTasks: overallTotalTasks,
-      criticalCount: overallCriticalCount,
-      longestPath: overallLongestPath,
-      shiftedCount: overallShiftedCount,
-      hasLoops: anyLoops
-    });
-
-    // Automatically enable critical path highlighting so user immediately sees the critical chain in red
-    setShowCriticalPath(true);
-
-    setToastMsg(
-      `Primavera P6 Schedule (F9) Complete: Data Date ${dataDateStr} | ${overallCriticalCount} Critical Activities (TF: 0d) | ${overallShiftedCount} Schedules Updated.`
-    );
-    setTimeout(() => setToastMsg(null), 5000);
-  };
 
   const [quickAddTarget, setQuickAddTarget] = useState<{
     projectId: string;
@@ -923,13 +863,10 @@ export default function GanttView({
   const [quickAddAssigned, setQuickAddAssigned] = useState<string>('');
   const [quickAddBudgetHours, setQuickAddBudgetHours] = useState<string>('');
 
-  // Global F9 keyboard shortcut for P6 Run Schedule & Escape modal dismissal
+  // Global Escape modal dismissal
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'F9') {
-        e.preventDefault();
-        handleRunP6Schedule();
-      } else if (e.key === 'Escape') {
+      if (e.key === 'Escape') {
         if (quickAddTarget) {
           setQuickAddTarget(null);
         } else if (smartSchedulePreview) {
@@ -939,18 +876,14 @@ export default function GanttView({
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [projectsList, onUpdateProject, smartSchedulePreview, quickAddTarget]);
+  }, [smartSchedulePreview, quickAddTarget]);
 
   // Export State and Refs
   const [isExporting, setIsExporting] = useState<boolean>(false);
   const [isExportDropdownOpen, setIsExportDropdownOpen] = useState<boolean>(false);
-  const [isPrefsDropdownOpen, setIsPrefsDropdownOpen] = useState<boolean>(false);
-  const [isPresetDropdownOpen, setIsPresetDropdownOpen] = useState<boolean>(false);
   const [isFilterDrawerOpen, setIsFilterDrawerOpen] = useState<boolean>(false);
   const [exportAlignRight, setExportAlignRight] = useState<boolean>(false);
-  const [prefsAlignRight, setPrefsAlignRight] = useState<boolean>(false);
   const [baselineAlignRight, setBaselineAlignRight] = useState<boolean>(false);
-  const [presetAlignRight, setPresetAlignRight] = useState<boolean>(false);
   const [activePresetId, setActivePresetId] = useState<GanttViewPresetId | null>(null);
   const [selectedTaskIds, setSelectedTaskIds] = useState<Set<string>>(new Set());
   const lastSelectedTaskIdRef = useRef<string | null>(null);
@@ -963,9 +896,7 @@ export default function GanttView({
   const [isTouchDragging, setIsTouchDragging] = useState<boolean>(false);
   const ganttWorkspaceRef = useRef<HTMLDivElement>(null);
   const exportDropdownRef = useRef<HTMLDivElement>(null);
-  const prefsDropdownRef = useRef<HTMLDivElement>(null);
   const baselineDropdownRef = useRef<HTMLDivElement>(null);
-  const presetDropdownRef = useRef<HTMLDivElement>(null);
 
   const shouldAlignMenuRight = (el: HTMLElement | null, menuWidthPx: number): boolean => {
     if (!el || typeof window === 'undefined') return false;
@@ -986,14 +917,8 @@ export default function GanttView({
       if (exportDropdownRef.current && !exportDropdownRef.current.contains(event.target as Node)) {
         setIsExportDropdownOpen(false);
       }
-      if (prefsDropdownRef.current && !prefsDropdownRef.current.contains(event.target as Node)) {
-        setIsPrefsDropdownOpen(false);
-      }
       if (baselineDropdownRef.current && !baselineDropdownRef.current.contains(event.target as Node)) {
         setShowBaselineMenu(false);
-      }
-      if (presetDropdownRef.current && !presetDropdownRef.current.contains(event.target as Node)) {
-        setIsPresetDropdownOpen(false);
       }
     }
     document.addEventListener('mousedown', handleClickOutside);
@@ -1039,7 +964,7 @@ export default function GanttView({
       const downloadName = projectsList.length === 1 && projectsList[0] ? projectsList[0].name : 'Projects';
       const dataUrl = canvas.toDataURL('image/png');
       const link = document.createElement('a');
-      link.download = `gantt_${downloadName || 'project'}_${new Date().toISOString().slice(0, 10)}.png`;
+      link.download = `gantt_${downloadName || 'project'}_${getLocalDateStr()}.png`;
       link.href = dataUrl;
       link.click();
     } catch (error) {
@@ -1104,7 +1029,7 @@ export default function GanttView({
 
       // Determine how many pages wide the content is
       const numPages = Math.ceil(imgRenderWidth / usableWidth);
-      const date = new Date().toISOString().slice(0, 10);
+      const date = getLocalDateStr();
       const rangeStr = `${pStart || '—'} to ${pDue || '—'}`;
       const downloadName = projectsList.length === 1 && projectsList[0] ? projectsList[0].name : 'Projects';
 
@@ -1560,7 +1485,7 @@ export default function GanttView({
       });
     });
 
-    let start = overallMinDate ? formatLocalDate(overallMinDate) : new Date().toISOString().slice(0, 10);
+    let start = overallMinDate ? formatLocalDate(overallMinDate) : getLocalDateStr();
     let due = overallMaxDate ? formatLocalDate(overallMaxDate) : '';
     if (!due) {
       const d = parseLocalDate(start);
@@ -3575,7 +3500,6 @@ export default function GanttView({
 
   // Generate SVG dependency path lines
   const arrows = useMemo(() => {
-    if (!showArrows) return [];
     const list: {
       id: string;
       sourceRowId: string;
@@ -3690,7 +3614,7 @@ export default function GanttView({
     });
 
     return list;
-  }, [rows, rowIndexMap, timelineStart, pixelsPerDay, showArrows, criticalPathIds, dependencyViolationsMap, startIndex, endIndex, isExporting]);
+  }, [rows, rowIndexMap, timelineStart, pixelsPerDay, criticalPathIds, dependencyViolationsMap, startIndex, endIndex, isExporting]);
 
   const handleMouseEnter = (row: GanttRow, event: React.MouseEvent) => {
     if (isTouchDragging) return;
@@ -3739,7 +3663,7 @@ export default function GanttView({
   const colPctWidth = 64;
   const colStatusWidth = 100;
   const totalTableWidth = colWbsWidth + colNameWidth + colDurWidth + colBaseDurWidth
-    + 75 + 52 + 52 + 74 // Act ID, OD, RD, Total Float in default layout
+    + 75 + 52 + 74 // Act ID, RD, Total Float in default layout
     + (showHoursTracking ? (colPlanHrsWidth + colActHrsWidth + colVarianceWidth) : 0)
     + (showBaseline ? (colBaseStartWidth + colBaseFinishWidth) : 0)
     + (activeTab === 'lookahead' ? (colCrewWidth + colCompanyWidth + colAssigneeWidth) : 0)
@@ -3756,7 +3680,6 @@ export default function GanttView({
   // ── SAVED VIEW PRESETS ──
   const applyViewPreset = (presetId: GanttViewPresetId) => {
     setActivePresetId(presetId);
-    setIsPresetDropdownOpen(false);
     if (presetId === 'standard') {
       setActiveTab('gantt');
       setStatusFilter('all');
@@ -3766,7 +3689,7 @@ export default function GanttView({
       handleSetShowBaseline(true);
       setShowHoursTracking(true);
       handleSetShowHoursTracking(true);
-      handleSetShowResourceLoad(true);
+      handleSetShowResourceLoad(false);
       handleSetShowSCurve(false);
       setShowAnalysisToolbar(true);
       localStorage.setItem('gantt_showAnalysisToolbar', 'true');
@@ -4305,71 +4228,6 @@ export default function GanttView({
 
           {/* Global Actions kept inline right next to primary controls (never stranded far-right on ultrawide screens) */}
           <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-            {/* Saved View Presets Dropdown */}
-            <div className="relative shrink-0" ref={presetDropdownRef}>
-              <button
-                type="button"
-                onClick={() => {
-                  setPresetAlignRight(shouldAlignMenuRight(presetDropdownRef.current, 230));
-                  setIsPresetDropdownOpen(prev => !prev);
-                  setIsExportDropdownOpen(false);
-                  setIsPrefsDropdownOpen(false);
-                  setShowBaselineMenu(false);
-                }}
-                className={`flex items-center gap-1 px-2.5 rounded-lg border transition-all cursor-pointer font-condensed font-extrabold uppercase tracking-wider text-[10px] h-[32px] whitespace-nowrap shrink-0 ${
-                  activePresetId
-                    ? 'bg-base-accent/15 border-base-accent/50 text-base-accent'
-                    : 'bg-base-surface border-base-border text-base-text hover:bg-base-surface2 hover:border-base-accent/50'
-                }`}
-                title="Apply a Gantt view preset in 1 click"
-              >
-                <Bookmark className="h-3.5 w-3.5 shrink-0" />
-                <span>
-                  {activePresetId === 'delay-review'
-                    ? 'Delay Review'
-                    : activePresetId === 'weekly-meeting'
-                      ? 'Weekly Meeting'
-                      : activePresetId === 'compact'
-                        ? 'Compact'
-                        : activePresetId === 'standard'
-                          ? 'Standard'
-                          : 'Presets'}
-                </span>
-                <ChevronDown className="h-3 w-3 shrink-0" />
-              </button>
-              {isPresetDropdownOpen && (
-                <div className={`absolute ${presetAlignRight ? 'right-0' : 'left-0'} top-full mt-1.5 w-60 bg-base-surface border border-base-border rounded-xl shadow-xl p-1.5 z-[160] space-y-1 font-sans`}>
-                  <div className="px-2 py-1 text-[10px] font-condensed font-extrabold uppercase tracking-widest text-base-muted border-b border-base-border/60">
-                    Quick View Presets
-                  </div>
-                  {([
-                    { id: 'standard', label: 'Standard', desc: 'Default workspace + baseline' },
-                    { id: 'delay-review', label: 'Delay Review', desc: 'Overdue tasks + Critical Path' },
-                    { id: 'weekly-meeting', label: 'Weekly Meeting', desc: '2-week Lookahead + Resources' },
-                    { id: 'compact', label: 'Compact', desc: 'Hide analysis bar & extra layers' },
-                  ] as const).map((preset) => (
-                    <button
-                      key={preset.id}
-                      type="button"
-                      onClick={() => applyViewPreset(preset.id)}
-                      className={`w-full text-left px-2.5 py-1.5 rounded-lg transition-colors cursor-pointer ${
-                        activePresetId === preset.id
-                          ? 'bg-base-accent text-white'
-                          : 'hover:bg-base-surface2 text-base-text'
-                      }`}
-                    >
-                      <div className="text-xs font-condensed font-extrabold uppercase tracking-wide">
-                        {preset.label}
-                      </div>
-                      <div className={`text-[10px] ${activePresetId === preset.id ? 'text-white/80' : 'text-base-muted'}`}>
-                        {preset.desc}
-                      </div>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-
             <button
               type="button"
               onClick={() => setIsFilterDrawerOpen(true)}
@@ -4418,9 +4276,7 @@ export default function GanttView({
                 onClick={() => {
                   setExportAlignRight(shouldAlignMenuRight(exportDropdownRef.current, 180));
                   setIsExportDropdownOpen(prev => !prev);
-                  setIsPrefsDropdownOpen(false);
                   setShowBaselineMenu(false);
-                  setIsPresetDropdownOpen(false);
                 }}
                 disabled={isExporting}
                 className="flex items-center gap-1 px-2.5 rounded-lg border border-base-border bg-base-surface font-condensed font-bold uppercase tracking-wider text-[10px] text-base-muted2 hover:text-base-text hover:bg-base-surface2 transition-colors cursor-pointer h-[32px] whitespace-nowrap shrink-0"
@@ -4541,16 +4397,6 @@ export default function GanttView({
                   <span>Smart Schedule</span>
                 </button>
 
-                <button
-                  type="button"
-                  onClick={handleRunP6Schedule}
-                  className="flex items-center gap-1 px-2 h-[28px] rounded-md bg-sky-500/10 hover:bg-sky-500/20 text-sky-700 dark:text-sky-300 border border-sky-500/35 transition-all cursor-pointer font-extrabold uppercase tracking-wider text-[10px] font-condensed whitespace-nowrap shrink-0 active:scale-95"
-                  title="Recalculate CPM network & Critical Path (Shortcut: F9)"
-                >
-                  <Play className="h-3 w-3 fill-current shrink-0" />
-                  <span>Run CPM (F9)</span>
-                </button>
-
                 <div className="w-[1px] h-4 bg-base-border mx-0.5 shrink-0" />
 
                 <button
@@ -4630,9 +4476,7 @@ export default function GanttView({
                       onClick={() => {
                         setBaselineAlignRight(shouldAlignMenuRight(baselineDropdownRef.current, 290));
                         setShowBaselineMenu(prev => !prev);
-                        setIsPrefsDropdownOpen(false);
                         setIsExportDropdownOpen(false);
-                        setIsPresetDropdownOpen(false);
                       }}
                       className="flex items-center gap-1 px-2.5 rounded-lg border border-base-border bg-base-surface text-base-text hover:bg-base-accent/10 hover:border-base-accent/50 hover:text-base-accent transition-all cursor-pointer font-extrabold uppercase tracking-wider text-[10px] font-condensed whitespace-nowrap shrink-0 h-[30px]"
                       title="Manage Baseline Schedule (Lock, Edit, Shift, or Reset)"
@@ -4797,10 +4641,25 @@ export default function GanttView({
                 <Users className="h-3.5 w-3.5 shrink-0" />
                 <span>Resource Load</span>
                 {resourceLoadData && resourceLoadData.totalOverloadedEmployees > 0 && (
-                  <span className="bg-red-500 text-white text-[9px] px-1.5 py-0.2 rounded-full font-mono font-black tabular-nums animate-pulse">
+                  <span className="bg-red-500 text-white text-[9px] px-1.5 py-0.2 rounded-full font-mono font-black tabular-nums">
                     {resourceLoadData.totalOverloadedEmployees}
                   </span>
                 )}
+              </button>
+
+              {/* S-Curve Overlay Button */}
+              <button
+                type="button"
+                onClick={() => handleSetShowSCurve(!showSCurve)}
+                className={`flex items-center gap-1.5 px-2.5 rounded-lg border transition-all cursor-pointer font-extrabold uppercase tracking-wider text-[10px] font-condensed whitespace-nowrap shrink-0 h-[30px] ${
+                  showSCurve
+                    ? 'bg-base-accent text-base-accent-fg border-base-accent shadow-xs'
+                    : 'bg-base-surface border-base-border text-base-muted hover:text-base-accent hover:border-base-accent/50'
+                }`}
+                title="Toggle Plan vs Actual S-Curve overlay"
+              >
+                <TrendingUp className="h-3.5 w-3.5 shrink-0" />
+                <span>S-Curve</span>
               </button>
 
               {/* Conflict Alert Button (when conflicts exist) */}
@@ -4820,116 +4679,13 @@ export default function GanttView({
                       }
                     }
                   }}
-                  className="flex items-center gap-1.5 px-2.5 rounded-lg bg-red-500/15 hover:bg-red-500/25 text-red-600 dark:text-red-400 border border-red-500/50 shadow-xs transition-all cursor-pointer font-extrabold uppercase tracking-wider text-[10px] font-condensed whitespace-nowrap shrink-0 h-[30px] animate-pulse"
+                  className="flex items-center gap-1.5 px-2.5 rounded-lg bg-red-500/15 hover:bg-red-500/25 text-red-600 dark:text-red-400 border border-red-500/50 shadow-xs transition-all cursor-pointer font-extrabold uppercase tracking-wider text-[10px] font-condensed whitespace-nowrap shrink-0 h-[30px]"
                   title={`${totalDependencyConflictsCount} tasks have dependency schedule conflicts. Click to jump to the first conflict.`}
                 >
                   <AlertTriangle className="h-3.5 w-3.5 text-red-500 shrink-0" />
                   <span>{totalDependencyConflictsCount} Conflicts</span>
                 </button>
               )}
-
-              {/* Display Layers Dropdown */}
-              <div className="relative shrink-0" ref={prefsDropdownRef}>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPrefsAlignRight(shouldAlignMenuRight(prefsDropdownRef.current, 230));
-                    setIsPrefsDropdownOpen(prev => !prev);
-                    setShowBaselineMenu(false);
-                    setIsExportDropdownOpen(false);
-                    setIsPresetDropdownOpen(false);
-                  }}
-                  className="flex items-center gap-1.5 px-2.5 rounded-lg border border-base-border bg-base-surface hover:bg-base-surface2 transition-all cursor-pointer font-bold uppercase tracking-wider text-[10px] font-condensed text-base-muted2 hover:text-base-text h-[30px] whitespace-nowrap shrink-0"
-                  title="Configure Gantt display layers (Arrows, Progress, S-Curve, etc.)"
-                >
-                  <Layers className="h-3.5 w-3.5 shrink-0" />
-                  <span>Layers</span>
-                  <ChevronDown className="h-3 w-3 shrink-0" />
-                </button>
-                {isPrefsDropdownOpen && (
-                  <div className={`absolute ${prefsAlignRight ? 'right-0' : 'left-0'} top-full mt-1.5 w-56 bg-base-surface border border-base-border rounded-xl shadow-xl p-3.5 z-[160] space-y-2.5 font-sans`}>
-                    <div className="text-[10px] font-condensed font-extrabold uppercase tracking-widest text-base-muted pb-1 border-b border-base-border/50">
-                      Gantt Display Layers
-                    </div>
-
-                    <label className="flex items-center justify-between cursor-pointer group py-0.5">
-                      <span className="text-xs font-semibold text-base-muted2 group-hover:text-base-text transition-colors">Dependency Arrows</span>
-                      <input
-                        type="checkbox"
-                        checked={showArrows}
-                        onChange={e => setShowArrows(e.target.checked)}
-                        className="h-3.5 w-3.5 accent-base-accent border-base-border rounded cursor-pointer"
-                      />
-                    </label>
-
-                    <label className="flex items-center justify-between cursor-pointer group py-0.5">
-                      <span className="text-xs font-semibold text-base-muted2 group-hover:text-base-text transition-colors">Progress Bars (%)</span>
-                      <input
-                        type="checkbox"
-                        checked={showProgress}
-                        onChange={e => setShowProgress(e.target.checked)}
-                        className="h-3.5 w-3.5 accent-base-accent border-base-border rounded cursor-pointer"
-                      />
-                    </label>
-
-                    <label className="flex items-center justify-between cursor-pointer group py-0.5">
-                      <span className="text-xs font-semibold text-base-muted2 group-hover:text-base-text transition-colors">Critical Path</span>
-                      <input
-                        type="checkbox"
-                        checked={showCriticalPath}
-                        onChange={e => setShowCriticalPath(e.target.checked)}
-                        className="h-3.5 w-3.5 accent-base-accent border-base-border rounded cursor-pointer"
-                      />
-                    </label>
-
-                    <label className="flex items-center justify-between cursor-pointer group py-0.5">
-                      <span className="text-xs font-semibold text-base-muted2 group-hover:text-base-text transition-colors">S-Curve</span>
-                      <input
-                        type="checkbox"
-                        checked={showSCurve}
-                        onChange={e => handleSetShowSCurve(e.target.checked)}
-                        className="h-3.5 w-3.5 accent-base-accent border-base-border rounded cursor-pointer"
-                      />
-                    </label>
-
-                    <label className="flex items-center justify-between cursor-pointer group py-0.5">
-                      <span className="text-xs font-semibold text-base-muted2 group-hover:text-base-text transition-colors">Resource Load</span>
-                      <input
-                        type="checkbox"
-                        checked={showResourceLoad}
-                        onChange={e => handleSetShowResourceLoad(e.target.checked)}
-                        className="h-3.5 w-3.5 accent-base-accent border-base-border rounded cursor-pointer"
-                      />
-                    </label>
-
-                    <label className="flex items-center justify-between cursor-pointer group py-0.5">
-                      <div className="flex flex-col">
-                        <span className="text-xs font-semibold text-base-muted2 group-hover:text-base-text transition-colors">Plan vs Actual Hours</span>
-                        <span className="text-[8.5px] text-base-muted font-mono">Timesheet Integration</span>
-                      </div>
-                      <input
-                        type="checkbox"
-                        checked={showHoursTracking}
-                        onChange={e => handleSetShowHoursTracking(e.target.checked)}
-                        className="h-3.5 w-3.5 accent-blue-600 border-base-border rounded cursor-pointer"
-                      />
-                    </label>
-
-                    <label className="flex items-center justify-between cursor-pointer group py-0.5">
-                      <div className="flex flex-col">
-                        <span className="text-xs font-semibold text-base-muted2 group-hover:text-base-text transition-colors">Show Baseline</span>
-                        <span className="text-[8.5px] text-base-muted font-mono">Planned Target vs Actual</span>
-                      </div>
-                      <input
-                        type="checkbox"
-                        checked={showBaseline}
-                        onChange={e => handleSetShowBaseline(e.target.checked)}
-                        className="h-3.5 w-3.5 accent-slate-600 border-base-border rounded cursor-pointer"
-                      />
-                    </label>
-                  </div>
-                )}
-              </div>
             </div>
           </div>
         )}
@@ -4958,7 +4714,7 @@ export default function GanttView({
         <div className="flex flex-wrap items-center justify-start gap-3 px-3 py-1.5 bg-base-red-dim/20 border border-base-border rounded-lg mb-1.5 text-xs select-none shrink-0">
           <div className="flex flex-wrap items-center gap-3 text-base-text">
             <span className="font-condensed font-extrabold text-base-red uppercase tracking-wider flex items-center gap-1.5 shrink-0">
-              <span className="w-1.5 h-1.5 rounded-full bg-base-red animate-pulse" />
+              <span className="w-1.5 h-1.5 rounded-full bg-base-red" />
               Critical Path Summary
             </span>
             <div className="hidden sm:block w-[1px] h-3 bg-base-border" />
@@ -4992,10 +4748,22 @@ export default function GanttView({
       {/* Gantt Legend & Hours Summary (left-grouped so hours summary stays in sight on ultrawide monitors) */}
       <div className="flex flex-wrap items-center justify-start gap-x-4 gap-y-1.5 px-3 py-1.5 bg-base-surface/60 border border-base-border/70 rounded-lg mb-1.5 text-[11px] font-medium text-base-muted2 select-none shrink-0">
         <div className="flex flex-wrap items-center gap-3">
-          <span className="flex items-center gap-1"><span className="text-[10px]">🔴</span> Critical Path</span>
-          <span className="flex items-center gap-1"><span className="text-[10px]">🔵</span> On Track</span>
-          <span className="flex items-center gap-1"><span className="text-[10px]">🟡</span> Overdue</span>
-          <span className="flex items-center gap-1"><span className="text-[10px]">🟢</span> Completed</span>
+          <span className="flex items-center gap-1.5">
+            <span className="inline-block w-3 h-2 rounded-xs bg-red-600" />
+            <span>Critical Path</span>
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="inline-block w-3 h-2 rounded-xs bg-emerald-600" />
+            <span>On Track / Done</span>
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="inline-block w-3 h-2 rounded-xs bg-rose-700" />
+            <span>Overdue</span>
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="inline-block w-2 h-2 rotate-45 bg-amber-400 border border-amber-600" />
+            <span>Milestone</span>
+          </span>
           {showBaseline && (
             <span className="flex items-center gap-1.5">
               <span className="inline-block w-3.5 h-2 rounded-xs bg-slate-400/60 dark:bg-slate-500/60 border border-slate-500/80 shadow-2xs" />
@@ -5151,14 +4919,8 @@ export default function GanttView({
           colNameWidth={colNameWidth}
           colDurWidth={colDurWidth}
           colBaseDurWidth={colBaseDurWidth}
-          colOdWidth={52}
           colRdWidth={52}
           colTotalFloatWidth={74}
-          colFreeFloatWidth={70}
-          colEarlyStartWidth={88}
-          colEarlyFinishWidth={88}
-          colLateStartWidth={88}
-          colLateFinishWidth={88}
           colPlanHrsWidth={colPlanHrsWidth}
           colActHrsWidth={colActHrsWidth}
           colVarianceWidth={colVarianceWidth}
@@ -5320,7 +5082,7 @@ export default function GanttView({
           criticalPathIds={criticalPathIds}
           criticalAssemblyIds={criticalAssemblyIds}
           cascadedTaskIds={cascadedTaskIds}
-          showProgress={showProgress}
+          showProgress={true}
           showHoursTracking={showHoursTracking}
           dependencyViolationsMap={dependencyViolationsMap}
           handleMouseEnter={handleMouseEnter}
@@ -5585,23 +5347,6 @@ export default function GanttView({
           </div>
         )}
 
-        {/* FLOATING ACTION BUTTON (FAB) — Opens Consolidated 'View & Filter' Drawer */}
-        <button
-          type="button"
-          data-export-hide="true"
-          onClick={() => setIsFilterDrawerOpen(true)}
-          className="fixed bottom-20 md:bottom-6 right-5 z-[220] flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-base-accent hover:bg-base-accent2 text-base-accent-fg shadow-xl border border-base-border/20 font-condensed font-extrabold uppercase tracking-wider text-xs cursor-pointer transition-all active:scale-95 print:hidden whitespace-nowrap"
-          title="Open Gantt View & Filter panel (Quick access to all controls on any screen size)"
-        >
-          <SlidersHorizontal className="h-4 w-4 shrink-0" />
-          <span>View & Filter</span>
-          {(isFilterActive || activeLayerCount > 0) && (
-            <span className="px-1.5 py-0.5 rounded bg-base-accent-fg text-base-accent text-[10px] font-mono font-black tabular-nums">
-              {activeLayerCount + (isFilterActive ? 1 : 0)}
-            </span>
-          )}
-        </button>
-
         {/* CONSOLIDATED 'VIEW & FILTER' DRAWER */}
         <GanttViewFilterDrawer
           isOpen={isFilterDrawerOpen}
@@ -5640,10 +5385,6 @@ export default function GanttView({
             setZoomMode(mode);
           }}
           onZoomToFit={handleZoomToFit}
-          showArrows={showArrows}
-          setShowArrows={setShowArrows}
-          showProgress={showProgress}
-          setShowProgress={setShowProgress}
           showCriticalPath={showCriticalPath}
           setShowCriticalPath={setShowCriticalPath}
           criticalCount={criticalPathIds.size}
@@ -5675,38 +5416,6 @@ export default function GanttView({
                 const rowConflicts = dependencyViolationsMap.get(firstConflictingId);
                 setToastMsg(`Schedule conflict on "${rows[rowIdx].name}": ${rowConflicts?.[0]?.reason || ''}. Click 'Smart Schedule' to resolve.`);
               }
-            }
-          }}
-          canEditSchedule={onUpdateProject !== undefined}
-          canUndo={historyStack.length > 0}
-          canRedo={redoStack.length > 0}
-          onUndo={handleUndo}
-          onRedo={handleRedo}
-          onSmartSchedule={handleSmartSchedule}
-          onRunP6Schedule={handleRunP6Schedule}
-          autoSchedule={autoSchedule}
-          onToggleAutoSchedule={handleSetAutoSchedule}
-          connectMode={connectMode}
-          onToggleConnectMode={() => {
-            setConnectMode(!connectMode);
-            if (depPanelOpen) setDepPanelOpen(false);
-          }}
-          canSetBaseline={canSetBaseline && Boolean(onUpdateProject)}
-          projectsList={projectsList}
-          onOpenBaselineManager={() => {
-            const target = selectedProject || (projectsList.length > 0 ? projectsList[0] : null);
-            if (target) setBaselineTargetProjectId(target.id);
-            setBaselineManagerModalOpen(true);
-            if (!showBaseline) handleSetShowBaseline(true);
-          }}
-          onQuickLockBaseline={() => {
-            const target = selectedProject || (projectsList.length === 1 ? projectsList[0] : null);
-            if (target) {
-              setBaselineForProject(target);
-              if (!showBaseline) handleSetShowBaseline(true);
-            } else {
-              handleSetBaselineAll();
-              if (!showBaseline) handleSetShowBaseline(true);
             }
           }}
           isExporting={isExporting}
@@ -6288,113 +5997,6 @@ export default function GanttView({
             </div>
           );
         })()}
-
-        {/* ── ORACLE PRIMAVERA P6 SCHEDULE CALCULATION REPORT MODAL ── */}
-        {p6ModalData && p6ModalData.isOpen && (
-          <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-fade-in font-sans">
-            <div className="bg-base-surface border border-base-border rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden flex flex-col animate-scale-up">
-              {/* Header */}
-              <div className="px-5 py-4 border-b border-base-border bg-gradient-to-r from-red-600/10 via-base-surface to-base-surface flex items-center justify-between">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-xl bg-red-600 text-white flex items-center justify-center font-mono font-black text-xs shadow-md">
-                    P6
-                  </div>
-                  <div>
-                    <h3 className="font-condensed font-extrabold text-base text-base-text uppercase tracking-wider flex items-center gap-1.5">
-                      <span>Schedule Calculation Log (F9)</span>
-                      <span className="text-[9px] px-1.5 py-0.2 rounded-full font-mono font-black bg-red-500/20 text-red-600 dark:text-red-400 border border-red-500/40">
-                        CPM ENGINE
-                      </span>
-                    </h3>
-                    <p className="text-[11px] text-base-muted font-normal">
-                      Critical Path Method — Forward &amp; Backward Pass Execution Report
-                    </p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setP6ModalData(prev => prev ? { ...prev, isOpen: false } : null)}
-                  className="p-1.5 rounded-lg hover:bg-base-surface3 text-base-muted hover:text-base-text transition-colors cursor-pointer"
-                >
-                  <X className="h-5 w-5" />
-                </button>
-              </div>
-
-              {/* Body */}
-              <div className="p-5 space-y-4 text-xs">
-                {/* Status Banner */}
-                <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center gap-2.5 text-emerald-700 dark:text-emerald-300">
-                  <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-500" />
-                  <div className="text-[11px] leading-relaxed">
-                    <span className="font-bold">Schedule Successfully Calculated.</span> Dependency network (FS, SS, FF, SF) and dates are mathematically synchronized.
-                  </div>
-                </div>
-
-                {/* Metrics Grid */}
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-                  <div className="p-2.5 rounded-xl bg-base-surface2 border border-base-border flex flex-col">
-                    <span className="text-[10px] text-base-muted uppercase font-condensed font-bold">Data Date</span>
-                    <span className="text-sm font-mono font-black text-base-text mt-0.5">{p6ModalData.dataDate}</span>
-                    <span className="text-[9px] text-base-muted/70">CPM reference date</span>
-                  </div>
-
-                  <div className="p-2.5 rounded-xl bg-base-surface2 border border-base-border flex flex-col">
-                    <span className="text-[10px] text-base-muted uppercase font-condensed font-bold">Total Activities</span>
-                    <span className="text-sm font-mono font-black text-base-text mt-0.5">{p6ModalData.totalTasks}</span>
-                    <span className="text-[9px] text-base-muted/70">Scheduled WBS elements</span>
-                  </div>
-
-                  <div className="p-2.5 rounded-xl bg-red-500/10 border border-red-500/30 flex flex-col">
-                    <span className="text-[10px] text-red-600 dark:text-red-400 uppercase font-condensed font-bold">Critical Activities</span>
-                    <span className="text-sm font-mono font-black text-red-600 dark:text-red-400 mt-0.5">{p6ModalData.criticalCount}</span>
-                    <span className="text-[9px] text-red-600/70 dark:text-red-400/70">Total Float = 0 days</span>
-                  </div>
-
-                  <div className="p-2.5 rounded-xl bg-base-surface2 border border-base-border flex flex-col">
-                    <span className="text-[10px] text-base-muted uppercase font-condensed font-bold">Longest Path</span>
-                    <span className="text-sm font-mono font-black text-base-text mt-0.5">{p6ModalData.longestPath} Days</span>
-                    <span className="text-[9px] text-base-muted/70">Critical chain duration</span>
-                  </div>
-
-                  <div className="p-2.5 rounded-xl bg-base-surface2 border border-base-border flex flex-col">
-                    <span className="text-[10px] text-base-muted uppercase font-condensed font-bold">Shifted Schedules</span>
-                    <span className="text-sm font-mono font-black text-amber-600 dark:text-amber-400 mt-0.5">{p6ModalData.shiftedCount}</span>
-                    <span className="text-[9px] text-base-muted/70">Dates adjusted logically</span>
-                  </div>
-
-                  <div className="p-2.5 rounded-xl bg-base-surface2 border border-base-border flex flex-col">
-                    <span className="text-[10px] text-base-muted uppercase font-condensed font-bold">Circular Loops</span>
-                    <span className="text-sm font-mono font-black text-emerald-600 dark:text-emerald-400 mt-0.5">
-                      {p6ModalData.hasLoops ? 'Detected' : '0 (Clean)'}
-                    </span>
-                    <span className="text-[9px] text-base-muted/70">Network integrity</span>
-                  </div>
-                </div>
-
-                {/* Explanation */}
-                <div className="p-3 rounded-xl bg-base-surface2/60 border border-base-border text-[11px] text-base-muted space-y-1">
-                  <div className="font-bold text-base-text">Active Primavera P6 Features:</div>
-                  <ul className="list-disc list-inside space-y-0.5">
-                    <li><span className="font-medium text-base-text">Red Bars &amp; CP Badges</span>: All activities on the critical path are highlighted automatically.</li>
-                    <li><span className="font-medium text-base-text">Total Float (TF) &amp; Free Float (FF)</span>: Float values calculated precisely per activity.</li>
-                    <li><span className="font-medium text-base-text">P6 Activity ID</span>: Every task carries a unique code (e.g., A1010, A1020).</li>
-                  </ul>
-                </div>
-              </div>
-
-              {/* Footer */}
-              <div className="px-5 py-3 border-t border-base-border bg-base-surface2/50 flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setP6ModalData(prev => prev ? { ...prev, isOpen: false } : null)}
-                  className="px-4 py-2 bg-base-accent hover:bg-base-accent2 text-white rounded-xl text-xs font-bold transition-all shadow-xs cursor-pointer"
-                >
-                  View Gantt Chart Results
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
 
         {/* Styled In-App Baseline Confirmation Modal */}
         {baselineConfirm?.isOpen && (

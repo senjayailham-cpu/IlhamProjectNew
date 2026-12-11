@@ -636,10 +636,10 @@ export const GanttTimeline: React.FC<GanttTimelineProps> = ({
                                       : isCrit
                                         ? 'bg-red-600 border-red-600 shadow-xs'
                                         : (() => {
-                                            const todayStr = new Date().toISOString().slice(0, 10);
+                                            const todayStr = formatLocalDate(new Date());
                                             const isOverdue = row.pct < 100 && row.finish && row.finish < todayStr;
                                             return isOverdue
-                                              ? 'bg-rose-700 border-rose-600 animate-pulse'
+                                              ? 'bg-rose-700 border-rose-600'
                                               : 'bg-emerald-600 border-emerald-600';
                                           })()
                               } ${hasEarlyWarning ? 'border-l-2 border-l-amber-400 pl-1' : ''}`}

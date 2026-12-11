@@ -181,14 +181,8 @@ export interface GanttGridProps {
   colNameWidth: number;
   colDurWidth: number;
   colBaseDurWidth?: number;
-  colOdWidth?: number;
   colRdWidth?: number;
   colTotalFloatWidth?: number;
-  colFreeFloatWidth?: number;
-  colEarlyStartWidth?: number;
-  colEarlyFinishWidth?: number;
-  colLateStartWidth?: number;
-  colLateFinishWidth?: number;
   colPlanHrsWidth: number;
   colActHrsWidth: number;
   colVarianceWidth: number;
@@ -287,16 +281,10 @@ export type ColumnId =
   | 'activityId'
   | 'wbs'
   | 'name'
-  | 'od'
   | 'rd'
   | 'dur'
   | 'baseDur'
   | 'totalFloat'
-  | 'freeFloat'
-  | 'earlyStart'
-  | 'earlyFinish'
-  | 'lateStart'
-  | 'lateFinish'
   | 'start'
   | 'finish'
   | 'pct'
@@ -315,7 +303,7 @@ export const P6_COLUMN_ORDER: ColumnId[] = [
   'activityId',
   'wbs',
   'name',
-  'od',
+  'dur',
   'rd',
   'baseDur',
   'totalFloat',
@@ -351,13 +339,12 @@ export const DEFAULT_COLUMN_ORDER: ColumnId[] = [
   'planHrs',
   'actHrs',
   'variance',
-  'baseStart' as ColumnId,
-  'baseFinish' as ColumnId,
-  'crew' as ColumnId,
-  'company' as ColumnId,
-  'assignee' as ColumnId,
+  'baseStart',
+  'baseFinish',
+  'crew',
+  'company',
+  'assignee',
   'activityId',
-  'od',
   'rd',
   'totalFloat',
 ];
@@ -373,14 +360,8 @@ export const GanttGrid: React.FC<GanttGridProps> = ({
   colNameWidth,
   colDurWidth,
   colBaseDurWidth = 64,
-  colOdWidth = 48,
   colRdWidth = 48,
   colTotalFloatWidth = 72,
-  colFreeFloatWidth = 68,
-  colEarlyStartWidth = 80,
-  colEarlyFinishWidth = 80,
-  colLateStartWidth = 80,
-  colLateFinishWidth = 80,
   colPlanHrsWidth,
   colActHrsWidth,
   colVarianceWidth,
@@ -533,14 +514,13 @@ export const GanttGrid: React.FC<GanttGridProps> = ({
 
   const activeColumns = columnOrder.filter(isColVisible);
 
-  const [editingDurationCell, setEditingDurationCell] = useState<{ rowId: string; col: 'dur' | 'od' } | null>(null);
+  const [editingDurationCell, setEditingDurationCell] = useState<{ rowId: string; col: 'dur' } | null>(null);
   const skipBlurSaveRef = useRef<string | null>(null);
 
   const isCellEditable = (row: GanttRow, colId: ColumnId): boolean => {
     if (!onUpdateProject) return false;
     switch (colId) {
       case 'dur':
-      case 'od':
         return !!onSaveDuration && row.level === 2 && !row.isMilestone;
       case 'planHrs':
         return true;
@@ -566,7 +546,6 @@ export const GanttGrid: React.FC<GanttGridProps> = ({
 
     switch (colId) {
       case 'dur':
-      case 'od':
         setEditingDurationCell({ rowId: targetRow.id, col: colId });
         break;
       case 'planHrs':
@@ -650,13 +629,11 @@ export const GanttGrid: React.FC<GanttGridProps> = ({
   const getColConfig = (colId: ColumnId) => {
     switch (colId) {
       case 'activityId':
-        return { width: colActIdWidth, title: 'Oracle Primavera P6 Activity ID', label: 'Act ID', align: 'center', className: 'text-amber-500 font-mono font-bold' };
+        return { width: colActIdWidth, title: 'Activity ID', label: 'Act ID', align: 'center', className: 'text-amber-500 font-mono font-bold' };
       case 'wbs':
         return { width: colWbsWidth, title: 'WBS Code', label: 'WBS', align: 'center' };
       case 'name':
         return { width: colNameWidth, title: 'Task Name / Description', label: 'Activity Name', align: 'left' };
-      case 'od':
-        return { width: colOdWidth, title: 'Original Duration (Days)', label: 'OD', align: 'center', className: 'font-mono' };
       case 'rd':
         return { width: colRdWidth, title: 'Remaining Duration (Days)', label: 'RD', align: 'center', className: 'font-mono' };
       case 'dur':
@@ -665,16 +642,6 @@ export const GanttGrid: React.FC<GanttGridProps> = ({
         return { width: colBaseDurWidth, title: 'Baseline Duration (Planned Target Days)', label: 'Base Dur', align: 'center', className: 'text-slate-500 font-mono font-bold' };
       case 'totalFloat':
         return { width: colTotalFloatWidth, title: 'Total Float / Slack (Days)', label: 'Total Float', align: 'center', className: 'font-mono font-bold' };
-      case 'freeFloat':
-        return { width: colFreeFloatWidth, title: 'Free Float (Days)', label: 'Free Float', align: 'center', className: 'font-mono' };
-      case 'earlyStart':
-        return { width: colEarlyStartWidth, title: 'CPM Early Start Date', label: 'Early Start', align: 'center', className: 'text-emerald-600 dark:text-emerald-400' };
-      case 'earlyFinish':
-        return { width: colEarlyFinishWidth, title: 'CPM Early Finish Date', label: 'Early Finish', align: 'center', className: 'text-emerald-600 dark:text-emerald-400' };
-      case 'lateStart':
-        return { width: colLateStartWidth, title: 'CPM Late Start Date', label: 'Late Start', align: 'center', className: 'text-orange-500 dark:text-orange-400' };
-      case 'lateFinish':
-        return { width: colLateFinishWidth, title: 'CPM Late Finish Date', label: 'Late Finish', align: 'center', className: 'text-orange-500 dark:text-orange-400' };
       case 'planHrs':
         return { width: colPlanHrsWidth, title: 'Planned/Budgeted Man-Hours', label: 'Plan Hrs', align: 'center', className: 'text-indigo-600 dark:text-indigo-400' };
       case 'actHrs':
@@ -932,64 +899,6 @@ export const GanttGrid: React.FC<GanttGridProps> = ({
           </div>
         );
 
-      case 'od': {
-        const canEditOd = isCellEditable(row, 'od');
-        const isEditingOd = editingDurationCell?.rowId === row.id && editingDurationCell.col === 'od';
-        return (
-          <div
-            key={`cell-${colId}-${row.id}`}
-            style={{ width: `${colOdWidth}px` }}
-            onClick={() => {
-              if (canEditOd && !isEditingOd) {
-                openCellEditor(row, 'od');
-              }
-            }}
-            className={`shrink-0 text-center text-xs font-mono text-base-text font-bold flex items-center justify-center h-full px-1 relative group ${
-              canEditOd ? 'cursor-pointer hover:bg-base-accent-dim/40' : ''
-            }`}
-            title={canEditOd ? 'Click to edit Original Duration (days) • Enter: next row • Tab: next column' : undefined}
-          >
-            {isEditingOd && onSaveDuration ? (
-              <input
-                type="number"
-                min={1}
-                step={1}
-                autoFocus
-                defaultValue={row.od ?? Math.max(1, row.duration || 1)}
-                className="w-full text-[10px] font-mono bg-base-surface border border-base-accent rounded px-1 py-0 outline-none text-center h-6"
-                onClick={(e) => e.stopPropagation()}
-                onFocus={(e) => e.currentTarget.select()}
-                onBlur={(e) => {
-                  const blurKey = `${row.id}:od`;
-                  if (skipBlurSaveRef.current === blurKey) {
-                    skipBlurSaveRef.current = null;
-                    return;
-                  }
-                  const val = parseInt(e.target.value, 10);
-                  if (!isNaN(val) && val > 0) onSaveDuration(row.id, val);
-                  setEditingDurationCell(null);
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === 'Tab') {
-                    e.preventDefault();
-                    skipBlurSaveRef.current = `${row.id}:od`;
-                    const val = parseInt(e.currentTarget.value, 10);
-                    if (!isNaN(val) && val > 0) onSaveDuration(row.id, val);
-                    setEditingDurationCell(null);
-                    moveEditorFocus(row.id, 'od', e.key === 'Tab' ? (e.shiftKey ? 'prevCol' : 'nextCol') : (e.shiftKey ? 'prevRow' : 'nextRow'));
-                  } else if (e.key === 'Escape') {
-                    skipBlurSaveRef.current = `${row.id}:od`;
-                    setEditingDurationCell(null);
-                  }
-                }}
-              />
-            ) : (
-              <span>{row.isMilestone ? '0d' : `${row.od ?? row.duration}d`}</span>
-            )}
-          </div>
-        );
-      }
-
       case 'rd':
         return (
           <div key={`cell-${colId}-${row.id}`} style={{ width: `${colRdWidth}px` }} className="shrink-0 text-center text-xs font-mono font-bold">
@@ -1006,7 +915,7 @@ export const GanttGrid: React.FC<GanttGridProps> = ({
           <div key={`cell-${colId}-${row.id}`} style={{ width: `${colTotalFloatWidth}px` }} className="shrink-0 text-center text-xs font-mono font-black flex items-center justify-center h-full px-1">
             {row.level === 2 ? (
               isCrit ? (
-                <span className="px-1.5 py-0.5 rounded bg-red-600 text-white border border-red-500 shadow-2xs text-[10px] uppercase tracking-wider font-extrabold animate-pulse" title="Zero Float: Critical Path driving overall schedule">
+                <span className="px-1.5 py-0.5 rounded bg-red-600 text-white border border-red-500 shadow-2xs text-[10px] uppercase tracking-wider font-extrabold" title="Zero Float: Critical Path driving overall schedule">
                   0d (CP)
                 </span>
               ) : (
@@ -1022,41 +931,6 @@ export const GanttGrid: React.FC<GanttGridProps> = ({
           </div>
         );
       }
-
-      case 'freeFloat':
-        return (
-          <div key={`cell-${colId}-${row.id}`} style={{ width: `${colFreeFloatWidth}px` }} className="shrink-0 text-center text-xs font-mono text-base-muted font-semibold">
-            {row.level === 2 ? `${row.freeFloat ?? 0}d` : '—'}
-          </div>
-        );
-
-      case 'earlyStart':
-        return (
-          <div key={`cell-${colId}-${row.id}`} style={{ width: `${colEarlyStartWidth}px` }} className="shrink-0 text-center font-mono text-xs text-emerald-600 dark:text-emerald-400 font-bold">
-            {row.earlyStart || row.start || '—'}
-          </div>
-        );
-
-      case 'earlyFinish':
-        return (
-          <div key={`cell-${colId}-${row.id}`} style={{ width: `${colEarlyFinishWidth}px` }} className="shrink-0 text-center font-mono text-xs text-emerald-600 dark:text-emerald-400 font-bold">
-            {row.earlyFinish || row.finish || '—'}
-          </div>
-        );
-
-      case 'lateStart':
-        return (
-          <div key={`cell-${colId}-${row.id}`} style={{ width: `${colLateStartWidth}px` }} className="shrink-0 text-center font-mono text-xs text-orange-500 dark:text-orange-400 font-medium">
-            {row.lateStart || '—'}
-          </div>
-        );
-
-      case 'lateFinish':
-        return (
-          <div key={`cell-${colId}-${row.id}`} style={{ width: `${colLateFinishWidth}px` }} className="shrink-0 text-center font-mono text-xs text-orange-500 dark:text-orange-400 font-bold">
-            {row.lateFinish || '—'}
-          </div>
-        );
 
       case 'dur': {
         const canEditDur = isCellEditable(row, 'dur');
@@ -1885,63 +1759,64 @@ export const GanttGrid: React.FC<GanttGridProps> = ({
         {/* Header row 1 */}
         <div className="h-7 px-3 flex items-center justify-between text-xs font-bold text-base-text uppercase tracking-wider">
           <div className="flex items-center gap-2">
-            <span className="flex items-center gap-1.5 text-base-text font-black tracking-wider">
-              <span className="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-600 dark:text-amber-400 border border-amber-500/40 text-[10px] font-mono font-bold">P6</span>
-              <span className="text-xs font-black">Activity Table</span>
+            <span className="text-xs font-black tracking-wider text-base-text">
+              Activity Table
             </span>
-            <div className="w-[1px] h-3.5 bg-base-border mx-0.5" />
-            <span className="text-[10px] font-normal text-base-muted hidden md:inline">Layout:</span>
-            <button
-              type="button"
-              onClick={() => {
-                setColumnOrder(P6_COLUMN_ORDER);
-                try { localStorage.setItem(COLUMN_ORDER_STORAGE_KEY, JSON.stringify(P6_COLUMN_ORDER)); } catch {}
-              }}
-              className={`text-[10.5px] font-sans font-bold px-2 py-0.5 rounded-md border transition-colors cursor-pointer ${
-                isP6LayoutActive
-                  ? 'bg-amber-600 text-white border-amber-600 shadow-xs'
-                  : 'text-amber-600 dark:text-amber-400 hover:text-white hover:bg-amber-600 border-amber-500/40 bg-amber-500/10'
-              }`}
-              title="Activate Primavera P6 Standard Columns (Act ID, WBS, OD, RD, Total Float, Dates)"
-            >
-              Primavera P6
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setColumnOrder(STANDARD_COLUMN_ORDER);
-                try { localStorage.setItem(COLUMN_ORDER_STORAGE_KEY, JSON.stringify(STANDARD_COLUMN_ORDER)); } catch {}
-              }}
-              className={`text-[10.5px] font-sans font-semibold px-2 py-0.5 rounded-md border transition-colors cursor-pointer ${
-                isStandardLayoutActive
-                  ? 'bg-base-accent text-white border-base-accent shadow-xs'
-                  : 'text-base-muted hover:text-base-text border-base-border bg-base-surface'
-              }`}
-              title="Minimalist Column Layout"
-            >
-              Standard
-            </button>
-            <button
-              type="button"
-              onClick={handleResetColumnOrder}
-              className="text-[10.5px] font-sans font-semibold text-base-muted hover:text-base-accent px-2 py-0.5 rounded-md border border-base-border/60 hover:border-base-accent/50 bg-base-surface transition-colors cursor-pointer flex items-center gap-1"
-              title="Reset column order to default"
-            >
-              <RotateCcw className="h-3 w-3" />
-              <span>Reset</span>
-            </button>
+            <div className="flex items-center bg-base-surface border border-base-border rounded-md p-0.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setColumnOrder(STANDARD_COLUMN_ORDER);
+                  try { localStorage.setItem(COLUMN_ORDER_STORAGE_KEY, JSON.stringify(STANDARD_COLUMN_ORDER)); } catch {}
+                }}
+                className={`text-[10px] font-sans font-semibold px-2 py-0.5 rounded transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                  isStandardLayoutActive
+                    ? 'bg-base-accent text-white shadow-2xs'
+                    : 'text-base-muted hover:text-base-text'
+                }`}
+                title="Standard Activity Columns"
+              >
+                Standard
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setColumnOrder(P6_COLUMN_ORDER);
+                  try { localStorage.setItem(COLUMN_ORDER_STORAGE_KEY, JSON.stringify(P6_COLUMN_ORDER)); } catch {}
+                }}
+                className={`text-[10px] font-sans font-semibold px-2 py-0.5 rounded transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                  isP6LayoutActive
+                    ? 'bg-amber-600 text-white shadow-2xs'
+                    : 'text-base-muted hover:text-amber-600 dark:hover:text-amber-400'
+                }`}
+                title="Detailed CPM Columns (Act ID, Remaining Duration, Total Float)"
+              >
+                CPM Detail
+              </button>
+            </div>
+            {!isStandardLayoutActive && !isP6LayoutActive && (
+              <button
+                type="button"
+                onClick={handleResetColumnOrder}
+                className="text-[10px] font-sans font-semibold text-base-muted hover:text-base-accent px-1.5 py-0.5 rounded border border-base-border/60 hover:border-base-accent/50 bg-base-surface transition-colors cursor-pointer flex items-center gap-1 whitespace-nowrap shrink-0"
+                title="Reset column order to Standard"
+              >
+                <RotateCcw className="h-2.5 w-2.5" />
+                <span>Reset</span>
+              </button>
+            )}
             {onUpdateProject && onToggleSelectAllVisibleTasks && (
               <button
                 type="button"
                 onClick={onToggleSelectAllVisibleTasks}
-                className={`text-[10.5px] font-sans font-semibold px-2 py-0.5 rounded-md border transition-colors cursor-pointer flex items-center gap-1 ${
+                className={`text-[10px] font-sans font-semibold px-2 py-0.5 rounded-md border transition-colors cursor-pointer flex items-center gap-1 whitespace-nowrap shrink-0 ${
                   selectedTaskIds && selectedTaskIds.size > 0
                     ? 'bg-base-accent-dim text-base-accent border-base-accent/40 font-bold'
                     : 'text-base-muted hover:text-base-text border-base-border/60 bg-base-surface'
                 }`}
                 title="Select all visible tasks for bulk edit"
               >
-                <CheckSquare className="h-3 w-3" />
+                <CheckSquare className="h-3 w-3 shrink-0" />
                 <span>
                   {selectedTaskIds && selectedTaskIds.size > 0
                     ? `${selectedTaskIds.size} selected`
@@ -1950,10 +1825,9 @@ export const GanttGrid: React.FC<GanttGridProps> = ({
               </button>
             )}
           </div>
-          <div className="flex items-center gap-1.5 text-[10px] text-base-muted font-normal lowercase">
-            <span className="hidden sm:inline">drag header to reorder columns</span>
-            <Layers className="h-3.5 w-3.5 text-base-muted/70" />
-          </div>
+          <span className="text-[10px] text-base-muted font-normal lowercase hidden sm:inline tabular-nums">
+            {rows.filter(r => r.level === 2).length} tasks
+          </span>
         </div>
         {/* Header row 2 */}
         <div className="h-7 flex text-xs font-bold text-base-muted uppercase tracking-wider items-center divide-x divide-base-border/30">

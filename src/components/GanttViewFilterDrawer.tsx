@@ -10,21 +10,15 @@ import {
   SlidersHorizontal,
   Download,
   FileSpreadsheet,
-  Undo2,
-  Redo2,
-  Sparkles,
-  Play,
-  Link,
   BookmarkCheck,
-  BookmarkPlus,
   Clock,
   Flame,
   Users,
+  TrendingUp,
   AlertTriangle,
   RotateCcw,
   Bookmark,
 } from 'lucide-react';
-import { Project } from '../types';
 
 export type GanttViewPresetId = 'standard' | 'delay-review' | 'weekly-meeting' | 'compact';
 
@@ -65,10 +59,6 @@ export interface GanttViewFilterDrawerProps {
   onSelectZoom: (mode: 'day' | 'week' | 'month' | 'quarter') => void;
   onZoomToFit: () => void;
   // Layers
-  showArrows: boolean;
-  setShowArrows: (v: boolean) => void;
-  showProgress: boolean;
-  setShowProgress: (v: boolean) => void;
   showCriticalPath: boolean;
   setShowCriticalPath: (v: boolean) => void;
   criticalCount: number;
@@ -85,22 +75,6 @@ export interface GanttViewFilterDrawerProps {
   baselineCount: number;
   totalDependencyConflictsCount: number;
   onJumpToFirstConflict: () => void;
-  // Scheduling & Baseline Management
-  canEditSchedule: boolean;
-  canUndo: boolean;
-  canRedo: boolean;
-  onUndo: () => void;
-  onRedo: () => void;
-  onSmartSchedule: () => void;
-  onRunP6Schedule: () => void;
-  autoSchedule: boolean;
-  onToggleAutoSchedule: (v: boolean) => void;
-  connectMode: boolean;
-  onToggleConnectMode: () => void;
-  canSetBaseline: boolean;
-  projectsList: Project[];
-  onOpenBaselineManager: () => void;
-  onQuickLockBaseline: () => void;
   // Export
   isExporting: boolean;
   onExportPNG: () => void;
@@ -141,10 +115,6 @@ export const GanttViewFilterDrawer: React.FC<GanttViewFilterDrawerProps> = ({
   customPixelsPerDay,
   onSelectZoom,
   onZoomToFit,
-  showArrows,
-  setShowArrows,
-  showProgress,
-  setShowProgress,
   showCriticalPath,
   setShowCriticalPath,
   criticalCount,
@@ -161,21 +131,6 @@ export const GanttViewFilterDrawer: React.FC<GanttViewFilterDrawerProps> = ({
   baselineCount,
   totalDependencyConflictsCount,
   onJumpToFirstConflict,
-  canEditSchedule,
-  canUndo,
-  canRedo,
-  onUndo,
-  onRedo,
-  onSmartSchedule,
-  onRunP6Schedule,
-  autoSchedule,
-  onToggleAutoSchedule,
-  connectMode,
-  onToggleConnectMode,
-  canSetBaseline,
-  projectsList,
-  onOpenBaselineManager,
-  onQuickLockBaseline,
   isExporting,
   onExportPNG,
   onExportPDF,
@@ -225,7 +180,7 @@ export const GanttViewFilterDrawer: React.FC<GanttViewFilterDrawerProps> = ({
                 Gantt View & Filter
               </h3>
               <p className="text-[11px] text-base-muted truncate">
-                All view controls, filters, scheduling tools & export in one panel
+                View controls, filters, layers & export in one panel
               </p>
             </div>
           </div>
@@ -632,158 +587,22 @@ export const GanttViewFilterDrawer: React.FC<GanttViewFilterDrawerProps> = ({
                 />
               </label>
 
-              <div className="grid grid-cols-3 gap-1.5 pt-1">
-                <label className="flex items-center justify-between px-2.5 py-2 rounded-xl border border-base-border bg-base-surface2/40 cursor-pointer text-[11px] font-semibold text-base-text">
-                  <span>Arrows</span>
-                  <input
-                    type="checkbox"
-                    checked={showArrows}
-                    onChange={(e) => setShowArrows(e.target.checked)}
-                    className="h-3.5 w-3.5 accent-base-accent rounded cursor-pointer"
-                  />
-                </label>
-                <label className="flex items-center justify-between px-2.5 py-2 rounded-xl border border-base-border bg-base-surface2/40 cursor-pointer text-[11px] font-semibold text-base-text">
-                  <span>Progress %</span>
-                  <input
-                    type="checkbox"
-                    checked={showProgress}
-                    onChange={(e) => setShowProgress(e.target.checked)}
-                    className="h-3.5 w-3.5 accent-base-accent rounded cursor-pointer"
-                  />
-                </label>
-                <label className="flex items-center justify-between px-2.5 py-2 rounded-xl border border-base-border bg-base-surface2/40 cursor-pointer text-[11px] font-semibold text-base-text">
-                  <span>S-Curve</span>
-                  <input
-                    type="checkbox"
-                    checked={showSCurve}
-                    onChange={(e) => onToggleSCurve(e.target.checked)}
-                    className="h-3.5 w-3.5 accent-base-accent rounded cursor-pointer"
-                  />
-                </label>
-              </div>
+              <label className="flex items-center justify-between px-3 py-2 rounded-xl border border-base-border bg-base-surface2/40 hover:bg-base-surface2 cursor-pointer transition-colors">
+                <div className="flex items-center gap-2 min-w-0">
+                  <TrendingUp className={`h-4 w-4 shrink-0 ${showSCurve ? 'text-base-accent' : 'text-base-muted'}`} />
+                  <span className="text-xs font-semibold text-base-text">S-Curve Overlay</span>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={showSCurve}
+                  onChange={(e) => onToggleSCurve(e.target.checked)}
+                  className="h-4 w-4 accent-base-accent rounded cursor-pointer"
+                />
+              </label>
             </div>
           </section>
 
-          {/* 5. Scheduling & Baseline Tools */}
-          {canEditSchedule && (
-            <section className="space-y-2.5 pt-3 border-t border-base-border/70">
-              <div className="text-[10px] font-condensed font-extrabold uppercase tracking-widest text-base-muted">
-                Scheduling & Baseline Tools
-              </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={onUndo}
-                  disabled={!canUndo}
-                  className={`flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-condensed font-bold uppercase tracking-wider transition-all whitespace-nowrap ${
-                    canUndo
-                      ? 'border-base-border bg-base-surface2 hover:bg-base-surface3 text-base-text cursor-pointer'
-                      : 'border-base-border/50 bg-base-surface text-base-muted/40 cursor-not-allowed'
-                  }`}
-                >
-                  <Undo2 className="h-3.5 w-3.5 shrink-0" />
-                  <span>Undo</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={onRedo}
-                  disabled={!canRedo}
-                  className={`flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-condensed font-bold uppercase tracking-wider transition-all whitespace-nowrap ${
-                    canRedo
-                      ? 'border-base-border bg-base-surface2 hover:bg-base-surface3 text-base-text cursor-pointer'
-                      : 'border-base-border/50 bg-base-surface text-base-muted/40 cursor-not-allowed'
-                  }`}
-                >
-                  <Redo2 className="h-3.5 w-3.5 shrink-0" />
-                  <span>Redo</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    onClose();
-                    onSmartSchedule();
-                  }}
-                  className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-amber-500/40 bg-amber-500/15 hover:bg-amber-500/25 text-amber-700 dark:text-amber-300 text-xs font-condensed font-extrabold uppercase tracking-wider cursor-pointer transition-colors whitespace-nowrap"
-                >
-                  <Sparkles className="h-3.5 w-3.5 shrink-0" />
-                  <span>Smart Schedule</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    onRunP6Schedule();
-                    onClose();
-                  }}
-                  className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-sky-500/40 bg-sky-500/15 hover:bg-sky-500/25 text-sky-700 dark:text-sky-300 text-xs font-condensed font-extrabold uppercase tracking-wider cursor-pointer transition-colors whitespace-nowrap"
-                >
-                  <Play className="h-3.5 w-3.5 fill-current shrink-0" />
-                  <span>Calculate CPM (F9)</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => onToggleAutoSchedule(!autoSchedule)}
-                  className={`flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-condensed font-extrabold uppercase tracking-wider cursor-pointer transition-colors whitespace-nowrap ${
-                    autoSchedule
-                      ? 'bg-base-accent text-white border-base-accent shadow-xs'
-                      : 'bg-base-surface2 border-base-border text-base-muted2 hover:text-base-text'
-                  }`}
-                >
-                  <span>Auto-Shift: {autoSchedule ? 'ON' : 'OFF'}</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    const turningOn = !connectMode;
-                    onToggleConnectMode();
-                    if (turningOn) onClose();
-                  }}
-                  className={`flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-condensed font-extrabold uppercase tracking-wider cursor-pointer transition-colors whitespace-nowrap ${
-                    connectMode
-                      ? 'bg-emerald-600 text-white border-emerald-500 shadow-xs'
-                      : 'bg-base-surface2 border-base-border text-base-muted2 hover:text-emerald-600'
-                  }`}
-                >
-                  <Link className="h-3.5 w-3.5 shrink-0" />
-                  <span>{connectMode ? 'Drawing Link...' : 'Draw Link'}</span>
-                </button>
-              </div>
-
-              {canSetBaseline && (
-                <div className="grid grid-cols-2 gap-2 pt-1">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onClose();
-                      onOpenBaselineManager();
-                    }}
-                    className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-base-border bg-base-surface2 hover:bg-base-surface3 text-xs font-condensed font-bold uppercase tracking-wider text-base-text cursor-pointer transition-colors whitespace-nowrap"
-                  >
-                    <BookmarkPlus className="h-3.5 w-3.5 text-base-accent shrink-0" />
-                    <span>Baseline Manager</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onQuickLockBaseline();
-                      onClose();
-                    }}
-                    className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-emerald-500/35 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 text-xs font-condensed font-bold uppercase tracking-wider cursor-pointer transition-colors whitespace-nowrap"
-                    title={projectsList.length === 1 ? `Lock baseline for ${projectsList[0]?.name}` : 'Lock baseline for all projects'}
-                  >
-                    <BookmarkCheck className="h-3.5 w-3.5 shrink-0" />
-                    <span>Lock Baseline</span>
-                  </button>
-                </div>
-              )}
-            </section>
-          )}
-
-          {/* 6. Export Schedule */}
+          {/* 5. Export Schedule */}
           <section className="space-y-2.5 pt-3 border-t border-base-border/70">
             <div className="text-[10px] font-condensed font-extrabold uppercase tracking-widest text-base-muted">
               Export Schedule
