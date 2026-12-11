@@ -1,4 +1,5 @@
 import { Project, TimesheetEntry, Dependency, WireLog, MaterialConsumptionLog } from '../types';
+import { csvSafeCell, getLocalDateStr } from './pureHelpers';
 
 export function calcTaskCounts(project: Project) {
   let total = 0;
@@ -86,7 +87,12 @@ export function fmtHrs(h: number): string {
 }
 
 export function esc(s?: string): string {
-  return (s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  return (s || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
 
 export function getSequenceNumber(rowKey: string, projects: Project[], selectedMonth?: string): string {
@@ -168,12 +174,7 @@ export function getSequenceNumber(rowKey: string, projects: Project[], selectedM
 }
 
 function csvEsc(val: any): string {
-  if (val === null || val === undefined) return '';
-  const str = String(val);
-  if (str.includes(',') || str.includes('"') || str.includes('\n') || str.includes('\r')) {
-    return `"${str.replace(/"/g, '""')}"`;
-  }
-  return str;
+  return csvSafeCell(val, false);
 }
 
 export function exportProjectsCSV(
@@ -264,13 +265,13 @@ export function exportProjectsCSV(
   const link = document.createElement('a');
   link.setAttribute('href', url);
   
-  const d = new Date();
-  const dateStr = d.toISOString().slice(0, 10);
+  const dateStr = getLocalDateStr();
   link.setAttribute('download', `epc_projects_${dateStr}.csv`);
   link.style.visibility = 'hidden';
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
+  URL.revokeObjectURL(url);
 }
 
 interface FlatItem {
@@ -297,11 +298,12 @@ function getDaysBetween(startStr: string, endStr: string): number {
   return Math.max(1, Math.round(diffTime / (1000 * 60 * 60 * 24)) + 1);
 }
 
-function addDaysToDateStr(dateStr: string, days: number): string {
+export function addDaysToDateStr(dateStr: string, days: number): string {
   if (!dateStr) return '';
-  const d = new Date(dateStr + 'T00:00:00');
+  const d = new Date(dateStr + 'T12:00:00');
+  if (isNaN(d.getTime())) return '';
   d.setDate(d.getDate() + days);
-  return d.toISOString().slice(0, 10);
+  return getLocalDateStr(d);
 }
 
 interface Edge {

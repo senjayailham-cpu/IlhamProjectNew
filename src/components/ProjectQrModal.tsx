@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Project } from '../types';
+import { esc } from '../utils/projectUtils';
 import { showToast } from './Toast';
 import { 
   QrCode, X, Copy, Check, Printer, ExternalLink, 
@@ -87,22 +88,16 @@ export default function ProjectQrModal({
     }
   };
 
-  // Print Handler: Opens a printable document card for shopfloor sticking
+  // Print Handler: Uses a hidden iframe (avoids window.open popup blocks and escapes all fields)
   const handlePrint = () => {
     if (!project) return;
 
-    const printWindow = window.open('', '_blank', 'width=700,height=800');
-    if (!printWindow) {
-      // Fallback: window.print directly
-      window.print();
-      return;
-    }
-
+    const safeQrImageUrl = qrImageUrl.startsWith('https://') ? esc(qrImageUrl) : '';
     const htmlContent = `
       <!DOCTYPE html>
       <html>
         <head>
-          <title>QR Code - ${project.name}</title>
+          <title>QR Code - ${esc(project.name)}</title>
           <meta charset="utf-8" />
           <style>
             @page {
@@ -207,39 +202,57 @@ export default function ProjectQrModal({
           <div class="card">
             <div class="header">
               <div class="org">EPC Control System</div>
-              <h1 class="title">${project.name}</h1>
+              <h1 class="title">${esc(project.name)}</h1>
               <div class="badges">
-                ${project.client ? `<span class="badge badge-wo">WO: ${project.client}</span>` : ''}
-                ${project.customer ? `<span class="badge">Cust: ${project.customer}</span>` : ''}
-                <span class="badge">Category: ${project.category || 'General'}</span>
-                ${project.location ? `<span class="badge">${project.location}</span>` : ''}
+                ${project.client ? `<span class="badge badge-wo">WO: ${esc(project.client)}</span>` : ''}
+                ${project.customer ? `<span class="badge">Cust: ${esc(project.customer)}</span>` : ''}
+                <span class="badge">Category: ${esc(project.category || 'General')}</span>
+                ${project.location ? `<span class="badge">${esc(project.location)}</span>` : ''}
               </div>
             </div>
 
             <div class="qr-container">
-              <img src="${qrImageUrl}" alt="Project QR Code" class="qr-image" />
+              ${safeQrImageUrl ? `<img src="${safeQrImageUrl}" alt="Project QR Code" class="qr-image" />` : ''}
             </div>
 
             <div class="instruction">
-              Scan with camera to open Progress, Timesheet & Status
+              Scan with camera to open Progress, Timesheet &amp; Status
             </div>
 
             <div class="url-text">
-              ${qrUrl}
+              ${esc(qrUrl)}
             </div>
           </div>
-          <script>
-            window.onload = function() {
-              window.print();
-            };
-          </script>
         </body>
       </html>
     `;
 
-    printWindow.document.open();
-    printWindow.document.write(htmlContent);
-    printWindow.document.close();
+    const iframe = document.createElement('iframe');
+    iframe.style.position = 'fixed';
+    iframe.style.right = '0';
+    iframe.style.bottom = '0';
+    iframe.style.width = '0';
+    iframe.style.height = '0';
+    iframe.style.border = '0';
+    iframe.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(iframe);
+
+    const frameDoc = iframe.contentDocument || iframe.contentWindow?.document;
+    if (frameDoc) {
+      frameDoc.open();
+      frameDoc.write(htmlContent);
+      frameDoc.close();
+      setTimeout(() => {
+        iframe.contentWindow?.focus();
+        iframe.contentWindow?.print();
+        setTimeout(() => {
+          if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
+        }, 1500);
+      }, 300);
+    } else {
+      if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
+      window.print();
+    }
   };
 
   return (

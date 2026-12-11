@@ -217,7 +217,7 @@ export const GanttViewFilterDrawer: React.FC<GanttViewFilterDrawerProps> = ({
         {/* Header */}
         <div className="px-4 py-3.5 border-b border-base-border bg-base-surface2/70 flex items-center justify-between gap-2 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
-            <span className="p-1.5 rounded-lg bg-[#9b1c2e]/15 text-[#9b1c2e] dark:text-[#f87171] shrink-0">
+            <span className="p-1.5 rounded-lg bg-base-accent-dim text-base-accent shrink-0">
               <SlidersHorizontal className="h-4 w-4" />
             </span>
             <div className="min-w-0">
@@ -245,7 +245,7 @@ export const GanttViewFilterDrawer: React.FC<GanttViewFilterDrawerProps> = ({
           <section className="space-y-2">
             <div className="flex items-center justify-between gap-2">
               <span className="text-[10px] font-condensed font-extrabold uppercase tracking-widest text-base-muted flex items-center gap-1.5">
-                <Bookmark className="h-3 w-3 text-[#9b1c2e] dark:text-[#f87171]" />
+                <Bookmark className="h-3 w-3 text-base-accent" />
                 Quick View Presets
               </span>
               {activePresetId && (

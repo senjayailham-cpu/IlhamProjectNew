@@ -1,37 +1,47 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { doc, getDoc, updateDoc } from 'firebase/firestore';
 import { db, auth } from '../firebase';
 import { User } from '../types';
 
 type Preferences = NonNullable<User['preferences']>;
 
+const safeGetLS = (key: string): string | null => {
+  if (typeof window === 'undefined') return null;
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+};
+
+const safeSetLS = (key: string, value: string) => {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.setItem(key, value);
+  } catch {}
+};
+
 export function useUserPreferences(currentUser: User | null) {
   const [prefs, setPrefs] = useState<Preferences>({});
   const [loaded, setLoaded] = useState(false);
+  const userPrefsRef = useRef<User['preferences'] | undefined>(currentUser?.preferences);
+  userPrefsRef.current = currentUser?.preferences;
 
   const getLocalFallback = useCallback((): Preferences => {
     return {
-      sidebarCollapsed: 
-        localStorage.getItem('w2proj_sidebar_collapsed') === 'true',
-      projectsViewMode: 
-        (localStorage.getItem('gantt_projects_viewMode') as any) || 'list',
-      projectsFilterTab: 
-        localStorage.getItem('projectsFilterTab') || 'current',
-      projectsSortBy: 
-        (localStorage.getItem('gantt_projects_sortBy') as any) || 'deadline',
-      ganttShowSCurve: 
-        localStorage.getItem('gantt_showSCurve') === 'true',
-      ganttAutoSchedule: 
-        localStorage.getItem('gantt_autoSchedule') !== 'false',
-      ganttShowResourceLoad: 
-        localStorage.getItem('gantt_showResourceLoad') === 'true',
-      matProcessingViewMode: 
-        localStorage.getItem('matProcessingViewMode') || 'board',
-      ...(currentUser?.preferences || {})
+      sidebarCollapsed: safeGetLS('w2proj_sidebar_collapsed') === 'true',
+      projectsViewMode: (safeGetLS('gantt_projects_viewMode') as any) || 'list',
+      projectsFilterTab: safeGetLS('projectsFilterTab') || 'current',
+      projectsSortBy: (safeGetLS('gantt_projects_sortBy') as any) || 'deadline',
+      ganttShowSCurve: safeGetLS('gantt_showSCurve') === 'true',
+      ganttAutoSchedule: safeGetLS('gantt_autoSchedule') !== 'false',
+      ganttShowResourceLoad: safeGetLS('gantt_showResourceLoad') === 'true',
+      matProcessingViewMode: safeGetLS('matProcessingViewMode') || 'board',
+      ...(userPrefsRef.current || {}),
     };
-  }, [currentUser?.preferences]);
+  }, []);
 
-  // Load on mount
+  // Load on mount / user switch
   useEffect(() => {
     const localVals = getLocalFallback();
 
@@ -41,9 +51,7 @@ export function useUserPreferences(currentUser: User | null) {
       return;
     }
 
-    // Load from Firestore users collection
     const loadPrefs = async () => {
-      // First populate with local fallback
       setPrefs(localVals);
 
       try {
@@ -56,7 +64,6 @@ export function useUserPreferences(currentUser: User | null) {
           }
         }
       } catch (err: any) {
-        // Fallback gracefully without throwing unhandled permission errors
         console.warn('Using local preferences fallback');
       } finally {
         setLoaded(true);
@@ -67,12 +74,11 @@ export function useUserPreferences(currentUser: User | null) {
 
   // Save a preference value
   const setPref = useCallback(async <K extends keyof Preferences>(
-    key: K, 
+    key: K,
     value: Preferences[K]
   ) => {
     setPrefs(prev => ({ ...prev, [key]: value }));
-    
-    // Always save to localStorage as local fallback
+
     const lsMap: Partial<Record<keyof Preferences, string>> = {
       sidebarCollapsed: 'w2proj_sidebar_collapsed',
       projectsViewMode: 'gantt_projects_viewMode',
@@ -84,7 +90,7 @@ export function useUserPreferences(currentUser: User | null) {
       matProcessingViewMode: 'matProcessingViewMode',
     };
     const lsKey = lsMap[key];
-    if (lsKey) localStorage.setItem(lsKey, String(value));
+    if (lsKey) safeSetLS(lsKey, String(value));
 
     if (!currentUser) return;
 

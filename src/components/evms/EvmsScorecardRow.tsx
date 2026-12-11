@@ -1,7 +1,9 @@
-import React from 'react';
-import { Wallet, CalendarClock, TrendingUp, Target } from 'lucide-react';
+import React, { useMemo } from 'react';
+import { Wallet, Target } from 'lucide-react';
 import { CurrencyCode, ExchangeRates } from '../../types';
 import { EvmsPortfolioSummary } from '../../utils/evmsEngine';
+import { extractEvmsSparklines } from '../../utils/kpiSparklineUtils';
+import { MiniSparkline } from './MiniSparkline';
 import { formatEvmsDelta, formatEvmsValue, getIndexStatusMeta } from './evmsFormatters';
 
 interface EvmsScorecardRowProps {
@@ -18,6 +20,11 @@ export const EvmsScorecardRow: React.FC<EvmsScorecardRowProps> = ({
   const { unitMode } = summary;
   const spiMeta = getIndexStatusMeta(summary.spi);
   const cpiMeta = getIndexStatusMeta(summary.cpi);
+
+  const sparklines = useMemo(
+    () => extractEvmsSparklines(summary.scurveSeries, summary.evalDayNum, 14),
+    [summary.scurveSeries, summary.evalDayNum]
+  );
 
   const spiTextLabel =
     summary.spi >= 1.02
@@ -36,6 +43,12 @@ export const EvmsScorecardRow: React.FC<EvmsScorecardRowProps> = ({
   const vacStatusLabel = summary.vac >= 0 ? 'Projected Savings' : 'Projected Deficit';
   const vacPositive = summary.vac >= 0;
 
+  const spiStroke =
+    summary.spi >= 0.95 ? 'var(--ok)' : summary.spi >= 0.85 ? 'var(--warn)' : 'var(--danger)';
+  const cpiStroke =
+    summary.cpi >= 0.95 ? 'var(--ok)' : summary.cpi >= 0.85 ? 'var(--warn)' : 'var(--danger)';
+  const eacStroke = vacPositive ? 'var(--info)' : 'var(--danger)';
+
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
       {/* Card 1: BAC (Budget at Completion) */}
@@ -47,18 +60,28 @@ export const EvmsScorecardRow: React.FC<EvmsScorecardRowProps> = ({
           <Wallet className="w-4 h-4 text-base-muted shrink-0" />
         </div>
 
-        <div className="space-y-1">
-          <div
-            className="text-2xl sm:text-3xl font-mono font-bold tracking-tight text-base-text tabular-nums"
-            title={formatEvmsValue(summary.totalBac, unitMode, currency, exchangeRates, false)}
-          >
-            {formatEvmsValue(summary.totalBac, unitMode, currency, exchangeRates, true)}
+        <div className="flex items-end justify-between gap-3">
+          <div className="space-y-1 min-w-0">
+            <div
+              className="text-2xl sm:text-3xl font-mono font-bold tracking-tight text-base-text tabular-nums truncate"
+              title={formatEvmsValue(summary.totalBac, unitMode, currency, exchangeRates, false)}
+            >
+              {formatEvmsValue(summary.totalBac, unitMode, currency, exchangeRates, true)}
+            </div>
+            <div className="text-xs text-base-muted flex items-center gap-1.5 flex-wrap">
+              <span>{summary.projectCount} projects</span>
+              <span>·</span>
+              <span>{summary.activeCount} active</span>
+            </div>
           </div>
-          <div className="text-xs text-base-muted flex items-center gap-1.5 flex-wrap">
-            <span>{summary.projectCount} projects in scope</span>
-            <span>·</span>
-            <span>{summary.activeCount} active</span>
-          </div>
+
+          <MiniSparkline
+            values={sparklines.progressSeries}
+            strokeColor="var(--accent)"
+            width={88}
+            height={28}
+            ariaLabel="Earned value cumulative trend"
+          />
         </div>
 
         <div className="pt-2.5 border-t border-base-border flex items-center justify-between text-xs text-base-muted tabular-nums">
@@ -76,26 +99,33 @@ export const EvmsScorecardRow: React.FC<EvmsScorecardRowProps> = ({
             Schedule Performance (SPI)
           </span>
           <span
-            className={`px-2 py-0.5 rounded-md text-[11px] font-condensed font-bold uppercase tracking-wider whitespace-nowrap ${spiMeta.bgClass} ${spiMeta.textClass}`}
+            className={`px-2 py-0.5 rounded text-[11px] font-condensed font-bold uppercase tracking-wider whitespace-nowrap ${spiMeta.bgClass} ${spiMeta.textClass}`}
           >
             {spiTextLabel}
           </span>
         </div>
 
-        <div className="flex items-baseline justify-between gap-3">
-          <div className={`text-2xl sm:text-3xl font-mono font-bold tabular-nums ${spiMeta.textClass}`}>
-            {summary.spi.toFixed(2)}
-          </div>
-          <div className="text-right">
-            <div className="text-[11px] text-base-muted">Schedule Variance (SV)</div>
-            <div
-              className={`text-sm font-mono font-bold tabular-nums ${
-                summary.sv >= 0 ? 'text-base-green' : 'text-base-red'
-              }`}
-            >
-              {formatEvmsDelta(summary.sv, unitMode, currency, exchangeRates, true)}
+        <div className="flex items-end justify-between gap-3">
+          <div>
+            <div className={`text-2xl sm:text-3xl font-mono font-bold tabular-nums leading-none ${spiMeta.textClass}`}>
+              {summary.spi.toFixed(2)}
+            </div>
+            <div className="text-[11px] text-base-muted mt-1.5 font-mono tabular-nums">
+              SV:{' '}
+              <span className={`font-bold ${summary.sv >= 0 ? 'text-base-green' : 'text-base-red'}`}>
+                {formatEvmsDelta(summary.sv, unitMode, currency, exchangeRates, true)}
+              </span>
             </div>
           </div>
+
+          <MiniSparkline
+            values={sparklines.spiSeries}
+            strokeColor={spiStroke}
+            baselineValue={1}
+            width={92}
+            height={30}
+            ariaLabel="14-day SPI performance trend"
+          />
         </div>
 
         <div className="pt-2.5 border-t border-base-border flex items-center justify-between text-xs tabular-nums">
@@ -115,26 +145,33 @@ export const EvmsScorecardRow: React.FC<EvmsScorecardRowProps> = ({
             Cost Efficiency (CPI)
           </span>
           <span
-            className={`px-2 py-0.5 rounded-md text-[11px] font-condensed font-bold uppercase tracking-wider whitespace-nowrap ${cpiMeta.bgClass} ${cpiMeta.textClass}`}
+            className={`px-2 py-0.5 rounded text-[11px] font-condensed font-bold uppercase tracking-wider whitespace-nowrap ${cpiMeta.bgClass} ${cpiMeta.textClass}`}
           >
             {cpiTextLabel}
           </span>
         </div>
 
-        <div className="flex items-baseline justify-between gap-3">
-          <div className={`text-2xl sm:text-3xl font-mono font-bold tabular-nums ${cpiMeta.textClass}`}>
-            {summary.cpi.toFixed(2)}
-          </div>
-          <div className="text-right">
-            <div className="text-[11px] text-base-muted">Cost Variance (CV)</div>
-            <div
-              className={`text-sm font-mono font-bold tabular-nums ${
-                summary.cv >= 0 ? 'text-base-green' : 'text-base-red'
-              }`}
-            >
-              {formatEvmsDelta(summary.cv, unitMode, currency, exchangeRates, true)}
+        <div className="flex items-end justify-between gap-3">
+          <div>
+            <div className={`text-2xl sm:text-3xl font-mono font-bold tabular-nums leading-none ${cpiMeta.textClass}`}>
+              {summary.cpi.toFixed(2)}
+            </div>
+            <div className="text-[11px] text-base-muted mt-1.5 font-mono tabular-nums">
+              CV:{' '}
+              <span className={`font-bold ${summary.cv >= 0 ? 'text-base-green' : 'text-base-red'}`}>
+                {formatEvmsDelta(summary.cv, unitMode, currency, exchangeRates, true)}
+              </span>
             </div>
           </div>
+
+          <MiniSparkline
+            values={sparklines.cpiSeries}
+            strokeColor={cpiStroke}
+            baselineValue={1}
+            width={92}
+            height={30}
+            ariaLabel="14-day CPI efficiency trend"
+          />
         </div>
 
         <div className="pt-2.5 border-t border-base-border flex items-center justify-between text-xs tabular-nums">
@@ -154,7 +191,7 @@ export const EvmsScorecardRow: React.FC<EvmsScorecardRowProps> = ({
             Estimate at Completion (EAC)
           </span>
           <span
-            className={`px-2 py-0.5 rounded-md text-[11px] font-condensed font-bold uppercase tracking-wider whitespace-nowrap ${
+            className={`px-2 py-0.5 rounded text-[11px] font-condensed font-bold uppercase tracking-wider whitespace-nowrap ${
               vacPositive ? 'bg-base-green-dim text-base-green' : 'bg-base-red-dim text-base-red'
             }`}
           >
@@ -162,23 +199,29 @@ export const EvmsScorecardRow: React.FC<EvmsScorecardRowProps> = ({
           </span>
         </div>
 
-        <div className="flex items-baseline justify-between gap-3">
-          <div
-            className="text-2xl sm:text-3xl font-mono font-bold tracking-tight text-base-text tabular-nums"
-            title={formatEvmsValue(summary.eac, unitMode, currency, exchangeRates, false)}
-          >
-            {formatEvmsValue(summary.eac, unitMode, currency, exchangeRates, true)}
-          </div>
-          <div className="text-right">
-            <div className="text-[11px] text-base-muted">Variance at Completion (VAC)</div>
+        <div className="flex items-end justify-between gap-3">
+          <div className="min-w-0">
             <div
-              className={`text-sm font-mono font-bold tabular-nums ${
-                vacPositive ? 'text-base-green' : 'text-base-red'
-              }`}
+              className="text-2xl sm:text-3xl font-mono font-bold tracking-tight text-base-text tabular-nums leading-none truncate"
+              title={formatEvmsValue(summary.eac, unitMode, currency, exchangeRates, false)}
             >
-              {formatEvmsDelta(summary.vac, unitMode, currency, exchangeRates, true)}
+              {formatEvmsValue(summary.eac, unitMode, currency, exchangeRates, true)}
+            </div>
+            <div className="text-[11px] text-base-muted mt-1.5 font-mono tabular-nums">
+              VAC:{' '}
+              <span className={`font-bold ${vacPositive ? 'text-base-green' : 'text-base-red'}`}>
+                {formatEvmsDelta(summary.vac, unitMode, currency, exchangeRates, true)}
+              </span>
             </div>
           </div>
+
+          <MiniSparkline
+            values={sparklines.burnSeries}
+            strokeColor={eacStroke}
+            width={88}
+            height={30}
+            ariaLabel="Actual burn trajectory"
+          />
         </div>
 
         <div className="pt-2.5 border-t border-base-border flex items-center justify-between text-xs tabular-nums">

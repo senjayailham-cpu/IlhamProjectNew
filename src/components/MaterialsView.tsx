@@ -3,6 +3,7 @@ import * as XLSX from 'xlsx';
 import { can } from '../utils/permissions';
 import { useAppStore, useUIStore } from '../store';
 import { findMatchingMaterialForDeepLink } from '../utils/deepLinkUtils';
+import { getLocalDateStr } from '../utils/helpers';
 import {
   filterConsumptionLogs,
   filterMaterialRequests,
@@ -212,7 +213,7 @@ export default function MaterialsView({
   // Tab 3 — Consumption Logs state & filters
   const [logSearch, setLogSearch] = useState('');
   const [isAddingLog, setIsAddingLog] = useState(false);
-  const [logDate, setLogDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [logDate, setLogDate] = useState(() => getLocalDateStr());
   const [logMaterialId, setLogMaterialId] = useState('');
   const [logQty, setLogQty] = useState('');
   const [logProjectId, setLogProjectId] = useState('');
@@ -676,7 +677,7 @@ export default function MaterialsView({
       items: validLines,
       requestedBy: currentUser?.name || 'Anonymous',
       requestedById: currentUser?.id || 'guest',
-      requestedDate: new Date().toISOString().slice(0, 10),
+      requestedDate: getLocalDateStr(),
       notes: mrNotes.trim() || undefined,
     });
 
@@ -799,15 +800,6 @@ export default function MaterialsView({
   };
 
   const handleIssueMR = (mr: MaterialRequest) => {
-    mr.items.forEach((item) => {
-      const mat = materials.find((m) => m.id === item.materialId);
-      const curStock = mat ? mat.currentStock : 0;
-      onUpdateMaterialStock(
-        item.materialId,
-        Math.max(0, curStock - item.qtyRequested)
-      );
-    });
-
     onUpdateMaterialRequestStatus(mr.id, 'Issued', {
       issuedBy: currentUser?.name || 'Admin',
     });
@@ -873,7 +865,7 @@ export default function MaterialsView({
       wsSummary['!cols'] = [{ wch: 30 }, { wch: 10 }, { wch: 12 }];
       XLSX.utils.book_append_sheet(wb, wsSummary, 'Summary by Material');
 
-      const dateStr = new Date().toISOString().slice(0, 10);
+      const dateStr = getLocalDateStr();
       XLSX.writeFile(wb, `Material_Consumption_Log_${dateStr}.xlsx`);
       showToast('Consumption logs exported to Excel.', 'success');
     } catch (err) {

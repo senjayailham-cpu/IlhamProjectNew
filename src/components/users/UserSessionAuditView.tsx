@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { User, UserSessionLog, UserRoleType } from '../../types';
 import { useUserSessions } from '../../hooks/useUserSessions';
+import { getLocalDateStr } from '../../utils/helpers';
 import { 
   History, 
   Search, 
@@ -42,9 +43,15 @@ export default function UserSessionAuditView({ currentUser, users }: UserSession
 
   // Helper date filters
   const now = new Date();
-  const todayStr = now.toISOString().slice(0, 10);
+  const todayStr = getLocalDateStr(now);
   const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
   const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+
+  const isSameLocalDay = (ts: string) => {
+    if (!ts) return false;
+    const d = new Date(ts);
+    return !isNaN(d.getTime()) && getLocalDateStr(d) === todayStr;
+  };
 
   // Filtered Sessions
   const filteredSessions = useMemo(() => {
@@ -74,7 +81,7 @@ export default function UserSessionAuditView({ currentUser, users }: UserSession
 
       // Date filter
       if (dateFilter === 'today') {
-        if (!s.loginTs.startsWith(todayStr)) return false;
+        if (!isSameLocalDay(s.loginTs)) return false;
       } else if (dateFilter === '7days') {
         if (new Date(s.loginTs) < sevenDaysAgo) return false;
       } else if (dateFilter === '30days') {
@@ -88,7 +95,7 @@ export default function UserSessionAuditView({ currentUser, users }: UserSession
   // KPI Calculations
   const kpis = useMemo(() => {
     const activeCount = sessions.filter(s => s.status === 'active').length;
-    const todaySessions = sessions.filter(s => s.loginTs.startsWith(todayStr)).length;
+    const todaySessions = sessions.filter(s => isSameLocalDay(s.loginTs)).length;
     const uniqueUsersCount = new Set(sessions.map(s => s.userId)).size;
 
     const completedWithDuration = sessions.filter(s => s.status === 'logged_out' && typeof s.durationMinutes === 'number');
@@ -306,20 +313,20 @@ export default function UserSessionAuditView({ currentUser, users }: UserSession
       <div className="bg-base-surface border border-base-border rounded-xl shadow-sm overflow-hidden">
         <div className="p-3.5 bg-base-surface2 border-b border-base-border flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <History className="w-4 h-4 text-[#9b1c2e]" />
+            <History className="w-4 h-4 text-base-accent" />
             <h3 className="text-xs font-condensed font-extrabold uppercase tracking-wider text-base-text">
               Login &amp; Logout Session History ({filteredSessions.length} Records)
             </h3>
           </div>
           <span className="text-[10px] text-base-muted font-mono flex items-center gap-1">
-            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+            <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
             Real-time Audit Trail
           </span>
         </div>
 
         {filteredSessions.length === 0 ? (
           <div className="py-16 text-center text-base-muted flex flex-col items-center justify-center gap-2">
-            <History className="w-10 h-10 text-base-border animate-pulse" />
+            <History className="w-10 h-10 text-base-border" />
             <div className="text-xs font-bold uppercase font-condensed tracking-wider">No Session Records Found</div>
             <p className="text-xxs text-base-muted/80 max-w-sm">
               No login/logout history matches the selected search filters.

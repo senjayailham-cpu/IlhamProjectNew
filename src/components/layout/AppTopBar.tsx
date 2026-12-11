@@ -1,9 +1,9 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { User, Project, TimesheetEntry, ActivityLog, Employee, MaterialItem, BomTemplate } from '../../types';
+import { User, Project, ActivityLog, Employee, MaterialItem, BomTemplate } from '../../types';
 import { useAppStore, useUIStore } from '../../store';
+import { can } from '../../utils/permissions';
 import ThemeToggle from '../ThemeToggle';
 import { 
-  Download, 
   Search, 
   X, 
   Folder, 
@@ -12,15 +12,8 @@ import {
   Clock, 
   ArrowRight, 
   ChevronRight, 
-  MapPin, 
-  Calendar, 
-  TrendingUp, 
-  CheckCircle,
   AlertCircle,
   Command,
-  Layers,
-  Sparkles,
-  Award,
   ListTree,
   Factory,
   QrCode,
@@ -29,7 +22,10 @@ import {
   Compass,
   Key,
   LogOut,
-  ChevronDown
+  ChevronDown,
+  Zap,
+  Contrast,
+  Rows3
 } from 'lucide-react';
 
 interface AppTopBarProps {
@@ -57,15 +53,17 @@ interface AppTopBarProps {
   onMarkRead?: (ids: string[]) => void;
 }
 
-type SearchCategory = 'all' | 'menus' | 'projects' | 'personnel' | 'materials' | 'bom';
+type SearchCategory = 'all' | 'actions' | 'menus' | 'projects' | 'personnel' | 'materials' | 'bom';
 
 interface SearchResultItem {
   id: string;
-  type: 'menu' | 'project' | 'employee' | 'material' | 'bom';
+  type: 'action' | 'menu' | 'project' | 'employee' | 'material' | 'bom';
   title: string;
   subtitle: string;
   badge?: string;
   badgeColor?: string;
+  shortcut?: string;
+  onExecute?: () => void;
   data: any;
 }
 
@@ -108,6 +106,13 @@ export function AppTopBar({
   const shopFloorMode = useUIStore((s) => s.shopFloorMode);
   const toggleShopFloorMode = useUIStore((s) => s.toggleShopFloorMode);
   const setQrScannerOpen = useUIStore((s) => s.setQrScannerOpen);
+  const navigateDeepLink = useUIStore((s) => s.navigateDeepLink);
+  const densityMode = useUIStore((s) => s.densityMode);
+  const toggleDensityMode = useUIStore((s) => s.toggleDensityMode);
+  const highContrast = useUIStore((s) => s.highContrast);
+  const toggleHighContrast = useUIStore((s) => s.toggleHighContrast);
+  const isDark = useUIStore((s) => s.isDark);
+  const toggleTheme = useUIStore((s) => s.toggleTheme);
 
   const projects = propProjects?.length ? propProjects : storeProjects;
   const activities = propActivities?.length ? propActivities : storeActivities;
@@ -162,14 +167,181 @@ export function AppTopBar({
     }
   }, [isSearchOpen]);
 
-  // Combined Search List generator
+  // Quick Command Actions for Ctrl+K Command Palette
+  const quickActions = useMemo<SearchResultItem[]>(() => {
+    const actions: SearchResultItem[] = [];
+    const allowedSet = new Set((propAllowedTabs || []).map((t) => t.id));
+    const canUseShopFloor =
+      currentUser?.role === 'coordinator' ||
+      currentUser?.role === 'admin' ||
+      currentUser?.allowedFeatures?.includes('shopfloor');
+
+    if (allowedSet.has('timesheet') || currentUser?.role === 'admin') {
+      actions.push({
+        id: 'act_bulk_ts',
+        type: 'action',
+        title: 'Log Bulk Timesheet',
+        subtitle: 'Open batch attendance & man-hours logger for workshop crew',
+        badge: 'ACTION',
+        badgeColor: 'bg-base-accent-dim text-base-accent border border-base-accent/25',
+        onExecute: () => {
+          setActiveTab('timesheet');
+          setTimeout(() => window.dispatchEvent(new CustomEvent('open-bulk-timesheet')), 80);
+        },
+        data: { keywords: 'timesheet absen crew hours jam kerja bulk log' },
+      });
+    }
+
+    if (can(currentUser, 'addProject')) {
+      actions.push({
+        id: 'act_new_project',
+        type: 'action',
+        title: 'New Project / Work Order',
+        subtitle: 'Create a new fabrication or engineering project record',
+        badge: 'ACTION',
+        badgeColor: 'bg-base-accent-dim text-base-accent border border-base-accent/25',
+        onExecute: () => {
+          setActiveTab('projects');
+          setTimeout(() => window.dispatchEvent(new CustomEvent('open-new-project')), 80);
+        },
+        data: { keywords: 'new project work order wo create add buat proyek' },
+      });
+    }
+
+    if (can(currentUser, 'requestInspection')) {
+      actions.push({
+        id: 'act_new_rfi',
+        type: 'action',
+        title: 'Request QC Inspection (RFI)',
+        subtitle: 'Submit a new quality inspection request to QC team',
+        badge: 'QC RFI',
+        badgeColor: 'bg-base-blue-dim text-base-blue border border-base-blue/25',
+        onExecute: () => {
+          navigateDeepLink({ tab: 'inspections', openNewRfi: true });
+        },
+        data: { keywords: 'qc inspection rfi quality check inspeksi' },
+      });
+    }
+
+    actions.push({
+      id: 'act_scan_qr',
+      type: 'action',
+      title: 'Scan QR Traveler Tag',
+      subtitle: 'Launch camera or traveler ID lookup for workshop unit',
+      badge: 'FIELD',
+      badgeColor: 'bg-base-surface3 text-base-text border border-base-border',
+      onExecute: () => setQrScannerOpen(true),
+      data: { keywords: 'qr scan camera barcode traveler' },
+    });
+
+    actions.push({
+      id: 'act_toggle_theme',
+      type: 'action',
+      title: isDark ? 'Switch to Light Theme' : 'Switch to Dark Theme',
+      subtitle: `Currently using ${isDark ? 'Industrial Midnight Dark' : 'Precision Slate Light'} appearance`,
+      badge: 'THEME',
+      badgeColor: 'bg-base-surface3 text-base-text border border-base-border',
+      onExecute: () => toggleTheme(),
+      data: { keywords: 'theme dark light mode appearance warna tema' },
+    });
+
+    actions.push({
+      id: 'act_toggle_density',
+      type: 'action',
+      title: densityMode === 'compact' ? 'Switch to Comfortable Density' : 'Switch to Compact Density',
+      subtitle: densityMode === 'compact'
+        ? 'Restore standard table padding and spacing'
+        : 'Tighten tables and lists to fit more rows on screen',
+      badge: densityMode === 'compact' ? 'COMPACT ON' : 'LAYOUT',
+      badgeColor: 'bg-base-surface3 text-base-text border border-base-border',
+      onExecute: () => toggleDensityMode(),
+      data: { keywords: 'density compact comfortable table spacing padat' },
+    });
+
+    actions.push({
+      id: 'act_toggle_hc',
+      type: 'action',
+      title: highContrast ? 'Disable High-Contrast Shop Floor Theme' : 'Enable High-Contrast Shop Floor Theme',
+      subtitle: 'Boost border contrast and touch targets for workshop glare',
+      badge: highContrast ? 'HC ON' : 'ACCESSIBILITY',
+      badgeColor: highContrast ? 'bg-base-accent-dim text-base-accent border border-base-accent/25' : 'bg-base-surface3 text-base-text border border-base-border',
+      onExecute: () => toggleHighContrast(),
+      data: { keywords: 'high contrast accessibility glare shop floor terang kontras' },
+    });
+
+    if (canUseShopFloor) {
+      actions.push({
+        id: 'act_shopfloor',
+        type: 'action',
+        title: shopFloorMode ? 'Exit Shop Floor Tablet Mode' : 'Enter Shop Floor Tablet Mode',
+        subtitle: 'Collapse rail and jump straight to shop floor kiosk controls',
+        badge: shopFloorMode ? 'ACTIVE' : 'KIOSK',
+        badgeColor: 'bg-base-warn-dim text-base-warn border border-base-warn/25',
+        onExecute: () => {
+          toggleShopFloorMode();
+          if (!shopFloorMode) setActiveTab('shopfloor');
+        },
+        data: { keywords: 'shop floor tablet kiosk mode bengkel' },
+      });
+    }
+
+    return actions;
+  }, [
+    propAllowedTabs,
+    currentUser,
+    isDark,
+    densityMode,
+    highContrast,
+    shopFloorMode,
+    setActiveTab,
+    navigateDeepLink,
+    setQrScannerOpen,
+    toggleTheme,
+    toggleDensityMode,
+    toggleHighContrast,
+    toggleShopFloorMode,
+  ]);
+
+  // Combined Search & Command Palette generator
   const searchResults = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
-    if (!query) return [];
-
     const list: SearchResultItem[] = [];
 
-    // 0. Quick Menu / View Navigation search
+    if (!query) {
+      if (activeCategory === 'all' || activeCategory === 'actions') {
+        list.push(...quickActions);
+      }
+      if ((activeCategory === 'all' || activeCategory === 'menus') && propAllowedTabs?.length) {
+        propAllowedTabs.slice(0, activeCategory === 'menus' ? 20 : 5).forEach((t) => {
+          list.push({
+            id: `menu_${t.id}`,
+            type: 'menu',
+            title: t.label,
+            subtitle: `Open ${t.label} page directly`,
+            badge: 'MENU',
+            badgeColor: 'bg-base-surface3 text-base-muted2 border border-base-border',
+            data: t,
+          });
+        });
+      }
+      return list;
+    }
+
+    // 0a. Quick Actions
+    if (activeCategory === 'all' || activeCategory === 'actions') {
+      quickActions.forEach((act) => {
+        const kw = String(act.data?.keywords || '');
+        if (
+          act.title.toLowerCase().includes(query) ||
+          act.subtitle.toLowerCase().includes(query) ||
+          kw.includes(query)
+        ) {
+          list.push(act);
+        }
+      });
+    }
+
+    // 0b. Quick Menu / View Navigation search
     if ((activeCategory === 'all' || activeCategory === 'menus') && propAllowedTabs?.length) {
       propAllowedTabs.forEach(t => {
         if ((t.label || '').toLowerCase().includes(query) || (t.id || '').toLowerCase().includes(query)) {
@@ -199,7 +371,7 @@ export function AppTopBar({
             id: `proj_${p.id}`,
             type: 'project',
             title: p.name,
-            subtitle: `Work Order: ${p.client} ${p.gaNumber ? `• GA: ${p.gaNumber}` : ''} • ${p.assemblies?.length || 0} Assemblies`,
+            subtitle: `Work Order: ${p.client} ${p.gaNumber ? `· GA: ${p.gaNumber}` : ''} · ${p.assemblies?.length || 0} Assemblies`,
             badge: (p.status || '').toUpperCase(),
             badgeColor: p.status === 'completed' ? 'bg-base-green-dim text-base-green' : p.status === 'active' ? 'bg-base-blue-dim text-base-blue' : 'bg-base-accent-dim text-base-accent',
             data: p
@@ -221,7 +393,7 @@ export function AppTopBar({
             id: `emp_${e.id}`,
             type: 'employee',
             title: e.name,
-            subtitle: `${e.position || 'Personnel'} • Site: ${e.location || 'N/A'}`,
+            subtitle: `${e.position || 'Personnel'} · Site: ${e.location || 'N/A'}`,
             badge: e.isExEmployee ? 'EX-EMPLOYEE' : 'ACTIVE',
             badgeColor: e.isExEmployee ? 'bg-base-red-dim text-base-red' : 'bg-base-green-dim text-base-green',
             data: e
@@ -244,9 +416,9 @@ export function AppTopBar({
             id: `mat_${m.id}`,
             type: 'material',
             title: m.name,
-            subtitle: `${m.category} • Loc: ${m.location || 'Main Storage'}`,
+            subtitle: `${m.category} · Loc: ${m.location || 'Main Storage'}`,
             badge: isLowStock ? 'LOW STOCK' : 'IN STOCK',
-            badgeColor: isLowStock ? 'bg-base-red-dim text-base-red animate-pulse' : 'bg-base-green-dim text-base-green',
+            badgeColor: isLowStock ? 'bg-base-red-dim text-base-red' : 'bg-base-green-dim text-base-green',
             data: m
           });
         }
@@ -272,7 +444,7 @@ export function AppTopBar({
             id: `bom_${t.id}`,
             type: 'bom',
             title: t.name,
-            subtitle: `GA: ${t.gaNumber || 'N/A'} • Model: ${t.model || 'Standard'} • ${t.items?.length || 0} Parts`,
+            subtitle: `GA: ${t.gaNumber || 'N/A'} · Model: ${t.model || 'Standard'} · ${t.items?.length || 0} Parts`,
             badge: `${t.items?.length || 0} ITEMS`,
             badgeColor: 'bg-base-info-dim text-base-info border border-base-info/20',
             data: t
@@ -282,7 +454,7 @@ export function AppTopBar({
     }
 
     return list;
-  }, [searchQuery, activeCategory, propAllowedTabs, projects, employees, materials, bomTemplates]);
+  }, [searchQuery, activeCategory, quickActions, propAllowedTabs, projects, employees, materials, bomTemplates]);
 
   // Auto-select first item on search change
   useEffect(() => {
@@ -293,7 +465,29 @@ export function AppTopBar({
     }
   }, [searchResults]);
 
-  // Keyboard navigation inside search dialog
+  const executeItem = (item: SearchResultItem) => {
+    if (item.type === 'action' && item.onExecute) {
+      item.onExecute();
+      setIsSearchOpen(false);
+    } else if (item.type === 'menu' && setActiveTab) {
+      setActiveTab(item.data.id);
+      setIsSearchOpen(false);
+    } else if (item.type === 'project' && openSpotlight) {
+      openSpotlight(item.data.id);
+      setIsSearchOpen(false);
+    } else if (item.type === 'employee' && setActiveTab) {
+      setActiveTab('employees');
+      setIsSearchOpen(false);
+    } else if (item.type === 'material' && setActiveTab) {
+      setActiveTab('materials');
+      setIsSearchOpen(false);
+    } else if (item.type === 'bom' && setActiveTab) {
+      setActiveTab('bom');
+      setIsSearchOpen(false);
+    }
+  };
+
+  // Keyboard navigation inside command palette
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       // ⌘K or Ctrl+K toggle
@@ -331,22 +525,7 @@ export function AppTopBar({
       } else if (e.key === 'Enter') {
         e.preventDefault();
         if (selectedItem) {
-          if (selectedItem.type === 'menu' && setActiveTab) {
-            setActiveTab(selectedItem.data.id);
-            setIsSearchOpen(false);
-          } else if (selectedItem.type === 'project' && openSpotlight) {
-            openSpotlight(selectedItem.data.id);
-            setIsSearchOpen(false);
-          } else if (selectedItem.type === 'employee' && setActiveTab) {
-            setActiveTab('employees');
-            setIsSearchOpen(false);
-          } else if (selectedItem.type === 'material' && setActiveTab) {
-            setActiveTab('materials');
-            setIsSearchOpen(false);
-          } else if (selectedItem.type === 'bom' && setActiveTab) {
-            setActiveTab('bom');
-            setIsSearchOpen(false);
-          }
+          executeItem(selectedItem);
         }
       }
     };
@@ -383,19 +562,52 @@ export function AppTopBar({
           )}
         </div>
 
-        {/* Right Zone: Search + Field Shortcuts + Theme + Profile */}
+        {/* Right Zone: Command Search + Field Shortcuts + Density/Contrast + Theme + Profile */}
         <div className="flex items-center gap-2 shrink-0">
-          {/* Global Search Trigger */}
+          {/* Global Command Search Trigger */}
           <button
             type="button"
             onClick={() => setIsSearchOpen(true)}
-            className="hidden lg:flex items-center bg-base-surface2 hover:bg-base-surface3 border border-base-border rounded-xl px-3 py-1.5 gap-2 text-base-muted hover:text-base-text cursor-pointer transition-colors w-48 xl:w-56 shrink-0"
+            className="hidden lg:flex items-center bg-base-surface2 hover:bg-base-surface3 border border-base-border rounded-xl px-3 py-1.5 gap-2 text-base-muted hover:text-base-text cursor-pointer transition-colors w-52 xl:w-60 shrink-0"
+            title="Command Palette & Global Search (⌘K / Ctrl+K)"
           >
             <Search className="h-3.5 w-3.5 text-base-muted shrink-0" />
-            <span className="text-xs text-base-muted select-none flex-1 text-left truncate">Search...</span>
+            <span className="text-xs text-base-muted select-none flex-1 text-left truncate">Search or command...</span>
             <kbd className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-base-surface border border-base-border text-[10px] font-mono text-base-muted select-none">
               ⌘K
             </kbd>
+          </button>
+
+          {/* Compact Density Toggle */}
+          <button
+            type="button"
+            onClick={toggleDensityMode}
+            aria-pressed={densityMode === 'compact'}
+            className={`hidden xl:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-xs font-semibold transition-colors cursor-pointer ${
+              densityMode === 'compact'
+                ? 'bg-base-accent-dim text-base-accent border-base-accent/40'
+                : 'bg-base-surface2 hover:bg-base-surface3 border-base-border text-base-muted hover:text-base-text'
+            }`}
+            title={densityMode === 'compact' ? 'Compact Density On (Click for Comfortable)' : 'Switch to Compact Table Density'}
+          >
+            <Rows3 className="h-3.5 w-3.5" />
+            <span>{densityMode === 'compact' ? 'Compact' : 'Standard'}</span>
+          </button>
+
+          {/* High-Contrast Shop Floor Toggle */}
+          <button
+            type="button"
+            onClick={toggleHighContrast}
+            aria-pressed={highContrast}
+            className={`hidden xl:flex items-center justify-center p-1.5 rounded-xl border transition-colors cursor-pointer ${
+              highContrast
+                ? 'bg-base-accent text-base-accent-fg border-base-accent'
+                : 'bg-base-surface2 hover:bg-base-surface3 border-base-border text-base-muted hover:text-base-text'
+            }`}
+            title={highContrast ? 'Disable High-Contrast Shop Floor Theme' : 'Enable High-Contrast Shop Floor Theme'}
+            aria-label="Toggle High-Contrast Theme"
+          >
+            <Contrast className="h-4 w-4" />
           </button>
 
           {/* Scan QR Traveler Button */}
@@ -421,12 +633,12 @@ export function AppTopBar({
               }}
               className={`px-2.5 py-1.5 border text-xs font-semibold rounded-xl flex items-center gap-1.5 cursor-pointer transition-colors ${
                 shopFloorMode
-                  ? 'bg-amber-600 text-white border-amber-600 hover:bg-amber-700'
+                  ? 'bg-base-accent text-base-accent-fg border-base-accent'
                   : 'bg-base-surface2 hover:bg-base-surface3 border-base-border text-base-text'
               }`}
               title={shopFloorMode ? 'Exit Shop Floor Tablet Mode' : 'Switch to Shop Floor Tablet Mode'}
             >
-              <Factory className={`h-3.5 w-3.5 ${shopFloorMode ? 'text-white' : 'text-amber-600 dark:text-amber-400'}`} />
+              <Factory className={`h-3.5 w-3.5 ${shopFloorMode ? 'text-base-accent-fg' : 'text-base-accent'}`} />
               <span className="hidden sm:inline">{shopFloorMode ? 'Exit Shop Floor' : 'Shop Floor'}</span>
             </button>
           )}
@@ -441,7 +653,7 @@ export function AppTopBar({
                 className="flex items-center gap-2 px-2 py-1 rounded-xl bg-base-surface2 hover:bg-base-surface3 border border-base-border transition-colors cursor-pointer"
                 title="Account & Security Menu"
               >
-                <div className="w-6 h-6 rounded-full bg-base-accent-dim text-base-accent font-bold text-xs flex items-center justify-center border border-base-accent/30">
+                <div className="w-6 h-6 rounded-md bg-base-accent-dim text-base-accent font-bold text-xs flex items-center justify-center border border-base-accent/30">
                   {currentUser.name ? currentUser.name.charAt(0).toUpperCase() : 'U'}
                 </div>
                 <div className="text-left hidden xl:block">
@@ -500,7 +712,7 @@ export function AppTopBar({
             className="bg-base-surface border border-base-border rounded-2xl shadow-2xl w-full max-w-4xl h-[80vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200"
             onClick={(e) => e.stopPropagation()}
           >
-            {/* Search Input Bar Header */}
+              {/* Search Input Bar Header */}
             <div className="px-6 py-4 border-b border-base-border flex items-center gap-3 bg-base-surface2">
               <Search className="h-5 w-5 text-base-accent shrink-0" />
               <input
@@ -508,13 +720,14 @@ export function AppTopBar({
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Type to search menus, projects, personnel, materials, or BOMs..."
+                placeholder="Search menus, projects, crew, materials, or run a command..."
                 className="bg-transparent border-0 ring-0 focus:ring-0 focus:outline-hidden text-base-text placeholder-base-muted text-sm flex-1 font-medium"
               />
               {searchQuery && (
                 <button 
                   onClick={() => setSearchQuery('')}
-                  className="p-1 rounded-full hover:bg-base-surface3 text-base-muted hover:text-base-text transition-colors"
+                  className="p-1 rounded-md hover:bg-base-surface3 text-base-muted hover:text-base-text transition-colors cursor-pointer"
+                  aria-label="Clear search"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -526,7 +739,7 @@ export function AppTopBar({
 
             {/* Category Tabs */}
             <div className="px-6 py-2.5 border-b border-base-border bg-base-surface/50 flex items-center gap-2 overflow-x-auto shrink-0 scrollbar-none">
-              {(['all', 'menus', 'projects', 'personnel', 'materials', 'bom'] as SearchCategory[]).map((cat) => (
+              {(['all', 'actions', 'menus', 'projects', 'personnel', 'materials', 'bom'] as SearchCategory[]).map((cat) => (
                 <button
                   key={cat}
                   onClick={() => {
@@ -535,11 +748,12 @@ export function AppTopBar({
                   }}
                   className={`px-3 py-1 rounded-lg text-xs font-condensed font-bold uppercase tracking-wider transition-all cursor-pointer border shrink-0 ${
                     activeCategory === cat
-                      ? 'bg-base-accent text-white border-base-accent shadow-sm'
+                      ? 'bg-base-accent text-base-accent-fg border-base-accent'
                       : 'bg-base-surface2 border-base-border text-base-muted hover:text-base-text hover:bg-base-surface3'
                   }`}
                 >
                   {cat === 'all' && 'All'}
+                  {cat === 'actions' && 'Quick Actions'}
                   {cat === 'menus' && 'Menus'}
                   {cat === 'projects' && 'Projects'}
                   {cat === 'personnel' && 'Personnel'}
@@ -549,47 +763,19 @@ export function AppTopBar({
               ))}
             </div>
 
-            {/* Split Screen Search View */}
+            {/* Split Screen Command Palette View */}
             <div className="flex-1 flex flex-col md:flex-row min-h-0 bg-base-surface">
               
-              {/* Left Side: Search List Results */}
+              {/* Left Side: Results & Actions List */}
               <div className="w-full md:w-1/2 h-1/2 md:h-full border-b md:border-b-0 md:border-r border-base-border overflow-y-auto flex flex-col">
-                {!searchQuery.trim() ? (
-                  <div className="flex-1 flex flex-col items-center justify-center text-center p-8 gap-4">
-                    <div className="w-12 h-12 rounded-full bg-base-accent-dim/10 border border-base-accent/20 flex items-center justify-center text-base-accent animate-bounce">
-                      <Sparkles className="h-5 w-5" />
-                    </div>
-                    <div className="space-y-1">
-                      <p className="font-condensed font-black uppercase text-sm tracking-wider text-base-text">Quick Workspace Search</p>
-                      <p className="text-xs text-base-muted max-w-xs mx-auto">
-                        Instantly search app menus, projects, WO numbers, personnel records, warehouse stock, and BOM templates.
-                      </p>
-                    </div>
-                    
-                    {/* Handy shortcuts */}
-                    <div className="pt-2 text-left max-w-xs mx-auto space-y-2 border-t border-base-border/50 w-full mt-2">
-                      <p className="text-[10px] font-condensed font-bold uppercase tracking-wider text-base-muted mb-1 text-center">Try typing</p>
-                      <div className="flex flex-wrap gap-1.5 justify-center">
-                        {['WO', 'Tray', 'Welder', 'Shift', 'Safety', 'Plate'].map((term) => (
-                          <button
-                            key={term}
-                            onClick={() => setSearchQuery(term)}
-                            className="px-2 py-0.5 bg-base-surface2 hover:bg-base-surface3 border border-base-border rounded text-[10px] font-mono text-base-text transition-colors"
-                          >
-                            "{term}"
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-                ) : searchResults.length === 0 ? (
+                {searchResults.length === 0 ? (
                   <div className="flex-1 flex flex-col items-center justify-center text-center p-8 gap-3">
-                    <div className="w-10 h-10 rounded-full bg-base-surface2 border border-base-border flex items-center justify-center text-base-muted">
+                    <div className="w-10 h-10 rounded-lg bg-base-surface2 border border-base-border flex items-center justify-center text-base-muted">
                       <AlertCircle className="h-5 w-5" />
                     </div>
                     <div className="space-y-1">
                       <p className="font-condensed font-bold text-xs uppercase tracking-wider text-base-text">No results found</p>
-                      <p className="text-[11px] text-base-muted">No records match "{searchQuery}".</p>
+                      <p className="text-[11px] text-base-muted">No commands or records match "{searchQuery}".</p>
                     </div>
                   </div>
                 ) : (
@@ -600,21 +786,23 @@ export function AppTopBar({
                         <div
                           key={item.id}
                           onClick={() => setSelectedItem(item)}
-                          className={`p-3.5 flex items-center justify-between gap-3 cursor-pointer select-none transition-all ${
+                          onDoubleClick={() => executeItem(item)}
+                          className={`p-3.5 flex items-center justify-between gap-3 cursor-pointer select-none transition-colors ${
                             isSelected 
-                              ? 'bg-base-accent-dim/15 border-l-4 border-l-base-accent' 
-                              : 'hover:bg-base-surface2 border-l-4 border-l-transparent'
+                              ? 'bg-base-accent-dim' 
+                              : 'hover:bg-base-surface2'
                           }`}
                         >
                           <div className="flex items-center gap-3 min-w-0">
-                            <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 border border-base-border ${
-                              isSelected ? 'bg-base-accent/10 text-base-accent' : 'bg-base-surface3 text-base-muted'
+                            <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 border ${
+                              isSelected ? 'bg-base-accent text-base-accent-fg border-base-accent' : 'bg-base-surface3 text-base-muted border-base-border'
                             }`}>
-                              {item.type === 'menu' && <Compass className="h-4 w-4 text-base-accent" />}
+                              {item.type === 'action' && <Zap className="h-4 w-4" />}
+                              {item.type === 'menu' && <Compass className="h-4 w-4" />}
                               {item.type === 'project' && <Folder className="h-4 w-4" />}
                               {item.type === 'employee' && <Users className="h-4 w-4" />}
                               {item.type === 'material' && <Package className="h-4 w-4" />}
-                              {item.type === 'bom' && <ListTree className="h-4 w-4 text-base-info" />}
+                              {item.type === 'bom' && <ListTree className="h-4 w-4" />}
                             </div>
                             <div className="min-w-0">
                               <p className="font-bold text-xs text-base-text truncate">{item.title}</p>
@@ -624,7 +812,7 @@ export function AppTopBar({
 
                           <div className="flex items-center gap-2 shrink-0">
                             {item.badge && (
-                              <span className={`text-[9px] font-condensed font-extrabold px-1.5 py-0.5 rounded-full uppercase tracking-wider ${item.badgeColor || 'bg-base-surface3 text-base-muted'}`}>
+                              <span className={`text-[9px] font-condensed font-extrabold px-1.5 py-0.5 rounded uppercase tracking-wider ${item.badgeColor || 'bg-base-surface3 text-base-muted'}`}>
                                 {item.badge}
                               </span>
                             )}
@@ -637,20 +825,21 @@ export function AppTopBar({
                 )}
               </div>
 
-              {/* Right Side: "Actual Contents" detailed popup view panel */}
+              {/* Right Side: Detailed Preview / Execute Panel */}
               <div className="w-full md:w-1/2 h-1/2 md:h-full bg-base-surface2/50 overflow-y-auto p-4 md:p-6">
                 {!selectedItem ? (
                   <div className="h-full flex flex-col items-center justify-center text-center text-base-muted">
                     <Command className="h-8 w-8 text-base-muted/40 mb-2" />
-                    <p className="font-condensed font-bold uppercase text-xs tracking-wider">Detail Preview</p>
-                    <p className="text-[10px] text-base-muted max-w-xs">Select an item from the search results list to view its full details.</p>
+                    <p className="font-condensed font-bold uppercase text-xs tracking-wider">Command Preview</p>
+                    <p className="text-[10px] text-base-muted max-w-xs">Select an action, menu, or record to preview details or run immediately.</p>
                   </div>
                 ) : (
-                  <div className="space-y-5 animate-in fade-in duration-200">
+                  <div className="space-y-5 animate-in fade-in duration-150">
                     
                     {/* Entity Icon, Title, and Badges */}
                     <div className="flex items-start gap-4">
-                      <div className="w-12 h-12 rounded-xl bg-base-surface border border-base-border flex items-center justify-center text-base-accent shadow-sm shrink-0">
+                      <div className="w-12 h-12 rounded-xl bg-base-surface border border-base-border flex items-center justify-center text-base-accent shrink-0">
+                        {selectedItem.type === 'action' && <Zap className="h-6 w-6 text-base-accent" />}
                         {selectedItem.type === 'menu' && <Compass className="h-6 w-6 text-base-accent" />}
                         {selectedItem.type === 'project' && <Folder className="h-6 w-6 text-base-accent" />}
                         {selectedItem.type === 'employee' && <Users className="h-6 w-6 text-base-info" />}
@@ -658,14 +847,14 @@ export function AppTopBar({
                         {selectedItem.type === 'bom' && <ListTree className="h-6 w-6 text-base-info" />}
                       </div>
                       <div className="min-w-0 flex-1 space-y-1">
-                        <span className="text-[9px] font-condensed font-black tracking-widest text-base-muted uppercase bg-base-surface border border-base-border px-2 py-0.5 rounded-md">
-                          {selectedItem.type.toUpperCase()} Record
+                        <span className="text-[9px] font-condensed font-black tracking-widest text-base-muted uppercase bg-base-surface border border-base-border px-2 py-0.5 rounded">
+                          {selectedItem.type === 'action' ? 'QUICK COMMAND' : `${selectedItem.type.toUpperCase()} RECORD`}
                         </span>
                         <h4 className="font-condensed font-black text-lg text-base-text uppercase leading-tight tracking-wide">
                           {selectedItem.title}
                         </h4>
                         {selectedItem.badge && (
-                          <span className={`inline-block text-[9px] font-condensed font-extrabold uppercase px-2 py-0.5 rounded-full tracking-wider mt-1 ${selectedItem.badgeColor}`}>
+                          <span className={`inline-block text-[9px] font-condensed font-extrabold uppercase px-2 py-0.5 rounded tracking-wider mt-1 ${selectedItem.badgeColor}`}>
                             {selectedItem.badge}
                           </span>
                         )}
@@ -675,7 +864,24 @@ export function AppTopBar({
                     {/* Detailed Properties list */}
                     <div className="bg-base-surface border border-base-border rounded-xl p-4 space-y-4">
 
-                      {/* 0. MENU NAVIGATION VIEW */}
+                      {/* 0a. QUICK ACTION VIEW */}
+                      {selectedItem.type === 'action' && (
+                        <div className="space-y-4">
+                          <p className="text-xs text-base-muted leading-relaxed">
+                            {selectedItem.subtitle}. Press <kbd className="px-1.5 py-0.5 bg-base-surface2 border border-base-border rounded font-mono text-[10px]">Enter</kbd> or click below to execute immediately.
+                          </p>
+                          <button
+                            type="button"
+                            onClick={() => executeItem(selectedItem)}
+                            className="w-full py-2.5 bg-base-accent hover:bg-base-accent2 text-base-accent-fg font-condensed font-extrabold text-xs uppercase tracking-wider rounded-lg transition-colors flex items-center justify-center gap-2 cursor-pointer"
+                          >
+                            <Zap className="h-4 w-4" />
+                            <span>Run {selectedItem.title}</span>
+                          </button>
+                        </div>
+                      )}
+
+                      {/* 0b. MENU NAVIGATION VIEW */}
                       {selectedItem.type === 'menu' && (
                         <div className="space-y-4">
                           <p className="text-xs text-base-muted leading-relaxed">
@@ -687,7 +893,7 @@ export function AppTopBar({
                                 setActiveTab(selectedItem.data.id);
                                 setIsSearchOpen(false);
                               }}
-                              className="w-full py-2.5 bg-base-accent hover:bg-base-accent/90 text-white font-condensed font-extrabold text-xs uppercase tracking-wider rounded-lg shadow-sm transition-colors flex items-center justify-center gap-2 cursor-pointer"
+                              className="w-full py-2.5 bg-base-accent hover:bg-base-accent2 text-base-accent-fg font-condensed font-extrabold text-xs uppercase tracking-wider rounded-lg transition-colors flex items-center justify-center gap-2 cursor-pointer"
                             >
                               <span>Open {selectedItem.title}</span>
                               <ArrowRight className="h-4 w-4" />

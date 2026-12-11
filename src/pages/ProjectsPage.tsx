@@ -18,9 +18,10 @@ import ProjectQrModal from '../components/ProjectQrModal';
 import { ProjectCostSheetView } from '../components/ProjectCostSheetView';
 import * as XLSX from 'xlsx';
 import { uid } from '../utils';
+import { getLocalDateStr } from '../utils/helpers';
 
 function getProjectCriticalPath(p: Project, allProjects: Project[]) {
-  const todayStr = new Date().toISOString().slice(0, 10);
+  const todayStr = getLocalDateStr();
   let hasOverdueTasks = false;
   let overdueTasksCount = 0;
   let overduePredecessorsCount = 0;
@@ -204,16 +205,28 @@ export function ProjectsPage({
   const can = (perm: any) => canUtil(currentUser, perm);
 
   const [projectFilterTab, setProjectFilterTab] = React.useState<string>(() => {
-    return prefs?.projectsFilterTab || (localStorage.getItem('projectsFilterTab') as any) || 'current';
+    try {
+      return prefs?.projectsFilterTab || (typeof window !== 'undefined' ? localStorage.getItem('projectsFilterTab') : null) || 'current';
+    } catch {
+      return prefs?.projectsFilterTab || 'current';
+    }
   });
 
   const [viewMode, setViewMode] = React.useState<'list' | 'radial' | 'cost'>(() => {
-    const saved = (prefs?.projectsViewMode as any) || (localStorage.getItem('gantt_projects_viewMode') as any) || 'list';
-    return saved === 'radial' ? 'radial' : saved === 'cost' ? 'cost' : 'list';
+    try {
+      const saved = (prefs?.projectsViewMode as any) || (typeof window !== 'undefined' ? localStorage.getItem('gantt_projects_viewMode') : null) || 'list';
+      return saved === 'radial' ? 'radial' : saved === 'cost' ? 'cost' : 'list';
+    } catch {
+      return prefs?.projectsViewMode === 'radial' ? 'radial' : prefs?.projectsViewMode === 'cost' ? 'cost' : 'list';
+    }
   });
 
   const [projectSortBy, setProjectSortBy] = React.useState<'deadline' | 'risk' | 'priority' | 'alphabetical'>(() => {
-    return (prefs?.projectsSortBy as any) || (localStorage.getItem('gantt_projects_sortBy') as any) || 'deadline';
+    try {
+      return (prefs?.projectsSortBy as any) || (typeof window !== 'undefined' ? localStorage.getItem('gantt_projects_sortBy') as any : null) || 'deadline';
+    } catch {
+      return (prefs?.projectsSortBy as any) || 'deadline';
+    }
   });
 
   const [coldStorageOpen, setColdStorageOpen] = React.useState(false);
@@ -330,19 +343,31 @@ export function ProjectsPage({
   const handleSetFilterTab = (tab: string) => {
     setProjectFilterTab(tab);
     if (onSetPref) onSetPref('projectsFilterTab', tab);
-    else localStorage.setItem('projectsFilterTab', tab);
+    else {
+      try {
+        localStorage.setItem('projectsFilterTab', tab);
+      } catch {}
+    }
   };
 
   const handleSetViewMode = (mode: 'list' | 'radial' | 'cost') => {
     setViewMode(mode);
     if (onSetPref) onSetPref('projectsViewMode', mode);
-    else localStorage.setItem('gantt_projects_viewMode', mode);
+    else {
+      try {
+        localStorage.setItem('gantt_projects_viewMode', mode);
+      } catch {}
+    }
   };
 
   const handleSetSortBy = (sort: 'deadline' | 'risk' | 'priority' | 'alphabetical') => {
     setProjectSortBy(sort);
     if (onSetPref) onSetPref('projectsSortBy', sort);
-    else localStorage.setItem('gantt_projects_sortBy', sort);
+    else {
+      try {
+        localStorage.setItem('gantt_projects_sortBy', sort);
+      } catch {}
+    }
   };
 
   const scopedTimesheetsForPage = currentTabMonthFilter
@@ -354,23 +379,32 @@ export function ProjectsPage({
     if (inputEl) inputEl.click();
   };
 
+  const formatUtcExcelDate = (serial: number): string | undefined => {
+    const date = new Date(Math.round((serial - 25569) * 86400 * 1000));
+    if (isNaN(date.getTime())) return undefined;
+    const y = date.getUTCFullYear();
+    const m = String(date.getUTCMonth() + 1).padStart(2, '0');
+    const d = String(date.getUTCDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  };
+
   const parseExcelDate = (val: any): string | undefined => {
     if (!val) return undefined;
     if (val instanceof Date) {
-      return val.toISOString().slice(0, 10);
+      return isNaN(val.getTime()) ? undefined : getLocalDateStr(val);
     }
     if (typeof val === 'number') {
-      const date = new Date(Math.round((val - 25569) * 86400 * 1000));
-      if (!isNaN(date.getTime())) {
-        return date.toISOString().slice(0, 10);
-      }
+      return formatUtcExcelDate(val);
     }
     const str = String(val).trim();
     if (!str) return undefined;
-    
+    if (/^\d{4}-\d{2}-\d{2}$/.test(str)) {
+      return str;
+    }
+
     const dateParsed = new Date(str);
     if (!isNaN(dateParsed.getTime())) {
-      return dateParsed.toISOString().slice(0, 10);
+      return getLocalDateStr(dateParsed);
     }
     return str;
   };
@@ -378,6 +412,7 @@ export function ProjectsPage({
   const parseExcelTargetMonth = (val: any): string | undefined => {
     if (val === undefined || val === null) return undefined;
     if (val instanceof Date) {
+      if (isNaN(val.getTime())) return undefined;
       const y = val.getFullYear();
       const m = String(val.getMonth() + 1).padStart(2, '0');
       return `${y}-${m}`;
@@ -385,8 +420,8 @@ export function ProjectsPage({
     if (typeof val === 'number') {
       const date = new Date(Math.round((val - 25569) * 86400 * 1000));
       if (!isNaN(date.getTime())) {
-        const y = date.getFullYear();
-        const m = String(date.getMonth() + 1).padStart(2, '0');
+        const y = date.getUTCFullYear();
+        const m = String(date.getUTCMonth() + 1).padStart(2, '0');
         return `${y}-${m}`;
       }
     }
@@ -397,8 +432,8 @@ export function ProjectsPage({
     if (!isNaN(num)) {
       const date = new Date(Math.round((num - 25569) * 86400 * 1000));
       if (!isNaN(date.getTime())) {
-        const y = date.getFullYear();
-        const m = String(date.getMonth() + 1).padStart(2, '0');
+        const y = date.getUTCFullYear();
+        const m = String(date.getUTCMonth() + 1).padStart(2, '0');
         return `${y}-${m}`;
       }
     }
@@ -661,7 +696,7 @@ export function ProjectsPage({
             status: 'active',
             category: p.category,
             location: p.location,
-            created: new Date().toISOString().slice(0, 10),
+            created: getLocalDateStr(),
             assemblies,
             budgetHours: p.budgetHours,
             targetMonth: p.targetMonth,
@@ -919,7 +954,7 @@ export function ProjectsPage({
   };
 
   // Compact summary metrics for the active scope
-  const todayIso = new Date().toISOString().slice(0, 10);
+  const todayIso = getLocalDateStr();
   const scopeCount = tabBaseProjects.length;
   let overdueCount = 0;
   let totalPctSum = 0;

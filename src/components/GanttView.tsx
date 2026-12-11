@@ -5,6 +5,7 @@ import { jsPDF } from 'jspdf';
 import { Project, Assembly, Task, Dependency, User, WorkflowStatusType, OrgSettings, TimesheetEntry } from '../types';
 import { can } from '../utils/permissions';
 import { calcPct } from '../utils/projectUtils';
+import { csvSafeCell, getLocalDateStr } from '../utils/helpers';
 import { getCompanyPdfHeader } from '../utils/orgBrandingUtils';
 
 import { 
@@ -1181,11 +1182,8 @@ export default function GanttView({
     }
 
     const csvEscape = (val: unknown): string => {
-      const str = String(val ?? '').replace(/\r?\n/g, ' ');
-      if (str.includes(',') || str.includes('"') || str.includes(';')) {
-        return `"${str.replace(/"/g, '""')}"`;
-      }
-      return str;
+      const cleaned = String(val ?? '').replace(/\r?\n/g, ' ');
+      return csvSafeCell(cleaned, false);
     };
 
     const headers = [
@@ -1248,7 +1246,7 @@ export default function GanttView({
     const downloadName = projectsList.length === 1 && projectsList[0] ? projectsList[0].name : 'Projects';
     const link = document.createElement('a');
     link.href = url;
-    link.download = `schedule_${downloadName || 'project'}_${new Date().toISOString().slice(0, 10)}.csv`;
+    link.download = `schedule_${downloadName || 'project'}_${getLocalDateStr()}.csv`;
     link.click();
     URL.revokeObjectURL(url);
     setToastMsg(`Exported ${exportRows.length} rows to CSV (Excel).`);
@@ -4377,7 +4375,7 @@ export default function GanttView({
               onClick={() => setIsFilterDrawerOpen(true)}
               className={`flex items-center gap-1.5 px-2.5 rounded-lg border transition-all cursor-pointer font-condensed font-extrabold uppercase tracking-wider text-[10px] h-[32px] whitespace-nowrap shrink-0 ${
                 isFilterActive
-                  ? 'bg-[#9b1c2e] text-white border-[#9b1c2e] shadow-xs'
+                  ? 'bg-base-accent text-base-accent-fg border-base-accent shadow-xs'
                   : 'bg-base-surface border-base-border text-base-text hover:bg-base-surface2 hover:border-base-accent/50'
               }`}
               title="Open full View & Filter drawer"
@@ -4385,8 +4383,8 @@ export default function GanttView({
               <Filter className="h-3.5 w-3.5 shrink-0" />
               <span>View & Filter</span>
               {(isFilterActive || activeLayerCount > 0) && (
-                <span className={`px-1.5 py-0.2 rounded-full text-[9px] font-mono tabular-nums ${
-                  isFilterActive ? 'bg-white/20 text-white' : 'bg-base-accent/15 text-base-accent'
+                <span className={`px-1.5 py-0.2 rounded text-[9px] font-mono tabular-nums ${
+                  isFilterActive ? 'bg-base-accent-fg/20 text-base-accent-fg' : 'bg-base-accent-dim text-base-accent'
                 }`}>
                   {activeLayerCount + (isFilterActive ? 1 : 0)}
                 </span>
@@ -5592,13 +5590,13 @@ export default function GanttView({
           type="button"
           data-export-hide="true"
           onClick={() => setIsFilterDrawerOpen(true)}
-          className="fixed bottom-5 md:bottom-12 right-5 z-[220] flex items-center gap-2 px-3.5 py-2.5 rounded-full bg-[#9b1c2e] hover:bg-[#821524] text-white shadow-xl border border-white/15 font-condensed font-extrabold uppercase tracking-wider text-xs cursor-pointer transition-all active:scale-95 print:hidden whitespace-nowrap"
+          className="fixed bottom-20 md:bottom-6 right-5 z-[220] flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-base-accent hover:bg-base-accent2 text-base-accent-fg shadow-xl border border-base-border/20 font-condensed font-extrabold uppercase tracking-wider text-xs cursor-pointer transition-all active:scale-95 print:hidden whitespace-nowrap"
           title="Open Gantt View & Filter panel (Quick access to all controls on any screen size)"
         >
           <SlidersHorizontal className="h-4 w-4 shrink-0" />
           <span>View & Filter</span>
           {(isFilterActive || activeLayerCount > 0) && (
-            <span className="px-1.5 py-0.2 rounded-full bg-white text-[#9b1c2e] text-[10px] font-mono font-black tabular-nums">
+            <span className="px-1.5 py-0.5 rounded bg-base-accent-fg text-base-accent text-[10px] font-mono font-black tabular-nums">
               {activeLayerCount + (isFilterActive ? 1 : 0)}
             </span>
           )}

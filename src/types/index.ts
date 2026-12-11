@@ -630,6 +630,8 @@ export interface MasterDataEntry {
 
 // ─── ORGANIZATION SETTINGS & TEMPLATES ─────────────────────────────────────
 
+export type AccentPresetId = 'amber' | 'crimson' | 'cobalt' | 'emerald' | 'teal';
+
 export interface OrgSettings {
   id: string;                    // 'default' or org-specific
   industryTemplate: 'fabrication' | 'construction' | 'it' | 'general' | 'custom';
@@ -639,6 +641,7 @@ export interface OrgSettings {
   companyShortCode?: string;     // e.g. "EPC"
   workOrderPrefix?: string;      // e.g. "WO"
   defaultShiftHours?: number;    // e.g. 8
+  accentPreset?: AccentPresetId; // Brand accent palette preset
 
   // Configurable processing stages
   processingStages: {

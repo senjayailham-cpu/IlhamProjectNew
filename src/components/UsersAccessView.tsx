@@ -197,18 +197,20 @@ export default function UsersAccessView({
     }, 4500);
   };
   
-  // Synchronize when users from props update in background, but only if they have no unsaved changes
-  React.useEffect(() => {
-    const isCurrentlyDirty = JSON.stringify(localUsers) !== JSON.stringify(users);
-    if (!isCurrentlyDirty) {
-      setLocalUsers(users);
-    }
-  }, [users]);
-
   // Compute dirty state of current staged users vs original prop state
   const isDirty = React.useMemo(() => {
     return JSON.stringify(localUsers) !== JSON.stringify(users);
   }, [localUsers, users]);
+
+  const isDirtyRef = React.useRef(false);
+  isDirtyRef.current = isDirty;
+
+  // Synchronize when users from props update in background, but only if there are no unsaved changes
+  React.useEffect(() => {
+    if (!isDirtyRef.current) {
+      setLocalUsers(users);
+    }
+  }, [users]);
 
   // New User Form States
   const [showAddForm, setShowAddForm] = useState<boolean>(false);
@@ -654,7 +656,7 @@ export default function UsersAccessView({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-base-border pb-4">
         <div>
           <h1 className="text-2xl font-black font-condensed uppercase tracking-wider text-base-text flex items-center gap-2">
-            <Users className="h-7 w-7 text-[#9b1c2e]" />
+            <Users className="h-7 w-7 text-base-accent" />
             Users & Access Management
           </h1>
           <p className="text-xs text-base-muted mt-1 max-w-2xl leading-relaxed">
@@ -691,14 +693,14 @@ export default function UsersAccessView({
           onClick={() => setViewMode('directory')}
           className={`flex items-center gap-2 px-4 py-2 text-xs font-condensed font-bold uppercase tracking-wider rounded-lg transition-all cursor-pointer ${
             viewMode === 'directory'
-              ? 'bg-[#9b1c2e] text-white shadow-sm'
+              ? 'bg-base-accent text-base-accent-fg shadow-sm'
               : 'bg-base-surface hover:bg-base-surface2 border border-base-border text-base-muted hover:text-base-text'
           }`}
         >
           <UserCheck className="w-4 h-4" />
           <span>Users &amp; Permissions</span>
-          <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono font-normal ${
-            viewMode === 'directory' ? 'bg-white/20 text-white' : 'bg-base-surface3 text-base-muted'
+          <span className={`text-[10px] px-1.5 py-0.2 rounded font-mono font-normal ${
+            viewMode === 'directory' ? 'bg-base-accent-fg/20 text-base-accent-fg' : 'bg-base-surface3 text-base-muted'
           }`}>
             {localUsers.length}
           </span>
@@ -708,13 +710,13 @@ export default function UsersAccessView({
           onClick={() => setViewMode('audit_logs')}
           className={`flex items-center gap-2 px-4 py-2 text-xs font-condensed font-bold uppercase tracking-wider rounded-lg transition-all cursor-pointer ${
             viewMode === 'audit_logs'
-              ? 'bg-[#9b1c2e] text-white shadow-sm'
+              ? 'bg-base-accent text-base-accent-fg shadow-sm'
               : 'bg-base-surface hover:bg-base-surface2 border border-base-border text-base-muted hover:text-base-text'
           }`}
         >
           <History className="w-4 h-4" />
           <span>Login &amp; Logout Audit Logs</span>
-          <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse ml-0.5" title="Live Audit Active"></span>
+          <span className="w-2 h-2 rounded-full bg-emerald-500 ml-0.5" title="Live Audit Active"></span>
         </button>
       </div>
 
@@ -729,7 +731,7 @@ export default function UsersAccessView({
         <div className="lg:col-span-4 flex flex-col gap-4 bg-base-surface border border-base-border rounded-xl p-4 shadow-sm">
           <div className="flex justify-between items-center pb-2.5 border-b border-base-border">
             <div className="flex items-center gap-2">
-              <UserCheck className="w-4 h-4 text-[#9b1c2e]" />
+              <UserCheck className="w-4 h-4 text-base-accent" />
               <h2 className="font-condensed font-extrabold uppercase text-xs tracking-wider text-base-text">User Directory</h2>
             </div>
             <button
@@ -737,7 +739,7 @@ export default function UsersAccessView({
               className={`px-2.5 py-1 text-xxs font-condensed font-bold uppercase tracking-wider rounded transition-all flex items-center gap-1 cursor-pointer ${
                 showAddForm 
                   ? 'bg-base-surface border border-base-border hover:border-base-border/80 text-base-muted' 
-                  : 'bg-[#9b1c2e] hover:bg-[#801422] text-white'
+                  : 'bg-base-accent hover:bg-base-accent2 text-base-accent-fg'
               }`}
             >
               {showAddForm ? 'Cancel' : (
@@ -757,14 +759,14 @@ export default function UsersAccessView({
               placeholder="Search user ID or display name..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-8 pr-3 py-1.5 text-xs bg-base-surface2 border border-base-border rounded-lg outline-none focus:border-[#9b1c2e] text-base-text font-semibold placeholder:font-normal placeholder:text-base-muted/75"
+              className="w-full pl-8 pr-3 py-1.5 text-xs bg-base-surface2 border border-base-border rounded-lg outline-none focus:border-base-accent text-base-text font-semibold placeholder:font-normal placeholder:text-base-muted/75"
             />
           </div>
 
           {/* Create User Form - Inline Collapsible */}
           {showAddForm && (
-            <form onSubmit={handleCreateUser} className="bg-base-surface2 border border-[#9b1c2e]/20 p-4 rounded-lg space-y-3.5 shadow-inner animate-fade-in">
-              <div className="text-[10px] uppercase font-condensed font-black tracking-widest text-[#9b1c2e] flex items-center gap-1.5">
+            <form onSubmit={handleCreateUser} className="bg-base-surface2 border border-base-accent/25 p-4 rounded-lg space-y-3.5 shadow-inner animate-fade-in">
+              <div className="text-[10px] uppercase font-condensed font-black tracking-widest text-base-accent flex items-center gap-1.5">
                 <Plus className="w-3.5 h-3.5" />
                 <span>Add New User Account</span>
               </div>
@@ -777,7 +779,7 @@ export default function UsersAccessView({
                   required
                   value={newUserId}
                   onChange={(e) => setNewUserId(e.target.value.toLowerCase().replace(/\s+/g, ''))}
-                  className="w-full px-2.5 py-1.5 bg-base-bg border border-base-border rounded text-xs outline-none focus:border-[#9b1c2e]"
+                  className="w-full px-2.5 py-1.5 bg-base-bg border border-base-border rounded text-xs outline-none focus:border-base-accent"
                 />
               </div>
 
@@ -789,7 +791,7 @@ export default function UsersAccessView({
                   required
                   value={newUserName}
                   onChange={(e) => setNewUserName(e.target.value)}
-                  className="w-full px-2.5 py-1.5 bg-base-bg border border-base-border rounded text-xs outline-none font-semibold focus:border-[#9b1c2e]"
+                  className="w-full px-2.5 py-1.5 bg-base-bg border border-base-border rounded text-xs outline-none font-semibold focus:border-base-accent"
                 />
               </div>
 
@@ -819,14 +821,14 @@ export default function UsersAccessView({
                   placeholder="Set account password..."
                   value={newUserPass}
                   onChange={(e) => setNewUserPass(e.target.value)}
-                  className="w-full px-2.5 py-1.5 bg-base-bg border border-base-border rounded text-xs outline-none focus:border-[#9b1c2e]"
+                  className="w-full px-2.5 py-1.5 bg-base-bg border border-base-border rounded text-xs outline-none focus:border-base-accent"
                 />
               </div>
 
               <div className="flex gap-2 justify-end pt-1">
                 <button
                   type="submit"
-                  className="px-4 py-1.5 bg-[#9b1c2e] hover:bg-[#801422] text-white font-condensed font-bold uppercase tracking-wider rounded text-[10px] w-full shadow-sm transition-all"
+                  className="px-4 py-1.5 bg-base-accent hover:bg-base-accent2 text-base-accent-fg font-condensed font-bold uppercase tracking-wider rounded text-[10px] w-full shadow-sm transition-all cursor-pointer"
                 >
                   Staged Create User
                 </button>
@@ -852,15 +854,15 @@ export default function UsersAccessView({
                     onClick={() => setSelectedUserId(u.id)}
                     className={`w-full text-left p-2.5 rounded-lg border transition-all cursor-pointer flex items-center justify-between group ${
                       isSelected
-                        ? 'bg-[#9b1c2e]/5 border-[#9b1c2e]/45 text-base-text shadow-xs ring-1 ring-[#9b1c2e]/10'
+                        ? 'bg-base-accent-dim/50 border-base-accent/45 text-base-text shadow-xs ring-1 ring-base-accent/15'
                         : 'bg-base-surface2 border-transparent hover:border-base-border text-base-muted hover:text-base-text'
                     }`}
                   >
                     <div className="min-w-0 flex items-center gap-3 flex-1">
-                      {/* Modern Round Initials Avatar */}
-                      <div className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 text-[10px] font-black font-condensed tracking-wider transition-colors ${
+                      {/* Modern Initials Avatar */}
+                      <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 text-[10px] font-black font-condensed tracking-wider transition-colors ${
                         isSelected 
-                          ? 'bg-[#9b1c2e] text-white' 
+                          ? 'bg-base-accent text-base-accent-fg' 
                           : 'bg-base-surface border border-base-border text-base-muted'
                       }`}>
                         {initials || '?'}
@@ -870,7 +872,7 @@ export default function UsersAccessView({
                         <div className="font-extrabold text-xs flex items-center gap-1.5 text-base-text">
                           <span className="truncate">{u.name}</span>
                           {u.currentSessionId && (
-                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse shrink-0" title="User is currently live & online" />
+                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" title="User is currently live & online" />
                           )}
                           {u.id === currentUser?.id && (
                             <span className="shrink-0 text-[8px] font-condensed font-extrabold tracking-widest uppercase px-1.5 py-0.2 rounded bg-emerald-500/10 text-emerald-600 border border-emerald-500/20">Me</span>
@@ -879,7 +881,7 @@ export default function UsersAccessView({
                         <div className="text-[10px] text-base-muted flex items-center gap-1.5 font-bold mt-0.5 uppercase tracking-wide truncate">
                           <span className="font-mono">{u.id}</span>
                           <span>•</span>
-                          <span className="text-[9px] font-extrabold text-[#9b1c2e]/90">{u.role}</span>
+                          <span className="text-[9px] font-extrabold text-base-accent">{u.role}</span>
                         </div>
                       </div>
                     </div>
@@ -928,7 +930,7 @@ export default function UsersAccessView({
                       <select
                         value={selectedUser.role}
                         onChange={(e) => handleRoleChange(e.target.value as UserRoleType)}
-                        className="px-2 py-0.5 bg-base-bg border border-base-border rounded font-bold text-xxs uppercase tracking-wider text-base-text outline-none focus:border-[#9b1c2e]"
+                        className="px-2 py-0.5 bg-base-bg border border-base-border rounded font-bold text-xxs uppercase tracking-wider text-base-text outline-none focus:border-base-accent"
                       >
                         <option value="admin">Admin</option>
                         <option value="manager">Manager</option>
@@ -946,6 +948,7 @@ export default function UsersAccessView({
                     <div className="flex items-center gap-1.5">
                       <span className="text-base-muted text-[10px] uppercase font-condensed tracking-wider">Rename:</span>
                       <input
+                        key={selectedUser.id}
                         type="text"
                         defaultValue={selectedUser.name}
                         onBlur={(e) => handleDisplayNameChange(e.target.value)}
@@ -955,7 +958,7 @@ export default function UsersAccessView({
                             e.currentTarget.blur();
                           }
                         }}
-                        className="px-2 py-0.5 bg-base-bg border border-base-border rounded text-xs font-semibold w-40 outline-none focus:border-[#9b1c2e]"
+                        className="px-2 py-0.5 bg-base-bg border border-base-border rounded text-xs font-semibold w-40 outline-none focus:border-base-accent"
                       />
                     </div>
                   </div>
@@ -983,7 +986,7 @@ export default function UsersAccessView({
                   onClick={() => setActiveSubTab('account')}
                   className={`px-4 py-2 font-condensed font-bold uppercase text-xs tracking-wider border-b-2 transition-all ${
                     activeSubTab === 'account'
-                      ? 'border-[#9b1c2e] text-base-text bg-[#9b1c2e]/5'
+                      ? 'border-base-accent text-base-text bg-base-accent-dim/40'
                       : 'border-transparent text-base-muted hover:text-base-text hover:bg-base-surface2/40'
                   }`}
                 >
@@ -996,7 +999,7 @@ export default function UsersAccessView({
                   onClick={() => setActiveSubTab('navigation')}
                   className={`px-4 py-2 font-condensed font-bold uppercase text-xs tracking-wider border-b-2 transition-all ${
                     activeSubTab === 'navigation'
-                      ? 'border-[#9b1c2e] text-base-text bg-[#9b1c2e]/5'
+                      ? 'border-base-accent text-base-text bg-base-accent-dim/40'
                       : 'border-transparent text-base-muted hover:text-base-text hover:bg-base-surface2/40'
                   }`}
                 >
@@ -1009,7 +1012,7 @@ export default function UsersAccessView({
                   onClick={() => setActiveSubTab('permissions')}
                   className={`px-4 py-2 font-condensed font-bold uppercase text-xs tracking-wider border-b-2 transition-all ${
                     activeSubTab === 'permissions'
-                      ? 'border-[#9b1c2e] text-base-text bg-[#9b1c2e]/5'
+                      ? 'border-base-accent text-base-text bg-base-accent-dim/40'
                       : 'border-transparent text-base-muted hover:text-base-text hover:bg-base-surface2/40'
                   }`}
                 >
@@ -1069,7 +1072,7 @@ export default function UsersAccessView({
                       <div className="flex justify-between items-center">
                         <div>
                           <h4 className="font-condensed font-extrabold uppercase text-xs tracking-wider text-base-text flex items-center gap-1.5">
-                            <Key className="w-4 h-4 text-[#9b1c2e]" />
+                            <Key className="w-4 h-4 text-base-accent" />
                             Modify Password Code
                           </h4>
                           <p className="text-[11px] text-base-muted leading-snug mt-0.5">Reset or replace the secure passcode for signing in.</p>
@@ -1089,12 +1092,12 @@ export default function UsersAccessView({
                             placeholder="Input new secure lockpass..."
                             value={newPasswordValue}
                             onChange={(e) => setNewPasswordValue(e.target.value)}
-                            className="flex-1 px-2.5 py-1 bg-base-bg border border-base-border rounded text-xs outline-none focus:border-[#9b1c2e]"
+                            className="flex-1 px-2.5 py-1 bg-base-bg border border-base-border rounded text-xs outline-none focus:border-base-accent"
                           />
                           <button
                             type="button"
                             onClick={handleUpdatePassword}
-                            className="px-4 py-1 bg-[#9b1c2e] text-white font-condensed font-bold uppercase text-xs rounded transition-colors hover:bg-[#801422] cursor-pointer"
+                            className="px-4 py-1 bg-base-accent text-base-accent-fg font-condensed font-bold uppercase text-xs rounded transition-colors hover:bg-base-accent2 cursor-pointer"
                           >
                             Apply Change
                           </button>
@@ -1176,7 +1179,7 @@ export default function UsersAccessView({
                         <div>
                           <div className="flex items-center gap-2">
                             <h3 className="font-condensed font-extrabold uppercase text-xs tracking-wider text-base-text">Menu Tab Visibility Controls</h3>
-                            <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-[#9b1c2e]/10 text-[#9b1c2e] border border-[#9b1c2e]/20">
+                            <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-base-accent-dim text-base-accent border border-base-accent/20">
                               {activeTabsCount} / {totalTabsCount} Menus Active
                             </span>
                           </div>
@@ -1219,7 +1222,7 @@ export default function UsersAccessView({
                           value={tabSearchQuery}
                           onChange={(e) => setTabSearchQuery(e.target.value)}
                           placeholder="Filter menu tabs by name or id (e.g. progress, shopfloor, drawings)..."
-                          className="w-full pl-8.5 pr-3 py-1.5 bg-base-surface border border-base-border rounded-lg text-xs outline-none focus:border-[#9b1c2e] text-base-text placeholder:text-base-muted/60"
+                          className="w-full pl-8.5 pr-3 py-1.5 bg-base-surface border border-base-border rounded-lg text-xs outline-none focus:border-base-accent text-base-text placeholder:text-base-muted/60"
                         />
                         {tabSearchQuery && (
                           <button
@@ -1299,7 +1302,7 @@ export default function UsersAccessView({
                                         isProtectedAdminTab
                                           ? 'bg-base-surface2 border-amber-500/30 text-base-text opacity-90'
                                           : isCurrentlyVisible
-                                            ? 'bg-base-surface2 border-[#9b1c2e]/30 text-base-text hover:bg-base-surface3/40'
+                                            ? 'bg-base-surface2 border-base-accent/35 text-base-text hover:bg-base-surface3/40'
                                             : 'bg-base-bg/30 border-base-border/50 text-base-muted hover:text-base-muted2 hover:bg-base-bg/50'
                                       }`}
                                     >
@@ -1310,7 +1313,7 @@ export default function UsersAccessView({
                                           disabled={isProtectedAdminTab}
                                           onChange={() => handleToggleTabVisibility(t.id)}
                                           className={`w-4 h-4 rounded cursor-pointer shrink-0 ${
-                                            isProtectedAdminTab ? 'cursor-not-allowed opacity-60' : 'accent-[#9b1c2e]'
+                                            isProtectedAdminTab ? 'cursor-not-allowed opacity-60' : 'accent-base-accent'
                                           }`}
                                         />
                                         <div className="w-7 h-7 rounded-md bg-base-surface border border-base-border/70 flex items-center justify-center shrink-0 text-base-muted">
@@ -1413,7 +1416,7 @@ export default function UsersAccessView({
                           value={permSearchQuery}
                           onChange={(e) => setPermSearchQuery(e.target.value)}
                           placeholder="Search action by name, module, or related menu (e.g. progress, gantt, timesheet, drawing)..."
-                          className="w-full pl-8.5 pr-3 py-1.5 bg-base-surface border border-base-border rounded-lg text-xs outline-none focus:border-[#9b1c2e] text-base-text placeholder:text-base-muted/60"
+                          className="w-full pl-8.5 pr-3 py-1.5 bg-base-surface border border-base-border rounded-lg text-xs outline-none focus:border-base-accent text-base-text placeholder:text-base-muted/60"
                         />
                         {permSearchQuery && (
                           <button
@@ -1546,7 +1549,7 @@ export default function UsersAccessView({
                         onUpdateUsers(localUsers);
                         showToast('success', 'All changes saved and broadcast successfully to the Live Cloud Sync!');
                       }}
-                      className="px-4 py-1.5 bg-[#9b1c2e] hover:bg-[#801422] text-white font-condensed font-bold text-xs uppercase tracking-wider rounded-lg transition-all cursor-pointer shadow-md"
+                      className="px-4 py-1.5 bg-base-accent hover:bg-base-accent2 text-base-accent-fg font-condensed font-bold text-xs uppercase tracking-wider rounded-lg transition-all cursor-pointer shadow-md"
                     >
                       Save Changes
                     </button>

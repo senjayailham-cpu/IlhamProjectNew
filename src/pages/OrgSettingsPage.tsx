@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Employee, OrgSettings, Project, User } from '../types';
+import { AccentPresetId, Employee, OrgSettings, Project, User } from '../types';
 import { can } from '../utils/permissions';
+import { ACCENT_PRESETS, DEFAULT_ACCENT_PRESET } from '../utils/themeUtils';
 import {
   areOrgSettingsEqual,
   findOrgSettingUsageCount,
@@ -15,13 +16,16 @@ import {
   ArrowUp,
   Building2,
   Check,
+  Contrast,
   Eye,
   Image as ImageIcon,
   Layers,
   Lock,
+  Palette,
   Plus,
   RefreshCw,
   RotateCcw,
+  Rows3,
   Save,
   Settings,
   Tag,
@@ -107,6 +111,11 @@ export function OrgSettingsPage({
   const {
     theme,
     setTheme,
+    setAccentPreset,
+    densityMode,
+    setDensityMode,
+    highContrast,
+    setHighContrast,
     backgroundImage,
     backgroundOpacity,
     setBackgroundImage,
@@ -170,6 +179,7 @@ export function OrgSettingsPage({
         companyShortCode: (formData.companyShortCode || '').trim().toUpperCase() || 'EPC',
         workOrderPrefix: (formData.workOrderPrefix || '').trim().toUpperCase() || 'WO',
         defaultShiftHours: Number(formData.defaultShiftHours ?? 8),
+        accentPreset: formData.accentPreset || DEFAULT_ACCENT_PRESET,
         processingStages: formData.processingStages.map((s, idx) => ({
           ...s,
           key: slugifySettingKey(s.key, `stage_${idx + 1}`),
@@ -733,6 +743,58 @@ export function OrgSettingsPage({
             </div>
           </div>
 
+          {/* Organization Brand Accent Palette */}
+          <div className="bg-base-surface border border-base-border rounded-xl p-5 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h2 className="font-condensed font-extrabold text-lg text-base-text uppercase tracking-wide flex items-center gap-2">
+                  <Palette className="w-4 h-4 text-base-accent" />
+                  <span>Workspace Brand Accent Palette</span>
+                </h2>
+                <p className="text-xs text-base-muted">
+                  Applies a cohesive primary accent across navigation, badges, logos, and buttons organization-wide.
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+              {(Object.keys(ACCENT_PRESETS) as AccentPresetId[]).map((presetId) => {
+                const preset = ACCENT_PRESETS[presetId];
+                const isSelected = (formData.accentPreset || DEFAULT_ACCENT_PRESET) === presetId;
+                return (
+                  <button
+                    key={presetId}
+                    type="button"
+                    disabled={!hasAccess}
+                    onClick={() => {
+                      setFormData((prev) => ({ ...prev, accentPreset: presetId }));
+                      setAccentPreset(presetId);
+                    }}
+                    className={`p-3 rounded-xl border text-left transition-all cursor-pointer disabled:opacity-60 flex flex-col gap-2 ${
+                      isSelected
+                        ? 'bg-base-accent-dim border-base-accent ring-1 ring-base-accent/40'
+                        : 'bg-base-surface2 border-base-border hover:bg-base-surface3'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span
+                        className="w-6 h-6 rounded-lg border border-black/15 dark:border-white/20 shrink-0"
+                        style={{ backgroundColor: preset.swatchHex }}
+                      />
+                      {isSelected && (
+                        <Check className="w-4 h-4 text-base-accent shrink-0" />
+                      )}
+                    </div>
+                    <div>
+                      <div className="text-xs font-bold text-base-text">{preset.label}</div>
+                      <div className="text-[10px] text-base-muted leading-snug mt-0.5">{preset.description}</div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           <div className="bg-base-surface border border-base-border rounded-xl p-5 space-y-3">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
               <div>
@@ -1181,13 +1243,69 @@ export function OrgSettingsPage({
                   onClick={() => setTheme(mode)}
                   className={`px-3.5 py-1.5 rounded-lg text-xs font-bold capitalize transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                     theme === mode
-                      ? 'bg-base-accent text-white shadow-xs'
+                      ? 'bg-base-accent text-base-accent-fg shadow-xs'
                       : 'text-base-muted hover:text-base-text'
                   }`}
                 >
                   {mode}
                 </button>
               ))}
+            </div>
+          </div>
+
+          {/* View Density & High-Contrast Shop Floor Controls */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="bg-base-surface border border-base-border rounded-xl p-5 flex items-center justify-between gap-4">
+              <div>
+                <h3 className="font-condensed font-extrabold text-base text-base-text uppercase tracking-wide flex items-center gap-2">
+                  <Rows3 className="w-4 h-4 text-base-accent" />
+                  <span>Workspace Density</span>
+                </h3>
+                <p className="text-xs text-base-muted mt-0.5">
+                  Compact mode tightens data tables to display more rows per screen.
+                </p>
+              </div>
+              <div className="inline-flex bg-base-surface2 border border-base-border p-1 rounded-xl shrink-0">
+                {(['comfortable', 'compact'] as const).map((mode) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    onClick={() => setDensityMode(mode)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold capitalize transition-colors cursor-pointer ${
+                      densityMode === mode
+                        ? 'bg-base-accent text-base-accent-fg'
+                        : 'text-base-muted hover:text-base-text'
+                    }`}
+                  >
+                    {mode}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="bg-base-surface border border-base-border rounded-xl p-5 flex items-center justify-between gap-4">
+              <div>
+                <h3 className="font-condensed font-extrabold text-base text-base-text uppercase tracking-wide flex items-center gap-2">
+                  <Contrast className="w-4 h-4 text-base-accent" />
+                  <span>High-Contrast Shop Floor</span>
+                </h3>
+                <p className="text-xs text-base-muted mt-0.5">
+                  Boosts border weight and focus contrast for bright workshop environments.
+                </p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={highContrast}
+                onClick={() => setHighContrast(!highContrast)}
+                className={`px-3.5 py-1.5 rounded-xl border text-xs font-bold transition-colors cursor-pointer shrink-0 ${
+                  highContrast
+                    ? 'bg-base-accent text-base-accent-fg border-base-accent'
+                    : 'bg-base-surface2 border-base-border text-base-muted hover:text-base-text'
+                }`}
+              >
+                {highContrast ? 'Enabled' : 'Standard'}
+              </button>
             </div>
           </div>
 
@@ -1317,7 +1435,7 @@ export function OrgSettingsPage({
 
       {/* Sticky Bottom Save Bar when unsaved changes exist */}
       {hasAccess && isDirty && activeSection !== 'appearance' && (
-        <div className="fixed bottom-16 md:bottom-11 left-4 right-4 md:left-auto md:right-8 z-40 max-w-xl ml-auto bg-base-surface border border-base-accent/50 rounded-xl px-4 py-2.5 shadow-xl flex items-center justify-between gap-4">
+        <div className="fixed bottom-20 md:bottom-5 left-4 right-4 md:left-auto md:right-8 z-40 max-w-xl ml-auto bg-base-surface border border-base-accent/50 rounded-xl px-4 py-2.5 shadow-xl flex items-center justify-between gap-4">
           <div className="text-xs min-w-0">
             <span className="font-bold text-base-text block truncate">Unsaved organization changes</span>
             <span className="text-[11px] text-base-muted">
@@ -1337,7 +1455,7 @@ export function OrgSettingsPage({
               type="button"
               onClick={handleSave}
               disabled={isSaving || !validation.valid}
-              className="flex items-center gap-1.5 px-4 py-1.5 bg-base-accent hover:bg-base-accent/90 text-white text-xs font-bold rounded-lg cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed whitespace-nowrap shrink-0"
+              className="flex items-center gap-1.5 px-4 py-1.5 bg-base-accent hover:bg-base-accent2 text-base-accent-fg text-xs font-bold rounded-lg cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed whitespace-nowrap shrink-0"
             >
               <Save className="w-3.5 h-3.5" />
               <span>{isSaving ? 'Saving...' : 'Save Changes'}</span>

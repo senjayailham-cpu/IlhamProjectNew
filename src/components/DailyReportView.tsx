@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { ActivityLog, Project, TimesheetEntry, InspectionRequest, ProblemReport, OrgSettings, User } from '../types';
 import { calcPct, esc } from '../utils/projectUtils';
 import { useAppStore, useUIStore } from '../store';
+import { getLocalDateStr } from '../utils/helpers';
 import { FileText, Printer, Trash2, ArrowUp, ArrowDown, HelpCircle, Activity, TrendingUp, Users, Clock, BarChart2, FileCheck, AlertTriangle, Download, Loader2 } from 'lucide-react';
 import { downloadDailyReportPDF } from '../utils/dailyReportPdf';
 import {
@@ -110,27 +111,28 @@ export default function DailyReportView({
   const shiftDate = (d: number) => {
     const dt = new Date(reportDate + 'T12:00:00');
     dt.setDate(dt.getDate() + d);
-    const todayStr = new Date().toISOString().slice(0, 10);
-    if (dt.toISOString().slice(0, 10) > todayStr) return; // boundary check
-    setReportDate(dt.toISOString().slice(0, 10));
+    const nextStr = getLocalDateStr(dt);
+    const todayStr = getLocalDateStr();
+    if (nextStr > todayStr) return; // boundary check
+    setReportDate(nextStr);
   };
 
   const jumpYesterday = () => {
     const d = new Date();
     d.setDate(d.getDate() - 1);
-    setReportDate(d.toISOString().slice(0, 10));
+    setReportDate(getLocalDateStr(d));
   };
 
   const jumpToday = () => {
-    setReportDate(new Date().toISOString().slice(0, 10));
+    setReportDate(getLocalDateStr());
   };
 
   const formatHeaderLabel = () => {
     const d = new Date(reportDate + 'T12:00:00');
-    const todayStr = new Date().toISOString().slice(0, 10);
+    const todayStr = getLocalDateStr();
     const yest = new Date();
     yest.setDate(yest.getDate() - 1);
-    const yestStr = yest.toISOString().slice(0, 10);
+    const yestStr = getLocalDateStr(yest);
 
     const dayName = d.toLocaleDateString('en-GB', { weekday: 'long' });
     const dateStr = d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
@@ -151,13 +153,13 @@ export default function DailyReportView({
     const maxDays = new Date(curYear, val + 1, 0).getDate();
     const targetDay = Math.min(curDay, maxDays);
     d.setDate(targetDay);
-    setReportDate(d.toISOString().slice(0, 10));
+    setReportDate(getLocalDateStr(d));
   };
 
   const handleDayChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
     const val = parseInt(e.target.value, 10);
     const d = new Date(curYear, curMonth, val);
-    setReportDate(d.toISOString().slice(0, 10));
+    setReportDate(getLocalDateStr(d));
   };
 
   const handleYearChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
@@ -166,7 +168,7 @@ export default function DailyReportView({
     const maxDays = new Date(val, curMonth + 1, 0).getDate();
     const targetDay = Math.min(curDay, maxDays);
     d.setDate(targetDay);
-    setReportDate(d.toISOString().slice(0, 10));
+    setReportDate(getLocalDateStr(d));
   };
 
   const MONTHS_LIST = [
@@ -357,7 +359,7 @@ export default function DailyReportView({
     for (let i = count - 1; i >= 0; i--) {
       const d = new Date(end);
       d.setDate(d.getDate() - i);
-      dates.push(d.toISOString().slice(0, 10));
+      dates.push(getLocalDateStr(d));
     }
     return dates;
   };

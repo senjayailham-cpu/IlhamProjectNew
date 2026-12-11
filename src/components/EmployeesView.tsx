@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { Employee, TimesheetEntry, WireLog, UserRoleType } from '../types';
 import { can } from '../utils/permissions';
+import { getLocalDateStr, getLocalMonthStr } from '../utils/helpers';
 import {
   Search,
   UserPlus,
@@ -81,26 +82,34 @@ function formatDateStr(str?: string) {
 }
 
 function parseExcelDate(val: any): string {
+  const formatUtcSerial = (serial: number) => {
+    const date = new Date(Math.round((serial - 25569) * 86400 * 1000));
+    if (isNaN(date.getTime())) return '';
+    const y = date.getUTCFullYear();
+    const m = String(date.getUTCMonth() + 1).padStart(2, '0');
+    const d = String(date.getUTCDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  };
+
   if (!val) return '';
   if (val instanceof Date) {
-    return val.toISOString().slice(0, 10);
+    return isNaN(val.getTime()) ? '' : getLocalDateStr(val);
   }
   if (typeof val === 'number') {
-    // Excel base date is 1899-12-30 due to 1900 leap year bug
-    const date = new Date((val - 25569) * 86400 * 1000);
-    return date.toISOString().slice(0, 10);
+    return formatUtcSerial(val);
   }
   if (typeof val === 'string') {
     const trimmed = val.trim();
     if (!trimmed) return '';
     if (/^\d+(\.\d+)?$/.test(trimmed)) {
-      const num = parseFloat(trimmed);
-      const date = new Date((num - 25569) * 86400 * 1000);
-      return date.toISOString().slice(0, 10);
+      return formatUtcSerial(parseFloat(trimmed));
+    }
+    if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+      return trimmed;
     }
     const parsed = Date.parse(trimmed);
     if (!isNaN(parsed)) {
-      return new Date(parsed).toISOString().slice(0, 10);
+      return getLocalDateStr(new Date(parsed));
     }
   }
   return String(val);
@@ -204,15 +213,15 @@ export default function EmployeesView({
   const [selectedKpiEmpId, setSelectedKpiEmpId] = useState<string>('');
   const [kpiSearch, setKpiSearch] = useState<string>('');
   const [filterFrom, setFilterFrom] = useState<string>(() => {
-    // July is month 6 (0-indexed). Go back 2 months to May.
-    const d = new Date(2026, 6, 1);
+    const d = new Date();
+    d.setDate(1);
     d.setMonth(d.getMonth() - 2);
-    return d.toISOString().slice(0, 7); // "2026-05"
+    return getLocalMonthStr(d);
   });
-  const [filterTo, setFilterTo] = useState<string>('2026-07');
+  const [filterTo, setFilterTo] = useState<string>(() => getLocalMonthStr());
 
   // States for Attendance tab
-  const [selectedAttendanceMonth, setSelectedAttendanceMonth] = useState<string>('2026-07');
+  const [selectedAttendanceMonth, setSelectedAttendanceMonth] = useState<string>(() => getLocalMonthStr());
 
   const canManageEmployees = can(currentUser as any, 'manageEmployees');
   const canDeleteEmployee = can(currentUser as any, 'deleteEmployee');
@@ -599,13 +608,13 @@ export default function EmployeesView({
   const handlePrevMonth = () => {
     const [y, m] = selectedAttendanceMonth.split('-').map(Number);
     const prev = new Date(y, m - 2, 1);
-    setSelectedAttendanceMonth(prev.toISOString().slice(0, 7));
+    setSelectedAttendanceMonth(getLocalMonthStr(prev));
   };
 
   const handleNextMonth = () => {
     const [y, m] = selectedAttendanceMonth.split('-').map(Number);
     const next = new Date(y, m, 1);
-    setSelectedAttendanceMonth(next.toISOString().slice(0, 7));
+    setSelectedAttendanceMonth(getLocalMonthStr(next));
   };
 
   // Monthly Attendance Location Summary
@@ -1487,7 +1496,7 @@ export default function EmployeesView({
       {isRosterTab && selectedEmpIds.length > 0 && (
         <div className="fixed bottom-6 left-1/2 -translate-x-1/2 w-[90%] max-w-4xl bg-base-surface/95 border-2 border-base-accent/80 backdrop-blur-md p-4 rounded-2xl shadow-2xl z-50 flex flex-col md:flex-row md:items-center justify-between gap-4 animate-in fade-in slide-in-from-bottom-5 duration-300">
           <div className="flex items-center gap-3">
-            <div className="bg-base-accent text-white h-9 w-9 rounded-xl flex items-center justify-center font-bold text-sm shadow-md animate-bounce">
+            <div className="bg-base-accent text-base-accent-fg h-9 w-9 rounded-xl flex items-center justify-center font-bold text-sm shadow-md">
               {selectedEmpIds.length}
             </div>
             <div>

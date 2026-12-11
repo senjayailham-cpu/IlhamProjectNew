@@ -27,6 +27,7 @@ import {
   CheckCircle2,
 } from 'lucide-react';
 import { can } from '../utils/permissions';
+import { getLocalDateStr } from '../utils/helpers';
 import { useAppStore, useUIStore } from '../store';
 import {
   escapeCsvCell,
@@ -116,7 +117,7 @@ export default function ConsumableView({
 
   // Checkout Order Form State
   const [mainOrderDate, setMainOrderDate] = useState(() =>
-    new Date().toISOString().slice(0, 10)
+    getLocalDateStr()
   );
   const [mainOrderEmployeeId, setMainOrderEmployeeId] = useState('');
   const [mainOrderEmployeeSearch, setMainOrderEmployeeSearch] = useState('');
@@ -498,15 +499,15 @@ export default function ConsumableView({
         .map((i) => `${i.qtyRequested} ${i.unit} of ${i.materialName}`)
         .join('; ');
       return [
-        mr.mrNo,
-        mr.requestedDate,
+        escapeCsvCell(mr.mrNo),
+        escapeCsvCell(mr.requestedDate),
         escapeCsvCell(mr.forEmployeeName || mr.requestedBy),
         escapeCsvCell(mr.forEmployeePosition),
         escapeCsvCell(itemsText),
         escapeCsvCell(mr.projectName),
         escapeCsvCell(mr.assemblyName),
-        mr.urgency,
-        mr.status,
+        escapeCsvCell(mr.urgency),
+        escapeCsvCell(mr.status),
         escapeCsvCell(mr.notes),
       ];
     });
@@ -521,11 +522,12 @@ export default function ConsumableView({
     link.setAttribute('href', url);
     link.setAttribute(
       'download',
-      `epc_consumables_orders_registry_${new Date().toISOString().slice(0, 10)}.csv`
+      `epc_consumables_orders_registry_${getLocalDateStr()}.csv`
     );
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    URL.revokeObjectURL(url);
     showToast('Consumable registry exported to CSV.', 'success');
   };
 

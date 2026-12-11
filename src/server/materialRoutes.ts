@@ -1,4 +1,5 @@
 import { Router, Request, Response } from 'express';
+import { randomUUID } from 'crypto';
 import { getApps } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import {
@@ -310,8 +311,8 @@ materialRouter.post('/validate-spec', (req: Request, res: Response) => {
       bomItemPartNumber
     } = req.body;
 
-    if (!rawQrData) {
-      res.status(400).json({ error: 'Raw material QR code data is required.' });
+    if (typeof rawQrData !== 'string' || !rawQrData.trim()) {
+      res.status(400).json({ error: 'Raw material QR code data string is required.' });
       return;
     }
 
@@ -381,7 +382,7 @@ materialRouter.post('/validate-spec', (req: Request, res: Response) => {
     res.json(responsePayload);
   } catch (err: any) {
     console.error('Error validating material spec:', err);
-    res.status(500).json({ error: 'Failed to validate material spec', details: err?.message || String(err) });
+    res.status(500).json({ error: 'Failed to validate material spec' });
   }
 });
 
@@ -413,34 +414,46 @@ materialRouter.post('/process-log', (req: Request, res: Response) => {
       validationOverrideNote
     } = req.body;
 
-    if (!workOrder || !partNumber || !rawStockWeightKg) {
+    if (!workOrder || !partNumber || rawStockWeightKg === undefined || rawStockWeightKg === null) {
       res.status(400).json({ error: 'Missing required cutting run parameters (workOrder, partNumber, rawStockWeightKg).' });
       return;
     }
 
-    const rawWeight = Number(rawStockWeightKg) || 1;
-    const goodPartsWt = Number(goodPartsWeightKg) || 0;
-    const scrapWt = Number(scrapWeightKg) || 0;
-    const offcutWt = usableOffcut ? Number(usableOffcut.approxWeightKg || 0) : 0;
+    const rawWeight = Number(rawStockWeightKg);
+    if (!Number.isFinite(rawWeight) || rawWeight <= 0) {
+      res.status(400).json({ error: 'rawStockWeightKg must be a finite number greater than 0.' });
+      return;
+    }
+
+    const goodPartsWt = goodPartsWeightKg === undefined ? 0 : Number(goodPartsWeightKg);
+    const scrapWt = scrapWeightKg === undefined ? 0 : Number(scrapWeightKg);
+    const offcutWt = usableOffcut && usableOffcut.approxWeightKg !== undefined ? Number(usableOffcut.approxWeightKg) : 0;
+
+    if (!Number.isFinite(goodPartsWt) || goodPartsWt < 0 || !Number.isFinite(scrapWt) || scrapWt < 0 || !Number.isFinite(offcutWt) || offcutWt < 0) {
+      res.status(400).json({ error: 'Weight metrics (goodPartsWeightKg, scrapWeightKg, offcut approxWeightKg) must be non-negative numbers.' });
+      return;
+    }
 
     // Yield ratio formula: (Good Parts Weight + Usable Offcut Remnant Weight) / Raw Stock Weight * 100
     const yieldRatioPct = Math.min(100, Math.max(0, Number((((goodPartsWt + offcutWt) / rawWeight) * 100).toFixed(1))));
     const scrapRatioPct = Math.min(100, Math.max(0, Number(((scrapWt / rawWeight) * 100).toFixed(1))));
 
-    const now = new Date().toISOString();
-    const logId = `CLOG-2026-${String(processingLogsCache.length + 101).padStart(3, '0')}`;
+    const nowDate = new Date();
+    const now = nowDate.toISOString();
+    const currentYear = nowDate.getFullYear();
+    const logId = `CLOG-${currentYear}-${randomUUID().slice(0, 6).toUpperCase()}`;
     const producedOffcutIds: string[] = [];
 
     let createdOffcut: OffcutInventoryItem | null = null;
 
     // Register usable offcut into offcut inventory if provided
-    if (usableOffcut && usableOffcut.lengthMm > 100 && usableOffcut.widthMm > 100) {
-      const offcutId = `OFC-2026-${String(offcutInventoryCache.length + 1).padStart(3, '0')}`;
+    if (usableOffcut && Number(usableOffcut.lengthMm) > 100 && Number(usableOffcut.widthMm) > 100) {
+      const offcutId = `OFC-${currentYear}-${randomUUID().slice(0, 6).toUpperCase()}`;
       producedOffcutIds.push(offcutId);
 
       const qrPayload = `AB-OFC|${offcutId}|${materialGrade}|${thicknessMm}|${usableOffcut.lengthMm}x${usableOffcut.widthMm}|${heatNumber || 'HT-NA'}|${mtcNumber || 'MTC-NA'}`;
 
-      const costPerKg = usableOffcut.costPerKg || 38000;
+      const costPerKg = Number(usableOffcut.costPerKg) > 0 ? Number(usableOffcut.costPerKg) : 38000;
       createdOffcut = {
         id: offcutId,
         qrCode: qrPayload,
@@ -526,7 +539,7 @@ materialRouter.post('/process-log', (req: Request, res: Response) => {
     });
   } catch (err: any) {
     console.error('Error logging processing run:', err);
-    res.status(500).json({ error: 'Failed to record processing log', details: err?.message || String(err) });
+    res.status(500).json({ error: 'Failed to record processing log' });
   }
 });
 
@@ -565,7 +578,8 @@ materialRouter.get('/offcuts', (req: Request, res: Response) => {
 
     res.json({ offcuts: items, totalCount: items.length });
   } catch (err: any) {
-    res.status(500).json({ error: 'Failed to retrieve offcuts', details: err?.message || String(err) });
+    console.error('Error retrieving offcuts:', err);
+    res.status(500).json({ error: 'Failed to retrieve offcuts' });
   }
 });
 
@@ -578,16 +592,22 @@ materialRouter.get('/offcuts/suggest', (req: Request, res: Response) => {
     const { grade, thicknessMm, lengthMm, widthMm, requiredQty } = req.query;
 
     const targetGrade = typeof grade === 'string' ? grade : '';
-    const targetThk = parseFloat(String(thicknessMm)) || 0;
-    const targetLen = parseFloat(String(lengthMm)) || 0;
-    const targetWid = parseFloat(String(widthMm)) || 0;
-    const qty = parseInt(String(requiredQty)) || 1;
+    const rawThk = thicknessMm !== undefined ? parseFloat(String(thicknessMm)) : 0;
+    const rawLen = lengthMm !== undefined ? parseFloat(String(lengthMm)) : 0;
+    const rawWid = widthMm !== undefined ? parseFloat(String(widthMm)) : 0;
+    const rawQty = requiredQty !== undefined ? parseInt(String(requiredQty), 10) : 1;
+
+    const targetThk = Number.isFinite(rawThk) ? Math.max(0, rawThk) : 0;
+    const targetLen = Number.isFinite(rawLen) ? Math.max(0, rawLen) : 0;
+    const targetWid = Number.isFinite(rawWid) ? Math.max(0, rawWid) : 0;
+    const qty = Number.isFinite(rawQty) && rawQty > 0 ? rawQty : 1;
 
     const normTargetGrade = normalizeGrade(targetGrade);
 
-    // Filter available offcuts with matching grade & thickness
+    // Filter available offcuts with valid positive dimensions and matching grade & thickness
     const candidates = offcutInventoryCache.filter(o => {
       if (o.status !== 'available') return false;
+      if (o.lengthMm <= 0 || o.widthMm <= 0) return false;
       if (normTargetGrade && normalizeGrade(o.materialGrade) !== normTargetGrade) return false;
       if (targetThk > 0 && Math.abs(o.thicknessMm - targetThk) > 0.5) return false;
 
@@ -601,7 +621,9 @@ materialRouter.get('/offcuts/suggest', (req: Request, res: Response) => {
     const suggestions: OffcutSuggestion[] = candidates.map(offcut => {
       const partArea = (targetLen * targetWid) * qty;
       const offcutArea = offcut.lengthMm * offcut.widthMm;
-      const areaUtilizationPct = Math.min(100, Math.round((partArea / offcutArea) * 100));
+      const areaUtilizationPct = offcutArea > 0
+        ? Math.min(100, Math.round((partArea / offcutArea) * 100))
+        : 0;
 
       // Calculate dimensional margin
       const lenDelta = offcut.lengthMm - targetLen;
@@ -643,7 +665,8 @@ materialRouter.get('/offcuts/suggest', (req: Request, res: Response) => {
       suggestions
     });
   } catch (err: any) {
-    res.status(500).json({ error: 'Failed to compute offcut suggestions', details: err?.message || String(err) });
+    console.error('Error computing offcut suggestions:', err);
+    res.status(500).json({ error: 'Failed to compute offcut suggestions' });
   }
 });
 
@@ -674,17 +697,31 @@ materialRouter.post('/reserve', (req: Request, res: Response) => {
       return;
     }
 
-    const reservationId = `RES-2026-${String(reservationsCache.length + 1).padStart(3, '0')}`;
-    const now = new Date().toISOString();
-
-    // If source is offcut, mark offcut as reserved
+    // If source is offcut, verify it exists and is currently available (prevent double-reservation)
     if (sourceType === 'reusable_offcut') {
       const offcut = offcutInventoryCache.find(o => o.id === sourceMaterialId);
-      if (offcut) {
-        offcut.status = 'reserved';
-        offcut.allocatedWorkOrder = workOrder;
+      if (!offcut) {
+        res.status(404).json({ error: `Offcut ${sourceMaterialId} was not found.` });
+        return;
       }
+      if (offcut.status !== 'available') {
+        res.status(409).json({
+          error: `Offcut ${sourceMaterialId} is already ${offcut.status} and cannot be reserved again.`
+        });
+        return;
+      }
+      offcut.status = 'reserved';
+      offcut.allocatedWorkOrder = workOrder;
     }
+
+    const nowDate = new Date();
+    const reservationId = `RES-${nowDate.getFullYear()}-${randomUUID().slice(0, 6).toUpperCase()}`;
+    const now = nowDate.toISOString();
+
+    const parsedQty = Number(reservedQty);
+    const parsedWeight = Number(reservedWeightKg);
+    const safeQty = Number.isFinite(parsedQty) && parsedQty > 0 ? parsedQty : 1;
+    const safeWeight = Number.isFinite(parsedWeight) && parsedWeight > 0 ? parsedWeight : 100;
 
     const reservation: MaterialReservation = {
       id: reservationId,
@@ -694,14 +731,14 @@ materialRouter.post('/reserve', (req: Request, res: Response) => {
       projectName: projectName || workOrder,
       bomItemId: bomItemId || 'bom_item_1',
       partNumber: partNumber || 'PART-01',
-      targetNestingCode: `NST-${workOrder.slice(-3)}`,
+      targetNestingCode: `NST-${String(workOrder).slice(-3)}`,
       sourceType: sourceType || 'prime_plate',
       sourceMaterialId,
-      sourceMaterialName: `${materialGrade} ${thicknessMm}mm`,
+      sourceMaterialName: `${materialGrade || 'Steel'} ${thicknessMm || 0}mm`,
       materialGrade: materialGrade || 'Steel',
       thicknessMm: Number(thicknessMm) || 0,
-      reservedQty: Number(reservedQty) || 1,
-      reservedWeightKg: Number(reservedWeightKg) || 100,
+      reservedQty: safeQty,
+      reservedWeightKg: safeWeight,
       assignedMachine: assignedMachine || 'cnc_plasma',
       operatorName: operatorName || 'Assigned Operator',
       status: 'reserved',
@@ -717,7 +754,8 @@ materialRouter.post('/reserve', (req: Request, res: Response) => {
       reservation
     });
   } catch (err: any) {
-    res.status(500).json({ error: 'Failed to reserve material', details: err?.message || String(err) });
+    console.error('Error reserving material:', err);
+    res.status(500).json({ error: 'Failed to reserve material' });
   }
 });
 
@@ -830,7 +868,8 @@ materialRouter.get('/analytics/variance', (_req: Request, res: Response) => {
 
     res.json(kpiResponse);
   } catch (err: any) {
-    res.status(500).json({ error: 'Failed to compute variance analytics', details: err?.message || String(err) });
+    console.error('Error computing variance analytics:', err);
+    res.status(500).json({ error: 'Failed to compute variance analytics' });
   }
 });
 

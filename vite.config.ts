@@ -18,14 +18,6 @@ export default defineConfig(() => {
           globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
           runtimeCaching: [
             {
-              urlPattern: /^https:\/\/firestore\.googleapis\.com/,
-              handler: 'NetworkFirst',
-              options: {
-                cacheName: 'firestore-cache',
-                networkTimeoutSeconds: 10,
-              }
-            },
-            {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
               handler: 'CacheFirst',
               options: {
@@ -35,6 +27,7 @@ export default defineConfig(() => {
             }
           ],
           navigateFallback: '/index.html',
+          navigateFallbackDenylist: [/^\/api\//],
         },
         devOptions: { enabled: false }
       })
@@ -75,7 +68,14 @@ export default defineConfig(() => {
         output: {
           manualChunks(id) {
             if (id.includes('node_modules')) {
-              if (id.includes('react') || id.includes('scheduler')) {
+              if (id.includes('/node_modules/lucide-react/')) {
+                return 'vendor-lucide';
+              }
+              if (
+                id.includes('/node_modules/react/') ||
+                id.includes('/node_modules/react-dom/') ||
+                id.includes('/node_modules/scheduler/')
+              ) {
                 return 'vendor-react';
               }
               if (id.includes('firebase')) {
@@ -89,9 +89,6 @@ export default defineConfig(() => {
               }
               if (id.includes('jspdf') || id.includes('html2canvas')) {
                 return 'vendor-pdf';
-              }
-              if (id.includes('lucide-react')) {
-                return 'vendor-lucide';
               }
             }
           },

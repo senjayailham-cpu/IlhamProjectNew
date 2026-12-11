@@ -349,12 +349,12 @@ export default function InspectionView({
         </div>
 
         <div className="bg-base-surface border border-base-border rounded-xl p-4 flex items-center gap-3">
-          <div className="w-10 h-10 rounded-lg bg-[#9b1c2e]/10 border border-[#9b1c2e]/20 flex items-center justify-center text-[#9b1c2e]">
+          <div className="w-10 h-10 rounded-lg bg-red-500/10 border border-red-500/20 flex items-center justify-center text-red-600 dark:text-red-400">
             <XCircle className="w-5 h-5" />
           </div>
           <div>
             <div className="text-[10px] font-condensed font-bold uppercase text-base-muted tracking-wider">Punchlist / Rejected</div>
-            <div className="text-2xl font-condensed font-black text-[#9b1c2e] leading-none mt-1">{rejectedCount}</div>
+            <div className="text-2xl font-condensed font-black text-red-600 dark:text-red-400 leading-none mt-1">{rejectedCount}</div>
           </div>
         </div>
       </div>
@@ -516,25 +516,25 @@ export default function InspectionView({
                       {/* Dynamic Status Badges */}
                       <td className="py-3.5 px-4">
                         {r.status === 'Approved' && (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[9px] font-condensed font-extrabold uppercase bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 tracking-wider">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[9px] font-condensed font-extrabold uppercase bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 tracking-wider">
                             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                             Passed / Approved
                           </span>
                         )}
                         {r.status === 'Requested' && (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[9px] font-condensed font-extrabold uppercase bg-amber-500/10 text-amber-500 border border-amber-500/20 tracking-wider">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[9px] font-condensed font-extrabold uppercase bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 tracking-wider">
                             <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
                             Pending QC
                           </span>
                         )}
                         {r.status === 'Rejected / Punchlist' && (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[9px] font-condensed font-extrabold uppercase bg-[#9b1c2e]/10 text-[#9b1c2e] border border-[#9b1c2e]/20 tracking-wider">
-                            <span className="w-1.5 h-1.5 rounded-full bg-[#9b1c2e]" />
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[9px] font-condensed font-extrabold uppercase bg-red-500/10 text-red-600 dark:text-red-400 border border-red-500/20 tracking-wider">
+                            <span className="w-1.5 h-1.5 rounded-full bg-red-500" />
                             Punchlist Rework
                           </span>
                         )}
                         {r.status === 'Draft' && (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[9px] font-condensed font-extrabold uppercase bg-base-surface3 text-base-muted border border-base-border/50 tracking-wider">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[9px] font-condensed font-extrabold uppercase bg-base-surface3 text-base-muted border border-base-border/50 tracking-wider">
                             Draft
                           </span>
                         )}
@@ -576,7 +576,7 @@ export default function InspectionView({
                         </span>
                       )}
                       {r.status === 'Rejected / Punchlist' && (
-                        <span className="px-2 py-0.5 rounded bg-[#9b1c2e]/10 text-[#9b1c2e] text-[10px] font-condensed font-extrabold uppercase border border-[#9b1c2e]/20 tracking-wider">
+                        <span className="px-2 py-0.5 rounded bg-red-500/10 text-red-600 dark:text-red-400 text-[10px] font-condensed font-extrabold uppercase border border-red-500/20 tracking-wider">
                           REWORK REQUIRED
                         </span>
                       )}
@@ -635,7 +635,7 @@ export default function InspectionView({
                           setShowQcApprovalForm(false);
                           setShowQcRejectForm(true);
                         }}
-                        className="min-h-[42px] px-3 bg-[#9b1c2e]/15 hover:bg-[#9b1c2e] text-[#9b1c2e] hover:text-white rounded-lg font-condensed font-bold uppercase text-xs tracking-wider flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+                        className="min-h-[42px] px-3 bg-red-500/15 hover:bg-red-600 text-red-600 dark:text-red-400 hover:text-white rounded-lg font-condensed font-bold uppercase text-xs tracking-wider flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors"
                       >
                         <XCircle className="w-4 h-4" />
                         <span>Punchlist</span>
@@ -829,23 +829,23 @@ export default function InspectionView({
                   <div className="text-sm font-condensed font-black uppercase text-base-text mt-0.5 tracking-wider">
                     {selectedRfi.status === 'Approved' && <span className="text-emerald-500">Milestone Passed / Approved</span>}
                     {selectedRfi.status === 'Requested' && <span className="text-amber-500">Pending Quality Inspection</span>}
-                    {selectedRfi.status === 'Rejected / Punchlist' && <span className="text-[#9b1c2e]">Rectification Required (Punchlist)</span>}
+                    {selectedRfi.status === 'Rejected / Punchlist' && <span className="text-red-600 dark:text-red-400">Rectification Required (Punchlist)</span>}
                   </div>
                 </div>
 
                 <div>
                   {selectedRfi.status === 'Approved' && (
-                    <div className="p-2.5 bg-emerald-500/10 rounded-full text-emerald-500 border border-emerald-500/20">
+                    <div className="p-2.5 bg-emerald-500/10 rounded-lg text-emerald-500 border border-emerald-500/20">
                       <CheckCircle2 className="w-6 h-6" />
                     </div>
                   )}
                   {selectedRfi.status === 'Requested' && (
-                    <div className="p-2.5 bg-amber-500/10 rounded-full text-amber-500 border border-amber-500/20">
+                    <div className="p-2.5 bg-amber-500/10 rounded-lg text-amber-500 border border-amber-500/20">
                       <AlertCircle className="w-6 h-6" />
                     </div>
                   )}
                   {selectedRfi.status === 'Rejected / Punchlist' && (
-                    <div className="p-2.5 bg-[#9b1c2e]/10 rounded-full text-[#9b1c2e] border border-[#9b1c2e]/20">
+                    <div className="p-2.5 bg-red-500/10 rounded-lg text-red-600 dark:text-red-400 border border-red-500/20">
                       <XCircle className="w-6 h-6" />
                     </div>
                   )}
@@ -920,8 +920,8 @@ export default function InspectionView({
 
               {/* IF REJECTED: SHOW PUNCHLIST WARNING */}
               {selectedRfi.status === 'Rejected / Punchlist' && (
-                <div className="bg-[#9b1c2e]/5 border border-[#9b1c2e]/20 rounded-xl p-4.5 space-y-4">
-                  <div className="flex items-center gap-2 border-b border-[#9b1c2e]/15 pb-1.5 text-[#9b1c2e]">
+                <div className="bg-red-500/5 border border-red-500/20 rounded-xl p-4.5 space-y-4">
+                  <div className="flex items-center gap-2 border-b border-red-500/15 pb-1.5 text-red-600 dark:text-red-400">
                     <XCircle className="w-4 h-4" />
                     <span className="text-[10px] font-condensed font-black uppercase tracking-wider">Inspector Assessment Rejected (Punchlist Issued)</span>
                   </div>
@@ -934,14 +934,14 @@ export default function InspectionView({
 
                     {selectedRfi.punchList && (
                       <div className="space-y-1.5">
-                        <span className="text-[10px] text-[#9b1c2e] font-condensed font-extrabold uppercase tracking-wider">RECTIFICATION CHECKLIST RUN (PUNCHLIST):</span>
-                        <div className="bg-base-surface border border-[#9b1c2e]/25 rounded-lg p-3 font-mono text-[11px] text-[#9b1c2e] whitespace-pre-line leading-relaxed">
+                        <span className="text-[10px] text-red-600 dark:text-red-400 font-condensed font-extrabold uppercase tracking-wider">RECTIFICATION CHECKLIST RUN (PUNCHLIST):</span>
+                        <div className="bg-base-surface border border-red-500/25 rounded-lg p-3 font-mono text-[11px] text-red-600 dark:text-red-400 whitespace-pre-line leading-relaxed">
                           {selectedRfi.punchList}
                         </div>
                       </div>
                     )}
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1 text-[10px] text-base-muted border-t border-[#9b1c2e]/10">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1 text-[10px] text-base-muted border-t border-red-500/10">
                       <div>Rejected by: <b className="text-base-text">{selectedRfi.inspectedBy || selectedRfi.assignedInspector}</b></div>
                       <div className="text-right">Failed Date: <b className="text-base-text font-mono">{selectedRfi.inspectedDate}</b></div>
                     </div>
@@ -975,7 +975,7 @@ export default function InspectionView({
                         setQcInspector(currentUser?.name || '');
                         setShowQcRejectForm(true);
                       }}
-                      className="px-5 py-2 rounded-lg bg-[#9b1c2e] hover:opacity-90 text-white font-condensed font-black uppercase text-xs tracking-wider flex items-center justify-center gap-1.5 shadow"
+                      className="px-5 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white font-condensed font-black uppercase text-xs tracking-wider flex items-center justify-center gap-1.5 shadow"
                     >
                       <XCircle className="w-4 h-4 text-white" />
                       Issue Punchlist (Reject)
@@ -1064,15 +1064,15 @@ export default function InspectionView({
 
               {/* QC ACTION FORM: Reject Request Form */}
               {showQcRejectForm && (
-                <div className="bg-[#9b1c2e]/5 border border-[#9b1c2e]/25 rounded-xl p-4.5 space-y-4">
-                  <div className="flex justify-between items-center border-b border-[#9b1c2e]/15 pb-2 text-[#9b1c2e]">
+                <div className="bg-red-500/5 border border-red-500/25 rounded-xl p-4.5 space-y-4">
+                  <div className="flex justify-between items-center border-b border-red-500/15 pb-2 text-red-600 dark:text-red-400">
                     <h5 className="font-condensed font-black text-xs uppercase tracking-wider flex items-center gap-1.5">
                       <XCircle className="w-4 h-4" />
                       Issue rework punchlist
                     </h5>
                     <button 
                       onClick={() => setShowQcRejectForm(false)}
-                      className="text-[#9b1c2e] font-bold hover:text-red-700 text-xs uppercase font-condensed"
+                      className="text-red-600 dark:text-red-400 font-bold hover:text-red-700 text-xs uppercase font-condensed"
                     >
                       Cancel
                     </button>
@@ -1080,7 +1080,7 @@ export default function InspectionView({
 
                   <div className="space-y-3.5 text-xs">
                     <div className="space-y-1">
-                      <label className="text-[10px] font-condensed font-bold uppercase tracking-wider text-[#9b1c2e] block">
+                      <label className="text-[10px] font-condensed font-bold uppercase tracking-wider text-red-600 dark:text-red-400 block">
                         QC Rejection Fault Description *
                       </label>
                       <textarea
@@ -1094,7 +1094,7 @@ export default function InspectionView({
                     </div>
 
                     <div className="space-y-1">
-                      <label className="text-[10px] font-condensed font-bold uppercase tracking-wider text-[#9b1c2e] block">
+                      <label className="text-[10px] font-condensed font-bold uppercase tracking-wider text-red-600 dark:text-red-400 block">
                         Rectification Punchlist Checklist Core Items *
                       </label>
                       <textarea
@@ -1129,7 +1129,7 @@ export default function InspectionView({
                       <button
                         disabled={!qcComments.trim() || !qcPunchlist.trim()}
                         onClick={() => handleApplyQcReject(selectedRfi.id)}
-                        className="px-4 py-1.5 text-[10px] font-condensed font-black uppercase tracking-wider bg-[#9b1c2e] hover:bg-opacity-95 text-white rounded-md disabled:opacity-50 disabled:cursor-not-allowed shadow"
+                        className="px-4 py-1.5 text-[10px] font-condensed font-black uppercase tracking-wider bg-red-600 hover:bg-red-700 text-white rounded-md disabled:opacity-50 disabled:cursor-not-allowed shadow"
                       >
                         Issue Punch Check
                       </button>
@@ -1156,7 +1156,7 @@ export default function InspectionView({
                         }
                       });
                     }}
-                    className="text-[10px] font-condensed font-bold uppercase tracking-wider text-[#9b1c2e] hover:underline"
+                    className="text-[10px] font-condensed font-bold uppercase tracking-wider text-red-600 dark:text-red-400 hover:underline"
                   >
                     Delete Record
                   </button>

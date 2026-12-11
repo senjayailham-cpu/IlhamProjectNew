@@ -1,4 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { authFetch } from '../utils/authFetch';
+import { getLocalDateStr } from '../utils/helpers';
 import QRCode from 'qrcode';
 import {
   BOMItemEntity,
@@ -195,7 +197,7 @@ export const MaterialProcessingKiosk: React.FC<MaterialProcessingKioskProps> = (
   const fetchBomItems = async () => {
     setIsLoadingBoms(true);
     try {
-      const res = await fetch('/api/materials/bom-items');
+      const res = await authFetch('/api/materials/bom-items');
       if (res.ok) {
         const data = await res.json();
         if (data.bomItems && data.bomItems.length > 0) {
@@ -248,7 +250,7 @@ export const MaterialProcessingKiosk: React.FC<MaterialProcessingKioskProps> = (
         widthMm: String(bom.widthMm),
         requiredQty: String(Math.max(1, bom.requiredQty - bom.processedQty))
       });
-      const res = await fetch(`/api/materials/offcuts/suggest?${params.toString()}`);
+      const res = await authFetch(`/api/materials/offcuts/suggest?${params.toString()}`);
       if (res.ok) {
         const data = await res.json();
         setReusableSuggestions(data.suggestions || []);
@@ -275,7 +277,7 @@ export const MaterialProcessingKiosk: React.FC<MaterialProcessingKioskProps> = (
 
     setIsValidating(true);
     try {
-      const res = await fetch('/api/materials/validate-spec', {
+      const res = await authFetch('/api/materials/validate-spec', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -406,7 +408,7 @@ export const MaterialProcessingKiosk: React.FC<MaterialProcessingKioskProps> = (
         validationOverrideNote: overrideSupervisorNote || undefined
       };
 
-      const res = await fetch('/api/materials/process-log', {
+      const res = await authFetch('/api/materials/process-log', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
@@ -433,7 +435,7 @@ export const MaterialProcessingKiosk: React.FC<MaterialProcessingKioskProps> = (
 
         // Sync live Project Material Processing progress & auto-trigger Warehouse stocking if applicable
         if (selectedBomItem.isLiveProjectItem && selectedBomItem.sourceProjectId && selectedBomItem.sourceMpId && onUpdateStage) {
-          const today = new Date().toISOString().slice(0, 10);
+          const today = getLocalDateStr();
           const operatorName = currentUser?.name || 'Shop Operator';
           const active = selectedBomItem.activeStages || ['nesting', 'cnc'];
           const nextProcessedQty = (selectedBomItem.processedQty || 0) + (goodPartsQty || 0);

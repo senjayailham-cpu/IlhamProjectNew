@@ -1,8 +1,8 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { User, Project, Assembly, Task, MaterialConsumptionLog, MaterialProcessing, ProcessingStageKey, ProcessingStage, OrgSettings } from '../types';
 import { useAppStore, useUIStore } from '../store';
 import { calcPct, calcTaskCounts, getManHoursForWorkOrder, getManHoursForAssembly, fmtHrs, esc } from '../utils/projectUtils';
-import { ClipboardList, Users, MapPin, Calendar, Clock, BookOpen, AlertTriangle, FileText, ChevronRight, Edit2, Trash2, Plus, Flame, Download, Target, Lock, Layers, BarChart2, QrCode, DollarSign, FileBadge, ListTree, ClipboardCheck, ArrowRight } from 'lucide-react';
+import { ClipboardList, Users, MapPin, Calendar, Clock, BookOpen, AlertTriangle, FileText, ChevronRight, Edit2, Trash2, Plus, Flame, Download, Target, Lock, Layers, BarChart2, QrCode, DollarSign, FileBadge, ListTree, ClipboardCheck, ArrowRight, X } from 'lucide-react';
 import { can } from '../utils/permissions';
 import { normalizePosition, CRAFT_COLORS } from '../utils/manpowerUtils';
 import { downloadProjectPDF } from '../utils/pdfGenerator';
@@ -203,6 +203,18 @@ export default function SpotlightModal({
     };
   }, [p, timesheets]);
 
+  // Close drawer on Escape when no child dialog is open
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !isTaskModalOpen && !isQrModalOpen && !deleteConfirm.isOpen) {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, isTaskModalOpen, isQrModalOpen, deleteConfirm.isOpen, onClose]);
+
   if (!isOpen || !projectId || !p) return null;
 
   const modalTimesheets = selectedMonth
@@ -310,8 +322,17 @@ export default function SpotlightModal({
 
   return (
     <>
-      <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-xs select-none">
-      <div className="bg-base-bg border border-base-border2 rounded-none sm:rounded-xl shadow-modal w-full max-w-5xl max-h-screen sm:max-h-[90vh] flex flex-col overflow-hidden animate-in zoom-in-95 ease-out duration-150">
+      <div
+        onClick={onClose}
+        className="fixed inset-0 z-50 flex justify-end bg-black/55 backdrop-blur-xs select-none animate-in fade-in duration-150"
+        role="dialog"
+        aria-modal="true"
+        aria-label={`Project Inspector: ${p.name}`}
+      >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="bg-base-bg border-l border-base-border2 shadow-modal w-full md:max-w-3xl lg:max-w-4xl h-dvh flex flex-col overflow-hidden animate-in slide-in-from-right ease-out duration-200"
+      >
         
         {/* Header Band */}
         <div className="px-4 py-3.5 sm:px-6 sm:py-4 border-b border-base-border flex items-start justify-between gap-3 bg-base-surface shrink-0">
@@ -414,10 +435,11 @@ export default function SpotlightModal({
             <button
               type="button"
               onClick={onClose}
-              className="p-1.5 rounded-lg text-base-muted hover:text-base-text hover:bg-base-surface2 transition-colors cursor-pointer text-sm leading-none"
-              aria-label="Close modal"
+              className="p-2 rounded-lg text-base-muted hover:text-base-text hover:bg-base-surface2 transition-colors cursor-pointer"
+              aria-label="Close inspector drawer"
+              title="Close (Esc)"
             >
-              ✕
+              <X className="h-4 w-4" />
             </button>
           </div>
         </div>
@@ -460,7 +482,7 @@ export default function SpotlightModal({
             onClick={() => setActiveTab('overview')}
             className={`px-2.5 sm:px-4 py-1.5 rounded-lg font-condensed font-bold uppercase text-xs tracking-wider transition whitespace-nowrap flex-shrink-0 cursor-pointer ${
               activeTab === 'overview'
-                ? 'bg-base-accent text-black font-extrabold'
+                ? 'bg-base-accent text-base-accent-fg font-extrabold'
                 : 'text-base-muted hover:text-base-text hover:bg-base-surface3'
             }`}
           >
@@ -470,7 +492,7 @@ export default function SpotlightModal({
             onClick={() => setActiveTab('assemblies')}
             className={`px-2.5 sm:px-4 py-1.5 rounded-lg font-condensed font-bold uppercase text-xs tracking-wider transition whitespace-nowrap flex-shrink-0 flex items-center gap-1.5 cursor-pointer ${
               activeTab === 'assemblies'
-                ? 'bg-base-accent text-black font-extrabold'
+                ? 'bg-base-accent text-base-accent-fg font-extrabold'
                 : 'text-base-muted hover:text-base-text hover:bg-base-surface3'
             }`}
           >
@@ -481,7 +503,7 @@ export default function SpotlightModal({
             onClick={() => setActiveTab('processing')}
             className={`px-2.5 sm:px-4 py-1.5 rounded-lg font-condensed font-bold uppercase text-xs tracking-wider transition whitespace-nowrap flex-shrink-0 flex items-center gap-1 cursor-pointer ${
               activeTab === 'processing'
-                ? 'bg-base-accent text-black font-extrabold'
+                ? 'bg-base-accent text-base-accent-fg font-extrabold'
                 : 'text-base-muted hover:text-base-text hover:bg-base-surface3'
             }`}
           >
@@ -492,7 +514,7 @@ export default function SpotlightModal({
             onClick={() => setActiveTab('cost')}
             className={`px-2.5 sm:px-4 py-1.5 rounded-lg font-condensed font-bold uppercase text-xs tracking-wider transition whitespace-nowrap flex-shrink-0 flex items-center gap-1.5 cursor-pointer ${
               activeTab === 'cost'
-                ? 'bg-base-accent text-black font-extrabold'
+                ? 'bg-base-accent text-base-accent-fg font-extrabold'
                 : 'text-base-muted hover:text-base-text hover:bg-base-surface3'
             }`}
           >
@@ -796,7 +818,7 @@ export default function SpotlightModal({
               <button
                 id="spl-edit-btn"
                 onClick={() => onEdit(p.id)}
-                className="px-4 py-1.5 bg-base-accent text-white hover:bg-base-accent2 rounded-lg font-condensed font-bold uppercase tracking-wider transition-all cursor-pointer"
+                className="px-4 py-1.5 bg-base-accent text-base-accent-fg hover:bg-base-accent2 rounded-lg font-condensed font-bold uppercase tracking-wider transition-all cursor-pointer"
               >
                 Edit parameters
               </button>

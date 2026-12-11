@@ -60,7 +60,7 @@ export default function ShopFloorHub({
             onClick={() => onSubTabChange('hub')}
             className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-condensed font-bold uppercase tracking-wider transition-all cursor-pointer ${
               subTab === 'hub'
-                ? 'bg-[#9b1c2e] text-white shadow-xs'
+                ? 'bg-base-accent text-base-accent-fg shadow-xs'
                 : 'text-base-muted hover:text-base-text hover:bg-base-surface/60'
             }`}
           >
@@ -72,7 +72,7 @@ export default function ShopFloorHub({
             onClick={() => onSubTabChange('progress')}
             className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-condensed font-bold uppercase tracking-wider transition-all cursor-pointer ${
               subTab === 'progress'
-                ? 'bg-[#9b1c2e] text-white shadow-xs'
+                ? 'bg-base-accent text-base-accent-fg shadow-xs'
                 : 'text-base-muted hover:text-base-text hover:bg-base-surface/60'
             }`}
           >

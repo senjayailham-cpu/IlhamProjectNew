@@ -1,12 +1,7 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Global safety net: allow bootstrap seeding if system is not yet seeded, otherwise deny by default
-    match /{document=**} {
-      allow read, write: if !exists(/databases/$(database)/documents/system_config/status);
-    }
-
-    // Reuseable global security helpers
+    // Reuseable global security helpers (default-deny: no global wildcard bypass)
     function isSignedIn() {
       return request.auth != null;
     }
@@ -23,6 +18,28 @@ service cloud.firestore {
       return incoming().get(field, null) == existing().get(field, null);
     }
 
+    function isOwnPortalEmail(userId) {
+      return isSignedIn() &&
+        request.auth.token.email != null &&
+        request.auth.token.email.split('@').size() == 2 &&
+        request.auth.token.email.split('@')[0].lower() == userId.lower() &&
+        (
+          request.auth.token.email.split('@')[1].lower() == 'austinbatam.xyz' ||
+          request.auth.token.email.split('@')[1].lower().matches('^.+\\.austinbatam\\.xyz$')
+        );
+    }
+
+    function isOwnPortalId(userId) {
+      return isSignedIn() && (
+        userId == request.auth.uid ||
+        isOwnPortalEmail(userId) ||
+        (
+          exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('id', '') == userId
+        )
+      );
+    }
+
     function isAdmin() {
       return isSignedIn() && (
         request.auth.uid == "psToBehuTudgpMsgg5xT3h63H6C3" ||
@@ -30,7 +47,7 @@ service cloud.firestore {
         (request.auth.token.email != null && (
           request.auth.token.email.matches('^(admin|ilhamsenjaya|irwanr)@(.*\\.)?austinbatam\\.xyz$')
         )) ||
-        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && 
+        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('role', 'viewer') == 'admin')
       );
     }
@@ -85,7 +102,7 @@ service cloud.firestore {
       allow read: if isAdmin() || isSignedIn();
       allow create: if isAdmin() || hasPermission('addProject');
       allow update: if isAdmin() || hasPermission('editProject') || (
-        (hasPermission('updateTask')) && 
+        (hasPermission('updateTask')) &&
         (incoming().diff(existing()).affectedKeys().hasOnly([
           'assemblies', 'notes', 'status', 'completedDate',
           'materialProcessing', 'start', 'due', 'baselineStart', 'baselineFinish',
@@ -116,36 +133,58 @@ service cloud.firestore {
 
     match /userSessions/{sessionId} {
       allow read: if isAdmin() || isSignedIn();
-      allow create, update: if isSignedIn();
+      allow create: if isAdmin() || (isSignedIn() && incoming().get('userId', '') != '' && isOwnPortalId(incoming().get('userId', '')));
+      allow update: if isAdmin() || (isSignedIn() && existing().get('userId', '') != '' && isOwnPortalId(existing().get('userId', '')) && isUnchanged('userId'));
       allow delete: if isAdmin();
     }
 
     match /users/{userId} {
-      // Allow individual user profile get for cross-device authentication and profile verification
-      // Listing all users remains strictly restricted to Admin only
-      allow get: if true;
+      // Strictly require authentication; non-admins can only read their own master profile or UID mapping
+      allow get: if isAdmin() || isOwnPortalId(userId);
       allow list: if isAdmin();
       allow create: if isAdmin() || (
         isSignedIn() && (
-          // Allow creating their own UID mapping document
-          userId == request.auth.uid ||
-          // Allow creating their own master profile
-          userId == incoming().get('id', '') ||
-          // Allow creating if email matches the user id
-          (request.auth.token.email != null && request.auth.token.email.startsWith(userId + '@'))
+          // Self-creating UID mapping document mirroring own portal profile or base role (no privilege elevation)
+          (
+            userId == request.auth.uid &&
+            incoming().get('uid', request.auth.uid) == request.auth.uid &&
+            (
+              (
+                incoming().get('id', '') != '' &&
+                isOwnPortalEmail(incoming().get('id', '')) &&
+                exists(/databases/$(database)/documents/users/$(incoming().get('id', ''))) &&
+                incoming().get('role', 'viewer') == get(/databases/$(database)/documents/users/$(incoming().get('id', ''))).data.get('role', 'viewer') &&
+                incoming().get('allowedPermissions', {}) == get(/databases/$(database)/documents/users/$(incoming().get('id', ''))).data.get('allowedPermissions', {}) &&
+                incoming().get('allowedFeatures', null) == get(/databases/$(database)/documents/users/$(incoming().get('id', ''))).data.get('allowedFeatures', null)
+              ) ||
+              (
+                !exists(/databases/$(database)/documents/users/$(incoming().get('id', ''))) &&
+                incoming().get('role', 'viewer') == getUserRole() &&
+                incoming().get('allowedPermissions', {}) == {} &&
+                incoming().get('allowedFeatures', null) == null
+              )
+            )
+          ) ||
+          // Self-initializing own portal doc on first sign-in with matching email prefix and no privilege elevation
+          (
+            isOwnPortalEmail(userId) &&
+            incoming().get('id', userId) == userId &&
+            incoming().get('role', 'viewer') == getUserRole() &&
+            incoming().get('allowedPermissions', {}) == {} &&
+            incoming().get('allowedFeatures', null) == null
+          )
         )
       );
       allow update: if isAdmin() || (
         isSignedIn() && (
           (incoming() == existing()) ||
-          // Allow updating if it's their own document
-          userId == request.auth.uid ||
-          userId == incoming().get('id', '') ||
-          userId == existing().get('id', '') ||
-          (request.auth.token.email != null && request.auth.token.email.startsWith(userId + '@')) ||
-          // Or they have a UID mapping linking to this document
-          (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && 
-           get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('id', '') == userId)
+          (
+            isOwnPortalId(userId) &&
+            isUnchanged('role') &&
+            isUnchanged('allowedPermissions') &&
+            isUnchanged('allowedFeatures') &&
+            isUnchanged('id')
+          )
         )
       );
       allow delete: if isAdmin();
@@ -189,7 +228,7 @@ service cloud.firestore {
     }
 
     match /masterData/{entryId} {
-      allow read: if true;
+      allow read: if isSignedIn();
       allow create, update: if isSignedIn();
       allow delete: if isAdmin() || hasRole(['manager']);
     }
@@ -217,8 +256,20 @@ service cloud.firestore {
       allow write: if isAdmin() || hasPermission('manageOrgSettings');
     }
 
+    match /system_config/counters {
+      allow read: if isSignedIn();
+      allow write: if isAdmin() || hasRole(['manager', 'coordinator', 'project control', 'facility maintanance', 'quality control', 'safety']);
+    }
+
+    match /system_config/status {
+      allow read: if isSignedIn();
+      allow create, update: if isAdmin();
+      allow delete: if false;
+    }
+
     match /system_config/{configId} {
-      allow read, write: if isSignedIn() && configId != 'orgSettings';
+      allow read: if isSignedIn();
+      allow write: if isAdmin() && configId != 'orgSettings' && configId != 'counters' && configId != 'status';
     }
   }
 }

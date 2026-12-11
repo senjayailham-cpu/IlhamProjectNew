@@ -14,7 +14,8 @@ import {
   TimesheetEntry, 
   User,
   CurrencyCode,
-  ExchangeRates
+  ExchangeRates,
+  OrgSettings
 } from '../types';
 
 type StateSetter<T> = T | ((prev: T) => T);
@@ -68,6 +69,9 @@ interface AppStore {
   currentUser: User | null;
   setCurrentUser: (user: User | null) => void;
 
+  orgSettings: OrgSettings | null;
+  setOrgSettings: (settings: OrgSettings | null) => void;
+
   // Sync & System status
   isOffline: boolean;
   setIsOffline: (isOffline: boolean) => void;
@@ -84,9 +88,20 @@ interface AppStore {
 
 export const useAppStore = create<AppStore>((set, get) => ({
   // Currency Preferences
-  currency: (localStorage.getItem('app_currency') as CurrencyCode) || 'IDR',
+  currency: (() => {
+    try {
+      if (typeof window !== 'undefined') {
+        return (localStorage.getItem('app_currency') as CurrencyCode) || 'IDR';
+      }
+    } catch {}
+    return 'IDR';
+  })(),
   setCurrency: (currency) => {
-    localStorage.setItem('app_currency', currency);
+    try {
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('app_currency', currency);
+      }
+    } catch {}
     set({ currency });
   },
 
@@ -100,7 +115,11 @@ export const useAppStore = create<AppStore>((set, get) => ({
   setExchangeRates: (rates) =>
     set((state) => {
       const next = typeof rates === 'function' ? rates(state.exchangeRates) : rates;
-      localStorage.setItem('app_exchange_rates', JSON.stringify(next));
+      try {
+        if (typeof window !== 'undefined') {
+          localStorage.setItem('app_exchange_rates', JSON.stringify(next));
+        }
+      } catch {}
       return { exchangeRates: next };
     }),
 
@@ -186,8 +205,11 @@ export const useAppStore = create<AppStore>((set, get) => ({
   currentUser: null,
   setCurrentUser: (currentUser) => set({ currentUser }),
 
+  orgSettings: null,
+  setOrgSettings: (orgSettings) => set({ orgSettings }),
+
   // Sync & System status
-  isOffline: !navigator.onLine,
+  isOffline: typeof navigator !== 'undefined' ? !navigator.onLine : false,
   setIsOffline: (isOffline) => set({ isOffline }),
   lastSavedLabel: 'All synced',
   setLastSavedLabel: (lastSavedLabel) => set({ lastSavedLabel }),

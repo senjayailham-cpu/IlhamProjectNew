@@ -584,7 +584,7 @@ export default function UnifiedOrderHub({
       <div className="bg-base-surface border border-base-border rounded-xl p-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         <div className="space-y-1">
           <div className="flex items-center gap-2">
-            <ShoppingCart className="h-4 w-4 text-[#9b1c2e]" />
+            <ShoppingCart className="h-4 w-4 text-base-accent" />
             <h2 className="text-base font-condensed font-bold uppercase tracking-wide text-base-text">
               Unified Material &amp; Consumable Order
             </h2>
@@ -625,7 +625,7 @@ export default function UnifiedOrderHub({
             <div className="text-[10px] font-semibold uppercase tracking-wider text-base-muted">
               Cart
             </div>
-            <div className="text-base font-mono font-bold tabular-nums text-[#9b1c2e] dark:text-rose-400">
+            <div className="text-base font-mono font-bold tabular-nums text-base-accent">
               {cartSummary.totalLines} items
             </div>
           </div>
@@ -640,7 +640,7 @@ export default function UnifiedOrderHub({
           <div className="bg-base-surface border border-base-border rounded-xl p-3 space-y-2.5">
             <div className="flex items-center justify-between gap-2">
               <span className="text-[11px] font-condensed font-bold uppercase tracking-wider text-base-muted flex items-center gap-1.5">
-                <Zap className="h-3.5 w-3.5 text-[#9b1c2e]" />
+                <Zap className="h-3.5 w-3.5 text-base-accent" />
                 1-Click Quick Fill
               </span>
               <span className="text-[11px] text-base-muted hidden sm:inline">
@@ -663,7 +663,7 @@ export default function UnifiedOrderHub({
                 onClick={() => setShowProjectBomPanel((prev) => !prev)}
                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                   showProjectBomPanel
-                    ? 'border-[#9b1c2e] bg-[#9b1c2e] text-white'
+                    ? 'border-base-accent bg-base-accent text-base-accent-fg'
                     : 'border-base-border bg-base-surface2 text-base-text hover:bg-base-surface'
                 }`}
               >
@@ -674,27 +674,27 @@ export default function UnifiedOrderHub({
               <button
                 type="button"
                 onClick={() => handleApplyPreset('welder_shift', 'Welder Shift Kit')}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border border-base-border bg-base-surface2 text-base-text hover:border-[#9b1c2e]/50 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border border-base-border bg-base-surface2 text-base-text hover:border-base-accent/50 transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
-                <Plus className="h-3 w-3 text-[#9b1c2e]" />
+                <Plus className="h-3 w-3 text-base-accent" />
                 <span>Welder Kit</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => handleApplyPreset('fitter_shift', 'Fitter Shift Kit')}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border border-base-border bg-base-surface2 text-base-text hover:border-[#9b1c2e]/50 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border border-base-border bg-base-surface2 text-base-text hover:border-base-accent/50 transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
-                <Plus className="h-3 w-3 text-[#9b1c2e]" />
+                <Plus className="h-3 w-3 text-base-accent" />
                 <span>Fitter Kit</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => handleApplyPreset('painting_prep', 'Painting Kit')}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border border-base-border bg-base-surface2 text-base-text hover:border-[#9b1c2e]/50 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border border-base-border bg-base-surface2 text-base-text hover:border-base-accent/50 transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
-                <Plus className="h-3 w-3 text-[#9b1c2e]" />
+                <Plus className="h-3 w-3 text-base-accent" />
                 <span>Painting Kit</span>
               </button>
 
@@ -722,7 +722,7 @@ export default function UnifiedOrderHub({
                         setSelectedProjectId(e.target.value);
                         setSelectedAssemblyId('');
                       }}
-                      className="flex-1 max-w-sm bg-base-surface2 border border-base-border rounded-lg px-2.5 py-1.5 text-xs text-base-text focus:outline-none focus:border-[#9b1c2e]"
+                      className="flex-1 max-w-sm bg-base-surface2 border border-base-border rounded-lg px-2.5 py-1.5 text-xs text-base-text focus:outline-none focus:border-base-accent"
                     >
                       <option value="">-- Select Active Project --</option>
                       {activeProjects.map((p) => (
@@ -737,7 +737,7 @@ export default function UnifiedOrderHub({
                     <button
                       type="button"
                       onClick={handleInjectAllProjectNeeds}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-[#9b1c2e] text-white hover:bg-[#821625] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-base-accent text-base-accent-fg hover:bg-base-accent2 transition-colors cursor-pointer whitespace-nowrap shrink-0"
                     >
                       <Plus className="h-3.5 w-3.5" />
                       <span>Add All ({projectSuggestions.length} items)</span>
@@ -773,7 +773,7 @@ export default function UnifiedOrderHub({
                           <button
                             type="button"
                             onClick={() => handleAddItem(s.catalogItem, s.suggestedQty)}
-                            className="px-2 py-1 rounded border border-[#9b1c2e]/40 text-[#9b1c2e] dark:text-rose-400 hover:bg-[#9b1c2e]/10 font-semibold cursor-pointer whitespace-nowrap"
+                            className="px-2 py-1 rounded border border-base-accent/40 text-base-accent hover:bg-base-accent-dim font-semibold cursor-pointer whitespace-nowrap"
                           >
                             + Add
                           </button>
@@ -798,7 +798,7 @@ export default function UnifiedOrderHub({
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Search material name, welding wire, consumables, part code, or rack location..."
-                    className="w-full bg-base-surface2 border border-base-border rounded-lg pl-9 pr-3 py-2 text-xs text-base-text placeholder:text-base-muted focus:outline-none focus:border-[#9b1c2e]"
+                    className="w-full bg-base-surface2 border border-base-border rounded-lg pl-9 pr-3 py-2 text-xs text-base-text placeholder:text-base-muted focus:outline-none focus:border-base-accent"
                   />
                 </div>
                 {onNavigateSubTab && (
@@ -824,7 +824,7 @@ export default function UnifiedOrderHub({
                       onClick={() => setCategoryFilter(cat.id)}
                       className={`px-2.5 py-1 rounded-md text-xs font-medium border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                         isActive
-                          ? 'bg-[#9b1c2e] text-white border-[#9b1c2e]'
+                          ? 'bg-base-accent text-base-accent-fg border-base-accent'
                           : 'bg-base-surface2 text-base-muted border-base-border hover:text-base-text'
                       }`}
                     >
@@ -880,7 +880,7 @@ export default function UnifiedOrderHub({
                         <tr
                           key={item.id}
                           className={`hover:bg-base-surface2/60 transition-colors ${
-                            inCartQty > 0 ? 'bg-[#9b1c2e]/[0.03]' : ''
+                            inCartQty > 0 ? 'bg-base-accent-dim/40' : ''
                           }`}
                         >
                           <td className="py-2.5 px-3">
@@ -936,7 +936,7 @@ export default function UnifiedOrderHub({
 
                           <td className="py-2.5 px-3 text-right whitespace-nowrap">
                             {inCartQty > 0 ? (
-                              <div className="inline-flex items-center border border-[#9b1c2e]/40 rounded-lg bg-base-surface2 overflow-hidden">
+                              <div className="inline-flex items-center border border-base-accent/40 rounded-lg bg-base-surface2 overflow-hidden">
                                 <button
                                   type="button"
                                   onClick={() => handleSetItemQty(item.id, inCartQty - 1)}
@@ -951,7 +951,7 @@ export default function UnifiedOrderHub({
                                 <button
                                   type="button"
                                   onClick={() => handleAddItem(item, 1)}
-                                  className="p-1.5 hover:bg-base-surface text-[#9b1c2e] dark:text-rose-400 cursor-pointer"
+                                  className="p-1.5 hover:bg-base-surface text-base-accent cursor-pointer"
                                   title="Increase"
                                 >
                                   <Plus className="h-3 w-3" />
@@ -961,7 +961,7 @@ export default function UnifiedOrderHub({
                               <button
                                 type="button"
                                 onClick={() => handleAddItem(item, 1)}
-                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-[#9b1c2e]/40 text-[#9b1c2e] dark:text-rose-400 hover:bg-[#9b1c2e] hover:text-white transition-colors cursor-pointer whitespace-nowrap"
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-base-accent/40 text-base-accent hover:bg-base-accent hover:text-base-accent-fg transition-colors cursor-pointer whitespace-nowrap"
                               >
                                 <Plus className="h-3.5 w-3.5" />
                                 <span>Order</span>
@@ -987,7 +987,7 @@ export default function UnifiedOrderHub({
             {/* Cart Header */}
             <div className="px-4 py-3 border-b border-base-border flex items-center justify-between gap-2 bg-base-surface2/60">
               <div className="flex items-center gap-2">
-                <ShoppingCart className="h-4 w-4 text-[#9b1c2e]" />
+                <ShoppingCart className="h-4 w-4 text-base-accent" />
                 <h3 className="text-sm font-condensed font-bold uppercase tracking-wider text-base-text">
                   Order Cart ({cartSummary.totalLines})
                 </h3>
@@ -1018,7 +1018,7 @@ export default function UnifiedOrderHub({
                     }}
                     className={`px-2.5 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                       executionMode === 'request_mr'
-                        ? 'bg-[#9b1c2e] text-white'
+                        ? 'bg-base-accent text-base-accent-fg'
                         : 'text-base-muted hover:text-base-text'
                     }`}
                   >
@@ -1032,7 +1032,7 @@ export default function UnifiedOrderHub({
                     }}
                     className={`px-2.5 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                       executionMode === 'direct_checkout'
-                        ? 'bg-[#9b1c2e] text-white'
+                        ? 'bg-base-accent text-base-accent-fg'
                         : 'text-base-muted hover:text-base-text'
                     }`}
                   >
@@ -1063,7 +1063,7 @@ export default function UnifiedOrderHub({
                       setSelectedProjectId(e.target.value);
                       setSelectedAssemblyId('');
                     }}
-                    className="w-full bg-base-surface2 border border-base-border rounded-lg px-2.5 py-2 text-xs text-base-text focus:outline-none focus:border-[#9b1c2e]"
+                    className="w-full bg-base-surface2 border border-base-border rounded-lg px-2.5 py-2 text-xs text-base-text focus:outline-none focus:border-base-accent"
                   >
                     <option value="">
                       {executionMode === 'request_mr'
@@ -1086,7 +1086,7 @@ export default function UnifiedOrderHub({
                     <select
                       value={selectedAssemblyId}
                       onChange={(e) => setSelectedAssemblyId(e.target.value)}
-                      className="w-full bg-base-surface2 border border-base-border rounded-lg px-2.5 py-2 text-xs text-base-text focus:outline-none focus:border-[#9b1c2e]"
+                      className="w-full bg-base-surface2 border border-base-border rounded-lg px-2.5 py-2 text-xs text-base-text focus:outline-none focus:border-base-accent"
                     >
                       <option value="">-- General / All Assemblies --</option>
                       {selectedProject.assemblies.map((asm) => (
@@ -1111,7 +1111,7 @@ export default function UnifiedOrderHub({
                     <select
                       value={selectedEmployeeId}
                       onChange={(e) => setSelectedEmployeeId(e.target.value)}
-                      className="w-full bg-base-surface2 border border-base-border rounded-lg px-2.5 py-2 text-xs text-base-text focus:outline-none focus:border-[#9b1c2e]"
+                      className="w-full bg-base-surface2 border border-base-border rounded-lg px-2.5 py-2 text-xs text-base-text focus:outline-none focus:border-base-accent"
                     >
                       <option value="">
                         {executionMode === 'direct_checkout'
@@ -1134,7 +1134,7 @@ export default function UnifiedOrderHub({
                       <select
                         value={urgency}
                         onChange={(e) => setUrgency(e.target.value as MaterialRequestUrgency)}
-                        className="w-full bg-base-surface2 border border-base-border rounded-lg px-2.5 py-2 text-xs text-base-text focus:outline-none focus:border-[#9b1c2e]"
+                        className="w-full bg-base-surface2 border border-base-border rounded-lg px-2.5 py-2 text-xs text-base-text focus:outline-none focus:border-base-accent"
                       >
                         <option value="Normal">Normal</option>
                         <option value="Urgent">Urgent</option>
@@ -1150,7 +1150,7 @@ export default function UnifiedOrderHub({
                         type="date"
                         value={orderDate}
                         onChange={(e) => setOrderDate(e.target.value)}
-                        className="w-full bg-base-surface2 border border-base-border rounded-lg px-2.5 py-2 text-xs font-mono text-base-text focus:outline-none focus:border-[#9b1c2e]"
+                        className="w-full bg-base-surface2 border border-base-border rounded-lg px-2.5 py-2 text-xs font-mono text-base-text focus:outline-none focus:border-base-accent"
                       />
                     </div>
                   )}
@@ -1162,7 +1162,7 @@ export default function UnifiedOrderHub({
                     value={notes}
                     onChange={(e) => setNotes(e.target.value)}
                     placeholder="Short note (e.g., Shift 1 needs / floor repair)..."
-                    className="w-full bg-base-surface2 border border-base-border rounded-lg px-2.5 py-1.5 text-xs text-base-text placeholder:text-base-muted focus:outline-none focus:border-[#9b1c2e]"
+                    className="w-full bg-base-surface2 border border-base-border rounded-lg px-2.5 py-1.5 text-xs text-base-text placeholder:text-base-muted focus:outline-none focus:border-base-accent"
                   />
                 </div>
               </div>
@@ -1230,7 +1230,7 @@ export default function UnifiedOrderHub({
                                     isNaN(val) ? 0 : val
                                   );
                                 }}
-                                className="w-20 bg-base-surface border border-base-border rounded px-2 py-1 text-xs font-mono font-bold tabular-nums text-base-text focus:outline-none focus:border-[#9b1c2e]"
+                                className="w-20 bg-base-surface border border-base-border rounded px-2 py-1 text-xs font-mono font-bold tabular-nums text-base-text focus:outline-none focus:border-base-accent"
                               />
                               <span className="text-[11px] text-base-muted font-medium">
                                 {line.unit}
@@ -1302,7 +1302,7 @@ export default function UnifiedOrderHub({
                 <button
                   type="submit"
                   disabled={isSubmitting || cartLines.length === 0}
-                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-xs font-condensed font-bold uppercase tracking-wider bg-[#9b1c2e] text-white hover:bg-[#821625] disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-xs font-condensed font-bold uppercase tracking-wider bg-base-accent text-base-accent-fg hover:bg-base-accent2 disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
                 >
                   {executionMode === 'request_mr' ? (
                     <>
@@ -1338,7 +1338,7 @@ export default function UnifiedOrderHub({
                 <button
                   type="button"
                   onClick={() => onNavigateSubTab('materials')}
-                  className="text-[11px] font-semibold text-[#9b1c2e] dark:text-rose-400 hover:underline cursor-pointer"
+                  className="text-[11px] font-semibold text-base-accent hover:underline cursor-pointer"
                 >
                   View All
                 </button>

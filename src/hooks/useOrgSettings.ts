@@ -9,6 +9,7 @@ export const DEFAULT_ORG_SETTINGS: OrgSettings = {
   companyShortCode: 'EPC',
   workOrderPrefix: 'WO',
   defaultShiftHours: 8,
+  accentPreset: 'amber',
   ...INDUSTRY_TEMPLATES.fabrication,
   updatedAt: new Date().toISOString(),
 };
@@ -88,11 +89,12 @@ export function useOrgSettings(enabled: boolean = true) {
       companyShortCode: orgSettings.companyShortCode || DEFAULT_ORG_SETTINGS.companyShortCode,
       workOrderPrefix: orgSettings.workOrderPrefix || DEFAULT_ORG_SETTINGS.workOrderPrefix,
       defaultShiftHours: orgSettings.defaultShiftHours ?? DEFAULT_ORG_SETTINGS.defaultShiftHours,
+      accentPreset: orgSettings.accentPreset || DEFAULT_ORG_SETTINGS.accentPreset,
       ...template,
       updatedAt: new Date().toISOString(),
     };
     await setDoc(docRef, payload);
-  }, [orgSettings.companyName, orgSettings.companyShortCode, orgSettings.workOrderPrefix, orgSettings.defaultShiftHours]);
+  }, [orgSettings.companyName, orgSettings.companyShortCode, orgSettings.workOrderPrefix, orgSettings.defaultShiftHours, orgSettings.accentPreset]);
 
   return {
     orgSettings,

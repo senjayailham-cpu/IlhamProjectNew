@@ -3,7 +3,7 @@ import { User, Project, Employee, TimesheetEntry, ActivityLog, ProblemReport, In
 import { DEFAULT_USERS, DEFAULT_PROJECTS, DEFAULT_EMPLOYEES, DEFAULT_TIMESHEETS, DEFAULT_ACTIVITIES, DEFAULT_PROBLEM_REPORTS, DEFAULT_INSPECTION_REQUESTS, DEFAULT_WIRE_LOGS } from './mockData';
 import { exportProjectsCSV } from './utils/projectUtils';
 import { can as canUtil, PERMISSIONS, getDefaultLandingTabForRole } from './utils/permissions';
-import { uid, cleanFirestoreData, handleFirestoreError, OperationType, sha256 } from './utils/helpers';
+import { uid, cleanFirestoreData, handleFirestoreError, OperationType, sha256, getLocalDateStr, getLocalMonthStr } from './utils/helpers';
 import {
   buildSyncedMaterialProcessingUpdate,
   resolveRawDeductionOnProcessingStart,
@@ -253,8 +253,8 @@ function AppContent() {
   const [currentTabMonthFilter, setCurrentTabMonthFilter] = useState<string>('');
 
   const [activeTab, setActiveTab] = useState<string>('dash');
-  const [selectedMonth, setSelectedMonth] = useState<string>(() => new Date().toISOString().slice(0, 7));
-  const [reportDate, setReportDate] = useState<string>(() => new Date().toISOString().slice(0, 10));
+  const [selectedMonth, setSelectedMonth] = useState<string>(() => getLocalMonthStr());
+  const [reportDate, setReportDate] = useState<string>(() => getLocalDateStr());
 
   const [isChanged, setIsChanged] = useState<boolean>(false);
   const [lastSavedLabel, setLastSavedLabel] = useState<string>('All synced');
@@ -477,7 +477,7 @@ function AppContent() {
     const newAct: ActivityLog = {
       id: uid(),
       ts: now.toISOString(),
-      date: now.toISOString().slice(0, 10),
+      date: getLocalDateStr(now),
       time: now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       userId: currentUser.id,
       userName: currentUser.name,
@@ -545,6 +545,16 @@ function AppContent() {
   const orgSettingsHook = useOrgSettings(!!fbUser && !!currentUser && !!auth.currentUser);
   const { orgSettings, saveSettings, applyTemplate } = orgSettingsHook;
 
+  useEffect(() => {
+    useAppStore.getState().setOrgSettings(orgSettings);
+    if (orgSettings?.accentPreset) {
+      useUIStore.getState().setAccentPreset(orgSettings.accentPreset);
+    }
+    if (orgSettings?.companyName) {
+      document.title = `${orgSettings.companyName} - Project Tracking Console`;
+    }
+  }, [orgSettings]);
+
   // Setup sub-hooks and project contexts
   const projectsHook = useProjects(logActivity, verifyMarkChanged, setDeleteConfirm, masterData.ensureEntry, bomTemplates);
   const { projects, setProjects } = projectsHook;
@@ -605,18 +615,12 @@ function AppContent() {
   };
 
   const handleBulkUpdateEmployees = async (ids: string[], updates: Partial<Employee>) => {
-    let updatedList: Employee[] = [];
-    setEmployees(prev => {
-      const next = prev.map(e => {
-        if (ids.includes(e.id)) {
-          const updated = { ...e, ...updates };
-          updatedList.push(updated);
-          return updated;
-        }
-        return e;
-      });
-      return next;
-    });
+    const idSet = new Set(ids);
+    const updatedList: Employee[] = employees
+      .filter(e => idSet.has(e.id))
+      .map(e => ({ ...e, ...updates }));
+
+    setEmployees(prev => prev.map(e => idSet.has(e.id) ? { ...e, ...updates } : e));
 
     if (updatedList.length > 0) {
       await saveBatch('employees', updatedList);
@@ -630,6 +634,22 @@ function AppContent() {
 
   const timesheetsHook = useTimesheets(verifyMarkChanged, setDeleteConfirm);
   const { timesheets, setTimesheets } = timesheetsHook;
+
+  // Global quick-action event listeners (e.g. from Command Palette)
+  useEffect(() => {
+    const onOpenBulkTimesheet = () => {
+      timesheetsHook.openTimesheetBulkAdd();
+    };
+    const onOpenNewProject = () => {
+      projectsHook.openAddProject();
+    };
+    window.addEventListener('open-bulk-timesheet', onOpenBulkTimesheet);
+    window.addEventListener('open-new-project', onOpenNewProject);
+    return () => {
+      window.removeEventListener('open-bulk-timesheet', onOpenBulkTimesheet);
+      window.removeEventListener('open-new-project', onOpenNewProject);
+    };
+  }, [timesheetsHook.openTimesheetBulkAdd, projectsHook.openAddProject]);
 
   // QR Deep Link State & Handlers
   const [qrProjectId, setQrProjectId] = useState<string | null>(null);
@@ -691,7 +711,7 @@ function AppContent() {
   }, [currentUser, projects]);
 
   const handleSaveTimesheetEntry = async (entry: Partial<TimesheetEntry>) => {
-    const today = entry.date || new Date().toISOString().slice(0, 10);
+    const today = entry.date || getLocalDateStr();
     const targetWo = (entry.workOrder || '').trim().toLowerCase();
     const targetTaskId = (entry.taskId || '').trim();
 
@@ -757,18 +777,18 @@ function AppContent() {
         // Only run check and write seeding if we are online and database is directly reachable
         if (isOnline) {
           const initDocRef = doc(db, 'system_config', 'status');
-          let initDocSnap;
+          let initDocSnap: any = null;
           try {
             initDocSnap = await getDoc(initDocRef);
           } catch (error) {
-            handleFirestoreError(error, OperationType.GET, 'system_config/status');
+            console.warn('Could not read system_config/status:', error);
           }
 
-          isSeeded = initDocSnap && initDocSnap.exists() && initDocSnap.data()?.seeded;
+          isSeeded = Boolean(initDocSnap && initDocSnap.exists() && initDocSnap.data()?.seeded);
 
           if (!active) return;
 
-          if (!isSeeded) {
+          if (!isSeeded && currentUser.role === 'admin') {
             const defUsers = await DEFAULT_USERS();
             const seedPromises = [
               ...DEFAULT_PROJECTS.map(item => setDoc(doc(db, 'projects', item.id), item)),
@@ -924,7 +944,9 @@ function AppContent() {
             allowedFeatures: match.allowedFeatures || []
           };
           setCurrentUser(updated);
-          sessionStorage.setItem('w2proj_session_v1', JSON.stringify(updated));
+          try {
+            sessionStorage.setItem('w2proj_session_v1', JSON.stringify(updated));
+          } catch {}
 
           // Also update the /users/{firebaseUser.uid} mapping in Firestore in real time if online and authenticated
           const isOnline = typeof window !== 'undefined' ? window.navigator.onLine : true;
@@ -943,7 +965,7 @@ function AppContent() {
 
   // Handlers for Focus24, Inspections, and WireLogs
   const handleAddProblemReport = async (report: Omit<ProblemReport, 'id' | 'date'>) => {
-    const newReport: ProblemReport = { ...report, id: 'rep_' + uid(), date: new Date().toISOString().slice(0, 10) };
+    const newReport: ProblemReport = { ...report, id: 'rep_' + uid(), date: getLocalDateStr() };
     setProblemReports(prev => [newReport, ...prev]);
     verifyMarkChanged();
     logActivity('task_add', `Reported floor impediment: ${report.category}`, report.projectId, report.projectName, undefined, undefined, undefined, undefined, `Department: ${report.assignedPosition}. Desc: ${report.description}`);
@@ -952,32 +974,32 @@ function AppContent() {
   };
 
   const handleUpdateProblemStatus = async (id: string, status: 'Open' | 'Resolved', resolutionNote?: string) => {
-    let updatedReport: ProblemReport | undefined;
-    setProblemReports(prev => prev.map(r => {
-      if (r.id === id) {
-        updatedReport = {
-          ...r,
-          status,
-          resolutionNote: status === 'Resolved' ? resolutionNote : undefined,
-          resolvedAt: status === 'Resolved' ? new Date().toISOString().slice(0, 10) : undefined,
-          resolvedBy: status === 'Resolved' ? (currentUser?.name || 'System') : undefined
-        };
-        return updatedReport;
-      }
-      return r;
-    }));
-    verifyMarkChanged();
-    setProblemReports(current => {
-      const target = current.find(x => x.id === id);
-      if (target) {
-        logActivity('task_toggle', `Changed problem status to ${status}`, target.projectId, target.projectName, undefined, undefined, undefined, undefined, status === 'Resolved' ? `Resolution: ${resolutionNote}` : 'Re-opened case');
-      }
-      return current;
-    });
+    const target = problemReports.find(r => r.id === id);
+    if (!target) return;
 
-    if (updatedReport) {
-      await saveItem('problemReports', updatedReport);
-    }
+    const updatedReport: ProblemReport = {
+      ...target,
+      status,
+      resolutionNote: status === 'Resolved' ? resolutionNote : undefined,
+      resolvedAt: status === 'Resolved' ? getLocalDateStr() : undefined,
+      resolvedBy: status === 'Resolved' ? (currentUser?.name || 'System') : undefined
+    };
+
+    setProblemReports(prev => prev.map(r => (r.id === id ? updatedReport : r)));
+    verifyMarkChanged();
+    logActivity(
+      'task_toggle',
+      `Changed problem status to ${status}`,
+      target.projectId,
+      target.projectName,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      status === 'Resolved' ? `Resolution: ${resolutionNote}` : 'Re-opened case'
+    );
+
+    await saveItem('problemReports', updatedReport);
   };
 
   const handleDeleteProblemReport = async (id: string) => {
@@ -1035,24 +1057,37 @@ function AppContent() {
   };
 
   const handleUpdateInspectionStatus = async (id: string, status: InspectionRequest['status'], comments?: string, assignedInspector?: string, punchList?: string) => {
-    let updatedIns: InspectionRequest | undefined;
-    setInspections(prev => prev.map(ins => {
-      if (ins.id === id) {
-        const isApprove = status === 'Approved';
-        logActivity('assembly_edit', isApprove ? `Approved inspection request ${ins.rfiNo} (${ins.inspectionType})` : `Issued rework punchlist for ${ins.rfiNo} (${ins.inspectionType})`, ins.projectId, ins.projectName, ins.assemblyName, undefined, undefined, undefined, comments);
-        updatedIns = {
-          ...ins, status, comments: comments || ins.comments, assignedInspector: assignedInspector || ins.assignedInspector, punchList: punchList !== undefined ? punchList : ins.punchList,
-          inspectedDate: new Date().toISOString().slice(0, 10), inspectedBy: assignedInspector || currentUser?.name || 'QC Inspector'
-        };
-        return updatedIns;
-      }
-      return ins;
-    }));
-    verifyMarkChanged();
+    const targetIns = inspections.find(ins => ins.id === id);
+    if (!targetIns) return;
 
-    if (updatedIns) {
-      await saveItem('inspections', updatedIns);
-    }
+    const updatedIns: InspectionRequest = {
+      ...targetIns,
+      status,
+      comments: comments || targetIns.comments,
+      assignedInspector: assignedInspector || targetIns.assignedInspector,
+      punchList: punchList !== undefined ? punchList : targetIns.punchList,
+      inspectedDate: getLocalDateStr(),
+      inspectedBy: assignedInspector || currentUser?.name || 'QC Inspector'
+    };
+
+    setInspections(prev => prev.map(ins => (ins.id === id ? updatedIns : ins)));
+    verifyMarkChanged();
+    const isApprove = status === 'Approved';
+    logActivity(
+      'assembly_edit',
+      isApprove
+        ? `Approved inspection request ${targetIns.rfiNo} (${targetIns.inspectionType})`
+        : `Issued rework punchlist for ${targetIns.rfiNo} (${targetIns.inspectionType})`,
+      targetIns.projectId,
+      targetIns.projectName,
+      targetIns.assemblyName,
+      undefined,
+      undefined,
+      undefined,
+      comments
+    );
+
+    await saveItem('inspections', updatedIns);
   };
 
   const handleDeleteInspection = async (id: string) => {
@@ -1136,66 +1171,73 @@ function AppContent() {
     status: 'Draft' | 'Submitted' | 'Approved' | 'Issued' | 'Rejected',
     extra?: { approvedBy?: string; rejectedReason?: string; issuedBy?: string }
   ) => {
-    const now = new Date().toISOString().slice(0, 10);
+    const now = getLocalDateStr();
+    const existingMr = materialRequests.find(r => r.id === id);
+    const alreadyIssued = existingMr?.status === 'Issued';
 
-    // Auto-reduce stock and create consumption log entries when MR is Issued
-    if (status === 'Issued') {
-      const mr = materialRequests.find(r => r.id === id);
-      if (mr) {
-        for (const item of mr.items) {
-          // Reduce stock
-          if (item.materialId && item.materialId !== 'wire') {
-            const mat = materials.find(m => m.id === item.materialId);
-            if (mat) {
-              const qtyToIssue = item.qtyIssued ?? item.qtyRequested;
-              const newStock = Math.max(0, mat.currentStock - qtyToIssue);
-              handleUpdateMaterialStock(mat.id, newStock);
-            }
-          }
+    // Auto-reduce stock and create consumption log entries only on the first transition to Issued
+    if (status === 'Issued' && existingMr && !alreadyIssued) {
+      const stockMap = new Map<string, number>();
+      const modifiedStockIds = new Set<string>();
+      for (const m of materials) {
+        stockMap.set(m.id, m.currentStock);
+      }
 
-          if (item.isWire === true || item.materialId === 'wire') {
-            // FOR WIRE ITEMS (item.isWire === true): create a WireLog
-            const newWireLog: WireLog = {
-              id: 'wl_' + uid(),
-              date: now,
-              welderId: mr.forEmployeeId || mr.requestedById,
-              welderName: mr.forEmployeeName || mr.requestedBy,
-              welderPosition: mr.forEmployeePosition,
-              projectId: mr.projectId,
-              projectName: mr.projectName,
-              assemblyId: mr.assemblyId || '',
-              assemblyName: mr.assemblyName || '',
-              amountKg: item.qtyIssued ?? item.qtyRequested,
-              notes: `Issued from ${mr.mrNo}`,
-            };
-            setWireLogs(prev => [newWireLog, ...prev]);
-            await saveItem('wireLogs', newWireLog);
-          } else {
-            // FOR PPE AND WELDING CONSUMABLE ITEMS (item.isWire !== true): create a consumptionLog WITH employee fields
-            const mat = materials.find(m => m.id === item.materialId);
-            const newLog: MaterialConsumptionLog = {
-              id: 'cl_' + uid(),
-              date: now,
-              materialId: item.materialId,
-              materialName: item.materialName,
-              unit: item.unit,
-              qtyUsed: item.qtyIssued ?? item.qtyRequested,
-              projectId: mr.projectId,
-              projectName: mr.projectName,
-              assemblyId: mr.assemblyId || '',
-              assemblyName: mr.assemblyName || '',
-              employeeId: mr.forEmployeeId || mr.requestedById,
-              employeeName: mr.forEmployeeName || mr.requestedBy,
-              employeePosition: mr.forEmployeePosition,
-              category: (item as any).category || mat?.category || 'Welding Consumable',
-              issuedBy: extra?.issuedBy || currentUser?.name || 'System',
-              mrId: mr.id,
-              mrNo: mr.mrNo,
-              notes: `Auto-issued from MR: ${mr.mrNo}`,
-            };
-            setConsumptionLogs(prev => [newLog, ...prev]);
-            await saveItem('consumptionLogs', newLog);
-          }
+      for (const item of existingMr.items) {
+        const qtyToIssue = item.qtyIssued ?? item.qtyRequested;
+        if (item.materialId && item.materialId !== 'wire' && stockMap.has(item.materialId)) {
+          const curStock = stockMap.get(item.materialId) ?? 0;
+          stockMap.set(item.materialId, Math.max(0, curStock - qtyToIssue));
+          modifiedStockIds.add(item.materialId);
+        }
+
+        if (item.isWire === true || item.materialId === 'wire') {
+          const newWireLog: WireLog = {
+            id: 'wl_' + uid(),
+            date: now,
+            welderId: existingMr.forEmployeeId || existingMr.requestedById,
+            welderName: existingMr.forEmployeeName || existingMr.requestedBy,
+            welderPosition: existingMr.forEmployeePosition,
+            projectId: existingMr.projectId,
+            projectName: existingMr.projectName,
+            assemblyId: existingMr.assemblyId || '',
+            assemblyName: existingMr.assemblyName || '',
+            amountKg: qtyToIssue,
+            notes: `Issued from ${existingMr.mrNo}`,
+          };
+          setWireLogs(prev => [newWireLog, ...prev]);
+          await saveItem('wireLogs', newWireLog);
+        } else {
+          const mat = materials.find(m => m.id === item.materialId);
+          const newLog: MaterialConsumptionLog = {
+            id: 'cl_' + uid(),
+            date: now,
+            materialId: item.materialId,
+            materialName: item.materialName,
+            unit: item.unit,
+            qtyUsed: qtyToIssue,
+            projectId: existingMr.projectId,
+            projectName: existingMr.projectName,
+            assemblyId: existingMr.assemblyId || '',
+            assemblyName: existingMr.assemblyName || '',
+            employeeId: existingMr.forEmployeeId || existingMr.requestedById,
+            employeeName: existingMr.forEmployeeName || existingMr.requestedBy,
+            employeePosition: existingMr.forEmployeePosition,
+            category: (item as any).category || mat?.category || 'Welding Consumable',
+            issuedBy: extra?.issuedBy || currentUser?.name || 'System',
+            mrId: existingMr.id,
+            mrNo: existingMr.mrNo,
+            notes: `Auto-issued from MR: ${existingMr.mrNo}`,
+          };
+          setConsumptionLogs(prev => [newLog, ...prev]);
+          await saveItem('consumptionLogs', newLog);
+        }
+      }
+
+      for (const matId of modifiedStockIds) {
+        const nextStock = stockMap.get(matId);
+        if (nextStock !== undefined) {
+          await handleUpdateMaterialStock(matId, nextStock);
         }
       }
     }
@@ -1209,11 +1251,20 @@ function AppContent() {
         approvedDate: status === 'Approved' ? now : mr.approvedDate,
         rejectedReason: extra?.rejectedReason || mr.rejectedReason,
         issuedBy: extra?.issuedBy || mr.issuedBy,
-        issuedDate: status === 'Issued' ? now : mr.issuedDate,
+        issuedDate: status === 'Issued' ? (mr.issuedDate || now) : mr.issuedDate,
       };
     }));
     verifyMarkChanged();
-    await saveItem('materialRequests', { id, status, ...extra, ...(status === 'Approved' ? { approvedDate: now } : {}), ...(status === 'Issued' ? { issuedDate: now } : {}) });
+    await saveItem(
+      'materialRequests',
+      cleanFirestoreData({
+        id,
+        status,
+        ...extra,
+        ...(status === 'Approved' ? { approvedDate: now } : {}),
+        ...(status === 'Issued' ? { issuedDate: existingMr?.issuedDate || now } : {}),
+      })
+    );
   };
 
   const handleDeleteMaterialRequest = async (id: string) => {
@@ -1225,8 +1276,10 @@ function AppContent() {
   const handleAddConsumptionLog = async (log: Omit<MaterialConsumptionLog, 'id'>) => {
     const newLog: MaterialConsumptionLog = { ...log, id: 'cl_' + uid() };
     setConsumptionLogs(prev => [newLog, ...prev]);
-    // Reduce stock automatically
-    handleUpdateMaterialStock(log.materialId, Math.max(0, (materials.find(m => m.id === log.materialId)?.currentStock || 0) - log.qtyUsed));
+    const targetMat = materials.find(m => m.id === log.materialId);
+    if (targetMat) {
+      await handleUpdateMaterialStock(log.materialId, Math.max(0, targetMat.currentStock - log.qtyUsed));
+    }
     verifyMarkChanged();
     await saveItem('consumptionLogs', newLog);
   };
@@ -1337,23 +1390,15 @@ function AppContent() {
       }
     }
 
-    let finalUpdatedList: MaterialProcessing[] = [];
+    const finalUpdatedList: MaterialProcessing[] = [...createdItems, ...(proj.materialProcessing || [])];
 
-    setProjects(prevProjects => {
-      return prevProjects.map(p => {
-        if (p.id === targetProjectId) {
-          const existingList = p.materialProcessing || [];
-          const combined = [...createdItems, ...existingList];
-          finalUpdatedList = combined;
-          return { ...p, materialProcessing: combined };
-        }
-        return p;
-      });
-    });
-
-    if (finalUpdatedList.length === 0) {
-      finalUpdatedList = [...createdItems, ...(proj.materialProcessing || [])];
-    }
+    setProjects(prevProjects =>
+      prevProjects.map(p =>
+        p.id === targetProjectId
+          ? { ...p, materialProcessing: [...createdItems, ...(p.materialProcessing || [])] }
+          : p
+      )
+    );
 
     try {
       await saveItem('projects', { id: targetProjectId, materialProcessing: finalUpdatedList });
@@ -1853,7 +1898,7 @@ function AppContent() {
     return (
       <div className="min-h-screen bg-base-bg flex flex-col items-center justify-center p-6 space-y-4">
         <div className="h-8 w-8 rounded-full border-2 border-base-accent border-t-transparent animate-spin" />
-        <span className="text-[10px] font-condensed font-bold uppercase tracking-widest text-base-muted animate-pulse">Loading EPC Workspace...</span>
+        <span className="text-[11px] font-condensed font-bold uppercase tracking-widest text-base-muted">Loading EPC Workspace...</span>
       </div>
     );
   }
@@ -1943,7 +1988,7 @@ function AppContent() {
         />
 
         {/* Core Screen Viewport */}
-        <main key={activeTab} className={`flex-1 w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 pb-28 sm:pb-32 page-enter ${activeTab === 'gantt' || activeTab === 'schedule' ? 'max-w-none' : 'max-w-[1600px]'}`}>
+        <main key={activeTab} className={`flex-1 w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 pb-24 md:pb-8 page-enter ${activeTab === 'gantt' || activeTab === 'schedule' ? 'max-w-none' : 'max-w-[1600px]'}`}>
           
           {/* Shop Floor Tablet Banner when activeTab is not shopfloor */}
           {shopFloorMode && activeTab !== 'shopfloor' && (
@@ -2392,12 +2437,6 @@ function AppContent() {
           totalMenuCount={allowedTabs.length}
           currentUser={currentUser}
         />
-
-        {/* Universal Footer Alignment (Desktop only) */}
-        <footer className={`fixed bottom-0 right-0 py-2.5 px-6 border-t border-base-border bg-base-surface text-base-muted text-[10px] font-condensed font-bold uppercase tracking-wider hidden md:flex items-center justify-between z-30 shadow-[0_-1px_3px_rgba(0,0,0,0.05)] transition-[left] duration-200 ease-out ${effectiveSidebarCollapsed ? 'left-16' : 'left-64'}`}>
-          <span>{orgSettings.companyName || 'EPC Control System'} · Project Control Console</span>
-          <span className="text-base-accent font-bold">{lastSavedLabel}</span>
-        </footer>
 
       </div>
 

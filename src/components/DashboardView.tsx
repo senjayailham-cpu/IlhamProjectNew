@@ -545,6 +545,12 @@ export default function DashboardView({
         exchangeRates={exchangeRates}
         monthLabel={monthLabel}
         openSpotlight={openSpotlight}
+        projects={evmsTargetProjects}
+        timesheets={timesheets}
+        wireLogs={wireLogs}
+        consumptionLogs={consumptionLogs}
+        employees={employees}
+        materials={materials}
       />
 
       {/* ZONE 2: HIGH-DENSITY EVMS PORTFOLIO & ASSEMBLY TABLE */}

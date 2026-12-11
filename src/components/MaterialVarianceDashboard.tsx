@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { authFetch } from '../utils/authFetch';
 import {
   ResponsiveContainer,
   BarChart,
@@ -79,8 +80,8 @@ export const MaterialVarianceDashboard: React.FC<MaterialVarianceDashboardProps>
     setIsLoading(true);
     try {
       const [resKpi, resOffcuts] = await Promise.all([
-        fetch('/api/materials/analytics/variance'),
-        fetch('/api/materials/offcuts')
+        authFetch('/api/materials/analytics/variance'),
+        authFetch('/api/materials/offcuts')
       ]);
 
       if (resKpi.ok) {
@@ -110,7 +111,7 @@ export const MaterialVarianceDashboard: React.FC<MaterialVarianceDashboardProps>
         widthMm: String(simWid),
         requiredQty: String(simQty)
       });
-      const res = await fetch(`/api/materials/offcuts/suggest?${params.toString()}`);
+      const res = await authFetch(`/api/materials/offcuts/suggest?${params.toString()}`);
       if (res.ok) {
         const data = await res.json();
         setSuggestions(data.suggestions || []);

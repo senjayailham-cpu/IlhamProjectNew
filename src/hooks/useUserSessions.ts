@@ -1,19 +1,26 @@
 import { useState, useEffect, useCallback } from 'react';
 import { UserSessionLog, UserRoleType } from '../types';
-import { db } from '../services/firebase';
-import { 
-  collection, 
-  doc, 
-  setDoc, 
-  updateDoc, 
-  deleteDoc, 
-  onSnapshot, 
-  query, 
-  orderBy, 
-  limit 
+import { db, auth } from '../services/firebase';
+import { csvSafeCell, getLocalDateStr } from '../utils/helpers';
+import {
+  collection,
+  doc,
+  setDoc,
+  updateDoc,
+  deleteDoc,
+  onSnapshot,
+  query,
+  orderBy,
+  limit
 } from 'firebase/firestore';
 
 const STORAGE_KEY = 'w2proj_user_sessions_v1';
+
+const safeSetStorage = (key: string, val: string) => {
+  try {
+    if (typeof window !== 'undefined') localStorage.setItem(key, val);
+  } catch {}
+};
 
 // Initial sample sessions so the log is never blank on initial load
 const INITIAL_SESSIONS: UserSessionLog[] = [
@@ -127,8 +134,13 @@ export function useUserSessions() {
 
   const [isLoading, setIsLoading] = useState<boolean>(true);
 
-  // Firestore Real-Time Subscription
+  // Firestore Real-Time Subscription (gated behind active Firebase authentication)
   useEffect(() => {
+    if (!auth.currentUser) {
+      setIsLoading(false);
+      return;
+    }
+
     let unsubscribe: () => void = () => {};
     try {
       const q = query(
@@ -153,7 +165,6 @@ export function useUserSessions() {
             // Sort newest first
             list.sort((a, b) => new Date(b.loginTs).getTime() - new Date(a.loginTs).getTime());
 
-            // If fewer than 5, augment with initial fallback
             if (list.length < 5) {
               const existingIds = new Set(list.map(s => s.id));
               for (const init of INITIAL_SESSIONS) {
@@ -164,16 +175,7 @@ export function useUserSessions() {
             }
 
             setSessions(list);
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
-          } else {
-            // If empty in Firestore, seed initial sessions to Firestore
-            INITIAL_SESSIONS.forEach(async (init) => {
-              try {
-                await setDoc(doc(db, 'userSessions', init.id), init, { merge: true });
-              } catch (err) {
-                console.warn('Could not seed initial session:', err);
-              }
-            });
+            safeSetStorage(STORAGE_KEY, JSON.stringify(list));
           }
           setIsLoading(false);
         },
@@ -214,9 +216,8 @@ export function useUserSessions() {
 
     // Update local state and storage immediately
     setSessions((prev) => {
-      // Mark any other active session for this user/session as superseded
       const updated = [newSession, ...prev.filter(s => s.id !== logId)];
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+      safeSetStorage(STORAGE_KEY, JSON.stringify(updated));
       return updated;
     });
 
@@ -270,7 +271,7 @@ export function useUserSessions() {
         }
         return s;
       });
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+      safeSetStorage(STORAGE_KEY, JSON.stringify(updated));
       return updated;
     });
 
@@ -295,7 +296,7 @@ export function useUserSessions() {
   const deleteSessionLog = useCallback(async (id: string) => {
     setSessions((prev) => {
       const filtered = prev.filter(s => s.id !== id);
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(filtered));
+      safeSetStorage(STORAGE_KEY, JSON.stringify(filtered));
       return filtered;
     });
 
@@ -309,9 +310,9 @@ export function useUserSessions() {
   // Clear all session logs
   const clearSessionLogs = useCallback(async () => {
     setSessions([]);
-    localStorage.removeItem(STORAGE_KEY);
-
-    // Optional: Delete batch from Firestore if needed
+    try {
+      if (typeof window !== 'undefined') localStorage.removeItem(STORAGE_KEY);
+    } catch {}
   }, []);
 
   // Export to CSV helper
@@ -339,16 +340,16 @@ export function useUserSessions() {
         : (s.status === 'active' ? 'Active' : '-');
 
       return [
-        `"${s.id}"`,
-        `"${s.userId}"`,
-        `"${s.userName.replace(/"/g, '""')}"`,
-        `"${s.userRole}"`,
-        `"${s.status === 'active' ? 'ONLINE / ACTIVE' : 'LOGGED OUT'}"`,
-        `"${loginFormatted}"`,
-        `"${logoutFormatted}"`,
-        `"${durationStr}"`,
-        `"${(s.deviceInfo || 'Web').replace(/"/g, '""')}"`,
-        `"${s.sessionId}"`
+        csvSafeCell(s.id, true),
+        csvSafeCell(s.userId, true),
+        csvSafeCell(s.userName, true),
+        csvSafeCell(s.userRole, true),
+        csvSafeCell(s.status === 'active' ? 'ONLINE / ACTIVE' : 'LOGGED OUT', true),
+        csvSafeCell(loginFormatted, true),
+        csvSafeCell(logoutFormatted, true),
+        csvSafeCell(durationStr, true),
+        csvSafeCell(s.deviceInfo || 'Web', true),
+        csvSafeCell(s.sessionId, true)
       ];
     });
 
@@ -357,7 +358,7 @@ export function useUserSessions() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.setAttribute('href', url);
-    link.setAttribute('download', `Austin_User_Login_Audit_Logs_${new Date().toISOString().slice(0, 10)}.csv`);
+    link.setAttribute('download', `Austin_User_Login_Audit_Logs_${getLocalDateStr()}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);

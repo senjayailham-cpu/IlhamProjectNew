@@ -848,7 +848,7 @@ export const GanttGrid: React.FC<GanttGridProps> = ({
                   onToggleTaskSelect(row.id, e.shiftKey);
                 }}
                 title="Select task for bulk edit (Shift+Click to select range)"
-                className={`h-3.5 w-3.5 mr-1.5 rounded accent-[#9b1c2e] border-base-border cursor-pointer shrink-0 transition-opacity ${
+                className={`h-3.5 w-3.5 mr-1.5 rounded accent-base-accent border-base-border cursor-pointer shrink-0 transition-opacity ${
                   isTaskChecked || hasAnySelected
                     ? 'opacity-100'
                     : 'opacity-0 group-hover:opacity-100 focus:opacity-100'
@@ -1936,7 +1936,7 @@ export const GanttGrid: React.FC<GanttGridProps> = ({
                 onClick={onToggleSelectAllVisibleTasks}
                 className={`text-[10.5px] font-sans font-semibold px-2 py-0.5 rounded-md border transition-colors cursor-pointer flex items-center gap-1 ${
                   selectedTaskIds && selectedTaskIds.size > 0
-                    ? 'bg-[#9b1c2e]/15 text-[#9b1c2e] dark:text-[#f87171] border-[#9b1c2e]/40 font-bold'
+                    ? 'bg-base-accent-dim text-base-accent border-base-accent/40 font-bold'
                     : 'text-base-muted hover:text-base-text border-base-border/60 bg-base-surface'
                 }`}
                 title="Select all visible tasks for bulk edit"
@@ -1981,7 +1981,7 @@ export const GanttGrid: React.FC<GanttGridProps> = ({
           let bgClass = 'bg-base-surface hover:bg-base-surface2/50';
           if (isTargetHovered) bgClass = 'bg-green-500/20 text-green-800 dark:text-green-300 font-bold border-y-2 border-green-500 z-20';
           else if (hasConflict) bgClass = 'bg-red-500/15 dark:bg-red-950/30 text-red-700 dark:text-red-300 border-l-4 border-l-red-500';
-          else if (isBulkSelected) bgClass = 'bg-[#9b1c2e]/10 border-l-2 border-l-[#9b1c2e]';
+          else if (isBulkSelected) bgClass = 'bg-base-accent-dim ring-1 ring-inset ring-base-accent/40';
           else if (row.level === 0) bgClass = 'bg-base-accent-dim hover:bg-base-accent-dim/80';
           else if (row.level === 1) bgClass = 'bg-base-surface2 hover:bg-base-surface3/50';
           else if (idx % 2 === 1) bgClass = 'bg-base-surface2/30 hover:bg-base-surface2/75';

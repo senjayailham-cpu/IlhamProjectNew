@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { TimesheetEntry } from '../types';
 import { uid } from '../utils';
+import { getLocalDateStr } from '../utils/helpers';
 import { useFirestore } from './useFirestore';
 import { useAppStore } from '../store';
 import { reconcileTimesheetBatch } from '../utils/timesheetHelpers';
@@ -38,7 +39,7 @@ export function useTimesheets(
     });
   };
   const [timesheetDate, setTimesheetDate] = useState<string>(() => {
-    return new Date().toISOString().slice(0, 10);
+    return getLocalDateStr();
   });
   const [timesheetModalOpen, setTimesheetModalOpen] = useState<boolean>(false);
   const [editingTsId, setEditingTsId] = useState<string | null>(null);

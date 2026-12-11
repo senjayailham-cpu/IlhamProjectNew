@@ -246,6 +246,7 @@ export function normalizeOrgSettingsForCompare(s: OrgSettings) {
     companyShortCode: (s.companyShortCode || '').trim(),
     workOrderPrefix: (s.workOrderPrefix || '').trim(),
     defaultShiftHours: s.defaultShiftHours ?? 8,
+    accentPreset: s.accentPreset || 'amber',
     processingStages: (s.processingStages || []).map((st) => ({
       key: (st.key || '').trim(),
       label: (st.label || '').trim(),

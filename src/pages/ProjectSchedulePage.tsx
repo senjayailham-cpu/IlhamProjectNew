@@ -84,7 +84,7 @@ export function ProjectSchedulePage({
               onClick={() => setActiveSubTab('gantt')}
               className={`flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-condensed font-bold uppercase tracking-wide whitespace-nowrap shrink-0 transition-all cursor-pointer ${
                 activeSubTab === 'gantt'
-                  ? 'bg-[#9b1c2e] text-white shadow-xs'
+                  ? 'bg-base-accent text-base-accent-fg shadow-xs'
                   : 'text-base-muted hover:text-base-text hover:bg-base-surface/50'
               }`}
             >
@@ -95,7 +95,7 @@ export function ProjectSchedulePage({
               onClick={() => setActiveSubTab('timeline')}
               className={`flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-condensed font-bold uppercase tracking-wide whitespace-nowrap shrink-0 transition-all cursor-pointer ${
                 activeSubTab === 'timeline'
-                  ? 'bg-[#9b1c2e] text-white shadow-xs'
+                  ? 'bg-base-accent text-base-accent-fg shadow-xs'
                   : 'text-base-muted hover:text-base-text hover:bg-base-surface/50'
               }`}
             >
@@ -113,8 +113,8 @@ export function ProjectSchedulePage({
               <ShieldAlert className={`h-3.5 w-3.5 shrink-0 ${activeSubTab === 'risk' ? 'text-white' : 'text-rose-400'}`} />
               <span>Delay Risk Analysis</span>
               {delaySummary.flaggedCount > 0 && (
-                <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono font-extrabold tabular-nums ${
-                  activeSubTab === 'risk' ? 'bg-white text-rose-700' : 'bg-rose-500 text-white animate-pulse'
+                <span className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-extrabold tabular-nums ${
+                  activeSubTab === 'risk' ? 'bg-white text-rose-700' : 'bg-rose-500 text-white'
                 }`}>
                   {delaySummary.flaggedCount}
                 </span>
@@ -134,7 +134,7 @@ export function ProjectSchedulePage({
 
             <button
               onClick={() => setQrScannerOpen(true)}
-              className="flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-condensed font-bold uppercase tracking-wide whitespace-nowrap shrink-0 transition-all cursor-pointer bg-[#9b1c2e]/10 hover:bg-[#9b1c2e] hover:text-white text-[#9b1c2e] dark:text-[#f87171] border border-[#9b1c2e]/30 shadow-xs"
+              className="flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-condensed font-bold uppercase tracking-wide whitespace-nowrap shrink-0 transition-all cursor-pointer bg-base-accent-dim hover:bg-base-accent hover:text-base-accent-fg text-base-accent border border-base-accent/30 shadow-xs"
               title="Scan workshop fabrication unit QR Traveler Tag"
             >
               <QrCode className="h-3.5 w-3.5 shrink-0" />

@@ -4,13 +4,16 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
     <title>EPC Control System - Project Tracking Console</title>
+    <meta name="description" content="Integrated Engineering, Procurement & Construction (EPC) operations platform for project scheduling, EVMS cost control, shop floor execution, warehouse inventory, and QC inspections." />
+    <meta property="og:title" content="EPC Control System - Project Tracking Console" />
+    <meta property="og:description" content="Integrated Engineering, Procurement & Construction (EPC) operations platform for project scheduling, EVMS cost control, shop floor execution, warehouse inventory, and QC inspections." />
 
     <!-- PWA Manifest -->
     <link rel="manifest" href="/manifest.json" />
 
     <!-- Theme color (browser UI color saat app dibuka) -->
-    <meta name="theme-color" content="#9b1c2e" />
-    <meta name="theme-color" content="#0f1117" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#f1f5f9" />
+    <meta name="theme-color" content="#090d16" media="(prefers-color-scheme: dark)" />
 
     <!-- iOS PWA support -->
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -19,9 +22,9 @@
     <link rel="apple-touch-icon" href="/icon.svg" />
 
     <!-- MS/PWA color -->
-    <meta name="msapplication-TileColor" content="#9b1c2e" />
+    <meta name="msapplication-TileColor" content="#090d16" />
     <script>
-      // Instant dark theme initializer (prevents light flash on load)
+      // Instant dark theme, density, and contrast initializer (prevents flash on load)
       (function() {
         try {
           var stored = localStorage.getItem('theme');
@@ -32,6 +35,12 @@
           } else {
             document.documentElement.classList.remove('dark');
             document.documentElement.style.colorScheme = 'light';
+          }
+          if (localStorage.getItem('epc_density_mode') === 'compact') {
+            document.documentElement.classList.add('density-compact');
+          }
+          if (localStorage.getItem('epc_high_contrast') === 'true') {
+            document.documentElement.classList.add('high-contrast');
           }
         } catch(e) {}
       })();

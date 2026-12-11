@@ -84,7 +84,7 @@ export default function WarehouseConsumablesHub({
             onClick={() => onSubTabChange('materials')}
             className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-condensed font-bold uppercase tracking-wider transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
               subTab === 'materials'
-                ? 'bg-[#9b1c2e] text-white'
+                ? 'bg-base-accent text-base-accent-fg'
                 : 'text-base-muted hover:text-base-text hover:bg-base-surface/60'
             }`}
           >
@@ -93,7 +93,7 @@ export default function WarehouseConsumablesHub({
             {pendingMrCount > 0 && (
               <span
                 className={`font-mono tabular-nums text-[11px] ${
-                  subTab === 'materials' ? 'text-white/90' : 'text-amber-600 dark:text-amber-400'
+                  subTab === 'materials' ? 'opacity-90' : 'text-amber-600 dark:text-amber-400'
                 }`}
               >
                 ({pendingMrCount})
@@ -105,7 +105,7 @@ export default function WarehouseConsumablesHub({
             onClick={() => onSubTabChange('consumable')}
             className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-condensed font-bold uppercase tracking-wider transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
               subTab === 'consumable'
-                ? 'bg-[#9b1c2e] text-white'
+                ? 'bg-base-accent text-base-accent-fg'
                 : 'text-base-muted hover:text-base-text hover:bg-base-surface/60'
             }`}
           >
@@ -117,7 +117,7 @@ export default function WarehouseConsumablesHub({
             onClick={() => onSubTabChange('kpi')}
             className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-condensed font-bold uppercase tracking-wider transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
               subTab === 'kpi'
-                ? 'bg-[#9b1c2e] text-white'
+                ? 'bg-base-accent text-base-accent-fg'
                 : 'text-base-muted hover:text-base-text hover:bg-base-surface/60'
             }`}
           >

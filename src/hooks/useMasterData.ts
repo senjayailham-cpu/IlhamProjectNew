@@ -64,13 +64,16 @@ export function useMasterData(enabled: boolean) {
       (e) => e.category === category && e.normalizedValue === normalizedValue
     );
 
+    const generatedId = existing ? existing.id : 'md_' + uid();
+    const nowIso = new Date().toISOString();
+
     if (existing) {
       const updatedList = entries.map(e =>
         e.id === existing.id
           ? {
               ...e,
               usageCount: (e.usageCount || 0) + 1,
-              lastUsedAt: new Date().toISOString(),
+              lastUsedAt: nowIso,
               ...(gaNumber && gaNumber.trim() && !e.gaNumber ? { gaNumber: gaNumber.trim().toUpperCase() } : {})
             }
           : e
@@ -78,13 +81,13 @@ export function useMasterData(enabled: boolean) {
       setEntries(updatedList);
     } else {
       const tempEntry: MasterDataEntry = {
-        id: 'md_' + uid(),
+        id: generatedId,
         category,
         value: trimmedValue,
         normalizedValue,
         usageCount: 1,
-        createdAt: new Date().toISOString(),
-        lastUsedAt: new Date().toISOString(),
+        createdAt: nowIso,
+        lastUsedAt: nowIso,
         createdBy: auth.currentUser?.displayName || auth.currentUser?.email || 'System',
         ...(gaNumber && gaNumber.trim() ? { gaNumber: gaNumber.trim().toUpperCase() } : {})
       };
@@ -101,23 +104,22 @@ export function useMasterData(enabled: boolean) {
         const docRef = doc(db, 'masterData', existing.id);
         const updates: any = {
           usageCount: (existing.usageCount || 0) + 1,
-          lastUsedAt: new Date().toISOString(),
+          lastUsedAt: nowIso,
         };
         if (gaNumber && gaNumber.trim() && !existing.gaNumber) {
           updates.gaNumber = gaNumber.trim().toUpperCase();
         }
         await updateDoc(docRef, updates);
       } else {
-        const id = 'md_' + uid();
-        const docRef = doc(db, 'masterData', id);
+        const docRef = doc(db, 'masterData', generatedId);
         const newEntry: MasterDataEntry = {
-          id,
+          id: generatedId,
           category,
           value: trimmedValue,
           normalizedValue,
           usageCount: 1,
-          createdAt: new Date().toISOString(),
-          lastUsedAt: new Date().toISOString(),
+          createdAt: nowIso,
+          lastUsedAt: nowIso,
           createdBy: auth.currentUser?.displayName || auth.currentUser?.email || 'System',
         };
         if (gaNumber && gaNumber.trim()) {
@@ -141,7 +143,7 @@ export function useMasterData(enabled: boolean) {
         if (b.usageCount !== a.usageCount) {
           return b.usageCount - a.usageCount;
         }
-        return new Date(b.lastUsedAt).getTime() - new Date(a.lastUsedAt).getTime();
+        return (new Date(b.lastUsedAt).getTime() || 0) - (new Date(a.lastUsedAt).getTime() || 0);
       })
       .slice(0, 8);
   };

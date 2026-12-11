@@ -36,9 +36,8 @@ async function requireAuth(req: express.Request, res: express.Response, next: ex
     next();
   } catch (err: any) {
     console.error("[requireAuth] Token verification failed:", err?.message || err);
-    res.status(401).json({ 
-      error: "Unauthorized: invalid token", 
-      details: err?.message || "Token verification failed on server" 
+    res.status(401).json({
+      error: "Unauthorized: invalid or expired session token"
     });
   }
 }
@@ -52,7 +51,7 @@ const geminiLimiter = rateLimit({
   validate: { xForwardedForHeader: false },
 });
 
-app.use(express.json({ limit: "10mb" }));
+app.use(express.json({ limit: "2mb" }));
 
 // Lazy GoogleGenAI client initialization helper
 function getGeminiClient(): GoogleGenAI {
@@ -88,16 +87,24 @@ app.get("/api/health", (_req, res) => {
   });
 });
 
-// Endpoint: Shop-Floor Material Processing & Offcut Management
-app.use("/api/materials", materialRouter);
+// Endpoint: Shop-Floor Material Processing & Offcut Management (Authentication Required)
+app.use("/api/materials", requireAuth, materialRouter);
 
 // Endpoint: AI Center Chat Q&A
 app.post("/api/gemini/chat", geminiLimiter, requireAuth, async (req, res) => {
   try {
-    const { prompt, context } = req.body;
+    const { prompt, context } = req.body || {};
 
-    if (!prompt) {
+    if (typeof prompt !== "string" || !prompt.trim()) {
       res.status(400).json({ error: "Prompt is required." });
+      return;
+    }
+    if (prompt.length > 8000) {
+      res.status(400).json({ error: "Prompt exceeds maximum allowed length (8000 characters)." });
+      return;
+    }
+    if (context !== undefined && (typeof context !== "object" || context === null || Array.isArray(context))) {
+      res.status(400).json({ error: "Context must be a JSON object." });
       return;
     }
 
@@ -126,8 +133,7 @@ Instructions: Analyze the system context above and give a direct, highly accurat
   } catch (err: any) {
     console.error("Gemini Chat API Error:", err);
     res.status(500).json({
-      error: "Gemini API error",
-      details: err?.message || String(err),
+      error: "Failed to process AI chat request. Please try again later."
     });
   }
 });
@@ -135,10 +141,10 @@ Instructions: Analyze the system context above and give a direct, highly accurat
 // Endpoint: AI Project Risk & Timeline Analysis
 app.post("/api/gemini/analyze-project", geminiLimiter, requireAuth, async (req, res) => {
   try {
-    const { project, timesheets, problemReports, materials } = req.body;
+    const { project, timesheets, problemReports, materials } = req.body || {};
 
-    if (!project) {
-      res.status(400).json({ error: "Project data is required." });
+    if (!project || typeof project !== "object" || Array.isArray(project)) {
+      res.status(400).json({ error: "Valid project data object is required." });
       return;
     }
 
@@ -146,9 +152,9 @@ app.post("/api/gemini/analyze-project", geminiLimiter, requireAuth, async (req, 
 
     const prompt = `Analyze this project for Austin Batam operational risks:
 Project Details: ${JSON.stringify(project)}
-Related Timesheet Logs: ${JSON.stringify(timesheets || [])}
-Open Problem Reports: ${JSON.stringify(problemReports || [])}
-Materials Inventory Status: ${JSON.stringify(materials || [])}
+Related Timesheet Logs: ${JSON.stringify(Array.isArray(timesheets) ? timesheets : [])}
+Open Problem Reports: ${JSON.stringify(Array.isArray(problemReports) ? problemReports : [])}
+Materials Inventory Status: ${JSON.stringify(Array.isArray(materials) ? materials : [])}
 
 Perform an AI Audit covering:
 1. Schedule & Completion Risk Assessment
@@ -169,8 +175,7 @@ Perform an AI Audit covering:
   } catch (err: any) {
     console.error("Gemini Project Audit Error:", err);
     res.status(500).json({
-      error: "Gemini API error",
-      details: err?.message || String(err),
+      error: "Failed to analyze project. Please try again later."
     });
   }
 });
@@ -178,7 +183,15 @@ Perform an AI Audit covering:
 // Endpoint: Executive Site Daily Report AI Generator
 app.post("/api/gemini/generate-report", geminiLimiter, requireAuth, async (req, res) => {
   try {
-    const { date, summaryData } = req.body;
+    const { date, summaryData } = req.body || {};
+    if (date !== undefined && (typeof date !== "string" || date.length > 40)) {
+      res.status(400).json({ error: "Invalid date format." });
+      return;
+    }
+    if (summaryData !== undefined && (typeof summaryData !== "object" || summaryData === null || Array.isArray(summaryData))) {
+      res.status(400).json({ error: "Invalid summaryData payload." });
+      return;
+    }
 
     const ai = getGeminiClient();
 
@@ -205,8 +218,7 @@ Include:
   } catch (err: any) {
     console.error("Gemini Report Generation Error:", err);
     res.status(500).json({
-      error: "Gemini API error",
-      details: err?.message || String(err),
+      error: "Failed to generate report. Please try again later."
     });
   }
 });

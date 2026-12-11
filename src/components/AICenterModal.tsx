@@ -383,12 +383,12 @@ export default function AICenterModal({
       };
 
       const user = getAuth().currentUser;
-      const idToken = user ? await user.getIdToken(true).catch(() => null) : null;
+      const idToken = user ? await user.getIdToken().catch(() => null) : null;
 
       if (idToken) {
         const res = await fetch("/api/gemini/chat", {
           method: "POST",
-          headers: { 
+          headers: {
             "Content-Type": "application/json",
             "Authorization": `Bearer ${idToken}`
           },

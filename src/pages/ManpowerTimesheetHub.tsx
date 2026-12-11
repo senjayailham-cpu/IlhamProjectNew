@@ -48,7 +48,7 @@ export default function ManpowerTimesheetHub({
             onClick={() => onSubTabChange('timesheet')}
             className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-condensed font-bold uppercase tracking-wider transition-all cursor-pointer ${
               subTab === 'timesheet'
-                ? 'bg-[#9b1c2e] text-white shadow-xs'
+                ? 'bg-base-accent text-base-accent-fg shadow-xs'
                 : 'text-base-muted hover:text-base-text hover:bg-base-surface/60'
             }`}
           >
@@ -60,7 +60,7 @@ export default function ManpowerTimesheetHub({
             onClick={() => onSubTabChange('manpower')}
             className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-condensed font-bold uppercase tracking-wider transition-all cursor-pointer ${
               subTab === 'manpower'
-                ? 'bg-[#9b1c2e] text-white shadow-xs'
+                ? 'bg-base-accent text-base-accent-fg shadow-xs'
                 : 'text-base-muted hover:text-base-text hover:bg-base-surface/60'
             }`}
           >

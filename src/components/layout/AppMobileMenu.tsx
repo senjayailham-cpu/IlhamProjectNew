@@ -115,7 +115,7 @@ export function AppMobileMenu({
           </button>
           <BrandLogo variant="mobile" />
           {isOffline && (
-            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-base-danger-dim text-base-danger border border-base-danger/30 text-[9px] font-condensed font-extrabold uppercase tracking-wider shrink-0">
+            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-base-danger-dim text-base-danger border border-base-danger/30 text-[9px] font-condensed font-extrabold uppercase tracking-wider shrink-0">
               <WifiOff className="h-2.5 w-2.5" />
               Offline
             </span>
@@ -151,7 +151,7 @@ export function AppMobileMenu({
             </button>
           )}
           <ThemeToggle />
-          <div className="h-7 w-7 rounded-full bg-[#9b1c2e] text-white flex items-center justify-center font-black text-xs uppercase" title={`${currentUser.name} (${currentUser.role})`}>
+          <div className="h-7 w-7 rounded-lg bg-base-accent text-base-accent-fg flex items-center justify-center font-black text-xs uppercase" title={`${currentUser.name} (${currentUser.role})`}>
             {currentUser.name.slice(0, 2)}
           </div>
         </div>
@@ -215,16 +215,16 @@ export function AppMobileMenu({
                             setActiveTab(t.id);
                             setMobileMenuOpen(false);
                           }}
-                          className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer touch-manipulation min-h-[44px] ${
+                          className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer touch-manipulation min-h-[44px] border ${
                             isTabActive
-                              ? 'bg-base-accent/10 text-base-accent border-l-3 border-base-accent font-black pl-3 shadow-xs'
-                              : 'text-base-muted hover:text-base-text hover:bg-base-surface2 active:bg-base-surface3'
+                              ? 'bg-base-accent-dim text-base-accent border-base-accent/30 font-black'
+                              : 'border-transparent text-base-muted hover:text-base-text hover:bg-base-surface2 active:bg-base-surface3'
                           }`}
                         >
                           <IconComponent className={`h-4.5 w-4.5 shrink-0 ${isTabActive ? 'text-base-accent' : 'text-base-muted'}`} />
                           <span className="flex-1 text-left truncate font-condensed tracking-wide text-sm">{t.label}</span>
                           {badgeCount > 0 && (
-                            <span className={`px-2 py-0.5 rounded-full font-condensed font-black text-[10px] ${badgeBg}`}>
+                            <span className={`px-2 py-0.5 rounded-md font-condensed font-black text-[10px] tabular-nums ${badgeBg}`}>
                               {badgeCount}
                             </span>
                           )}
@@ -238,7 +238,7 @@ export function AppMobileMenu({
 
             <div className="border-t border-base-border p-4 bg-base-surface2/80 shrink-0">
               <div className="flex items-center gap-3 mb-3">
-                <div className="h-9 w-9 rounded-full bg-[#9b1c2e] text-white flex items-center justify-center font-black text-sm uppercase shadow-xs shrink-0">
+                <div className="h-9 w-9 rounded-lg bg-base-accent text-base-accent-fg flex items-center justify-center font-black text-sm uppercase shrink-0">
                   {currentUser.name.slice(0, 2)}
                 </div>
                 <div className="flex-1 min-w-0 leading-tight">

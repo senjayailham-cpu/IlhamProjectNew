@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { TimesheetEntry, Employee, Project, User } from '../types';
 import { fmtHrs, esc } from '../utils/projectUtils';
+import { csvSafeCell, getLocalDateStr } from '../utils/helpers';
 import { 
   Clock, 
   Check, 
@@ -73,7 +74,7 @@ export default function TimesheetView({
   const employees = propEmployees?.length ? propEmployees : storeEmployees;
   const projects = propProjects?.length ? propProjects : storeProjects;
   const currentUser = propUser || storeCurrentUser;
-  const timesheetDate = propTimesheetDate || new Date().toISOString().slice(0, 10);
+  const timesheetDate = propTimesheetDate || getLocalDateStr();
   // Navigation between Daily Log, Project Hours (All Time), and Monthly/Weekly Reporting
   const [activeSegment, setActiveSegment] = useState<'daily' | 'alltime' | 'reporting'>('daily');
   
@@ -95,13 +96,13 @@ export default function TimesheetView({
   }, [timesheetDate, activeSegment]);
 
   const shiftDate = (d: number) => {
-    const dt = new Date(timesheetDate + 'T00:00:00');
+    const dt = new Date(timesheetDate + 'T12:00:00');
     dt.setDate(dt.getDate() + d);
-    setTimesheetDate(dt.toISOString().slice(0, 10));
+    setTimesheetDate(getLocalDateStr(dt));
   };
 
   const jumpToday = () => {
-    setTimesheetDate(new Date().toISOString().slice(0, 10));
+    setTimesheetDate(getLocalDateStr());
   };
 
   const currentDateObj = new Date(timesheetDate + 'T12:00:00');
@@ -111,26 +112,21 @@ export default function TimesheetView({
 
   const handleMonthChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
     const val = parseInt(e.target.value, 10);
-    const d = new Date(curYear, val, 1);
     const maxDays = new Date(curYear, val + 1, 0).getDate();
     const targetDay = Math.min(curDay, maxDays);
-    d.setDate(targetDay);
-    setTimesheetDate(d.toISOString().slice(0, 10));
+    setTimesheetDate(getLocalDateStr(new Date(curYear, val, targetDay)));
   };
 
   const handleDayChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
     const val = parseInt(e.target.value, 10);
-    const d = new Date(curYear, curMonth, val);
-    setTimesheetDate(d.toISOString().slice(0, 10));
+    setTimesheetDate(getLocalDateStr(new Date(curYear, curMonth, val)));
   };
 
   const handleYearChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
     const val = parseInt(e.target.value, 10);
-    const d = new Date(val, curMonth, 1);
     const maxDays = new Date(val, curMonth + 1, 0).getDate();
     const targetDay = Math.min(curDay, maxDays);
-    d.setDate(targetDay);
-    setTimesheetDate(d.toISOString().slice(0, 10));
+    setTimesheetDate(getLocalDateStr(new Date(val, curMonth, targetDay)));
   };
 
   const MONTHS_LIST = [
@@ -380,14 +376,8 @@ export default function TimesheetView({
       ...dataRows
     ];
 
-    const csvContentString = nestedRows.map(row => 
-      row.map(val => {
-        const text = val || '';
-        const escaped = text.replace(/"/g, '""');
-        return escaped.includes(',') || escaped.includes('"') || escaped.includes('\n')
-          ? `"${escaped}"`
-          : escaped;
-      }).join(',')
+    const csvContentString = nestedRows.map(row =>
+      row.map(val => csvSafeCell(val, false)).join(',')
     ).join('\n');
 
     const fileBlob = new Blob([csvContentString], { type: 'text/csv;charset=utf-8;' });
@@ -399,6 +389,7 @@ export default function TimesheetView({
     document.body.appendChild(linkObj);
     linkObj.click();
     document.body.removeChild(linkObj);
+    URL.revokeObjectURL(fileUrl);
   };
 
   // Printer Action handler for PDF prints (hidden iframe, avoids popup blocker / window.open)

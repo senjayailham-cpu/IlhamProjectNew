@@ -3,6 +3,7 @@ import {
   MaterialItem,
   MaterialRequest,
 } from '../types';
+import { csvSafeCell } from './pureHelpers';
 
 export type EffectiveStockType = 'raw_material' | 'processed_part' | 'general';
 export type StockHealth = 'out' | 'low' | 'healthy';
@@ -329,6 +330,5 @@ export function filterConsumableRequests(
 }
 
 export function escapeCsvCell(value: string | number | undefined | null): string {
-  const str = String(value ?? '');
-  return `"${str.replace(/"/g, '""')}"`;
+  return csvSafeCell(value, true);
 }

@@ -154,19 +154,18 @@ export function useEmployees(
   };
 
   const importEmployeesExcel = (rows: Omit<Employee, 'id'>[]) => {
+    const seenNames = new Set(employees.map(x => x.name.toLowerCase()));
     const newItems: Employee[] = [];
-    setEmployees(prev => {
-      const copy = [...prev];
-      rows.forEach(r => {
-        if (!copy.some(x => x.name.toLowerCase() === r.name.toLowerCase())) {
-          const newItem = { id: uid(), ...r };
-          copy.push(newItem);
-          newItems.push(newItem);
-        }
-      });
-      return copy;
+    rows.forEach(r => {
+      const key = r.name.toLowerCase();
+      if (!seenNames.has(key)) {
+        seenNames.add(key);
+        newItems.push({ id: uid(), ...r });
+      }
     });
+
     if (newItems.length > 0) {
+      setEmployees(prev => [...prev, ...newItems]);
       saveBatch('employees', newItems);
     }
     verifyMarkChanged();

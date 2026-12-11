@@ -1,5 +1,5 @@
 import { Project, Assembly, Task, Dependency, BomTemplate, BomItem, MaterialProcessing, ProcessingStageKey } from '../types';
-import { uid } from './helpers';
+import { uid } from './pureHelpers';
 
 export function shiftDate(dateStr: string | undefined, days: number): string | undefined {
   if (!dateStr) return undefined;

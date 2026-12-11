@@ -283,8 +283,8 @@ export default function Focus24View({
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-b border-base-border pb-4">
         <div>
           <h2 className="font-condensed font-extrabold text-2xl uppercase tracking-wider text-base-text flex items-center gap-2">
-            <span className="text-[#9b1c2e]">24 Hours</span> Focus
-            <span className="text-xs font-sans font-bold bg-amber-500/10 text-amber-500 py-1 px-2.5 rounded-full uppercase tracking-wider border border-amber-500/20">
+            <span className="text-base-accent">24 Hours</span> Focus
+            <span className="text-xs font-sans font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400 py-1 px-2 rounded-md uppercase tracking-wider border border-amber-500/20">
               Live Escalation
             </span>
           </h2>
@@ -298,7 +298,7 @@ export default function Focus24View({
           className={`px-4 py-2.5 rounded-lg font-condensed font-extrabold text-xs uppercase tracking-wider shadow-sm flex items-center gap-2 transition-all cursor-pointer ${
             showSubmitForm 
               ? 'bg-base-surface border border-base-border text-base-text hover:bg-base-surface3' 
-              : 'bg-[#9b1c2e] hover:bg-[#b02236] text-white'
+              : 'bg-base-accent hover:bg-base-accent2 text-base-accent-fg'
           }`}
         >
           {showSubmitForm ? (
@@ -322,10 +322,10 @@ export default function Focus24View({
         <div className="bg-base-surface border border-base-border p-4 rounded-xl shadow-card flex items-start justify-between">
           <div className="space-y-1">
             <span className="text-[10px] font-condensed font-bold uppercase tracking-wider text-base-muted">Active Blockers</span>
-            <div className="text-3xl font-condensed font-black text-[#9b1c2e] leading-none">{openCount}</div>
+            <div className="text-3xl font-condensed font-black text-red-600 dark:text-red-400 leading-none">{openCount}</div>
             <p className="text-[10px] text-base-muted2 font-medium">Unresolved floor bugs</p>
           </div>
-          <div className="p-2 rounded-lg bg-red-500/10 text-[#9b1c2e] border border-red-500/15">
+          <div className="p-2 rounded-lg bg-red-500/10 text-red-600 dark:text-red-400 border border-red-500/15">
             <AlertTriangle className="w-5 h-5" />
           </div>
         </div>
@@ -371,11 +371,11 @@ export default function Focus24View({
       {showSubmitForm && (
         <form 
           onSubmit={handleCreateReport} 
-          className="bg-base-surface border-2 border-dashed border-[#9b1c2e]/40 p-5 rounded-xl shadow-elevated grid grid-cols-1 md:grid-cols-2 gap-4 animate-fadeIn"
+          className="bg-base-surface border-2 border-dashed border-base-accent/40 p-5 rounded-xl shadow-elevated grid grid-cols-1 md:grid-cols-2 gap-4 animate-fadeIn"
         >
           <div className="md:col-span-2 pb-2 border-b border-base-border flex justify-between items-center">
             <h3 className="font-condensed font-bold text-sm uppercase tracking-wide text-base-text flex items-center gap-1.5">
-              <span className="p-1 rounded bg-[#9b1c2e]/10 text-[#9b1c2e]"><AlertTriangle className="w-4 h-4" /></span>
+              <span className="p-1 rounded bg-base-accent-dim text-base-accent"><AlertTriangle className="w-4 h-4" /></span>
               Intake Problem Reporter Form
             </h3>
             <span className="text-[10px] text-base-muted uppercase font-bold">Anyone can report — All roles welcome</span>
@@ -384,12 +384,12 @@ export default function Focus24View({
           {/* Category SELECTOR */}
           <div className="flex flex-col gap-1">
             <label className="text-[10px] font-condensed font-bold uppercase tracking-wider text-base-muted2">
-              Problem Category <span className="text-[#9b1c2e]">*</span>
+              Problem Category <span className="text-red-500">*</span>
             </label>
             <select
               value={formCategory}
               onChange={(e) => setFormCategory(e.target.value as any)}
-              className="px-3 py-2 bg-base-surface2 text-base-text border border-base-border rounded-md text-xs font-semibold outline-none focus:border-[#9b1c2e] cursor-pointer"
+              className="px-3 py-2 bg-base-surface2 text-base-text border border-base-border rounded-md text-xs font-semibold outline-none focus:border-base-accent cursor-pointer"
             >
               {availableCategories.map((cat) => (
                 <option key={cat} value={cat}>{cat}</option>
@@ -400,19 +400,19 @@ export default function Focus24View({
           {/* Department Selection */}
           <div className="flex flex-col gap-1">
             <label className="text-[10px] font-condensed font-bold uppercase tracking-wider text-base-muted2">
-              Department <span className="text-[#9b1c2e]">*</span>
+              Department <span className="text-red-500">*</span>
             </label>
             <select
               value={formPosition}
               onChange={(e) => setFormPosition(e.target.value)}
-              className="px-3 py-2 bg-base-surface2 text-base-text border border-base-border rounded-md text-xs font-semibold outline-none focus:border-[#9b1c2e] cursor-pointer"
+              className="px-3 py-2 bg-base-surface2 text-base-text border border-base-border rounded-md text-xs font-semibold outline-none focus:border-base-accent cursor-pointer"
             >
               <option value="">— Select Department —</option>
               {availableDepartments.map((dept) => (
                 <option key={dept} value={dept}>{dept}</option>
               ))}
             </select>
-            {formErrors.position && <span className="text-[10px] text-[#9b1c2e] font-semibold">{formErrors.position}</span>}
+            {formErrors.position && <span className="text-[10px] text-red-600 dark:text-red-400 font-semibold">{formErrors.position}</span>}
           </div>
 
           {/* Associated Project / Work order mapping */}
@@ -423,7 +423,7 @@ export default function Focus24View({
             <select
               value={formProjectId}
               onChange={(e) => setFormProjectId(e.target.value)}
-              className="px-3 py-2 bg-base-surface2 text-base-text border border-base-border rounded-md text-xs font-semibold outline-none focus:border-[#9b1c2e] cursor-pointer"
+              className="px-3 py-2 bg-base-surface2 text-base-text border border-base-border rounded-md text-xs font-semibold outline-none focus:border-base-accent cursor-pointer"
             >
               <option value="">— Globally Applicable (No Single Project) —</option>
               {projects.filter(p => p.status !== 'completed').map((p) => (
@@ -435,31 +435,31 @@ export default function Focus24View({
           {/* Your Name */}
           <div className="flex flex-col gap-1">
             <label className="text-[10px] font-condensed font-bold uppercase tracking-wider text-base-muted2">
-              Your Name / Reported By <span className="text-[#9b1c2e]">*</span>
+              Your Name / Reported By <span className="text-red-500">*</span>
             </label>
             <input
               type="text"
               value={formReporter}
               onChange={(e) => setFormReporter(e.target.value)}
               placeholder="Enter your name"
-              className="px-3 py-2 bg-base-bg text-base-text border border-base-border rounded-md text-xs font-semibold outline-none focus:border-[#9b1c2e]"
+              className="px-3 py-2 bg-base-bg text-base-text border border-base-border rounded-md text-xs font-semibold outline-none focus:border-base-accent"
             />
-            {formErrors.reporter && <span className="text-[10px] text-[#9b1c2e] font-semibold">{formErrors.reporter}</span>}
+            {formErrors.reporter && <span className="text-[10px] text-red-600 dark:text-red-400 font-semibold">{formErrors.reporter}</span>}
           </div>
 
           {/* Description Textarea */}
           <div className="md:col-span-2 flex flex-col gap-1">
             <label className="text-[10px] font-condensed font-bold uppercase tracking-wider text-base-muted2">
-              Full Description of Blocker / Impediment <span className="text-[#9b1c2e]">*</span>
+              Full Description of Blocker / Impediment <span className="text-red-500">*</span>
             </label>
             <textarea
               rows={3}
               value={formDesc}
               onChange={(e) => setFormDesc(e.target.value)}
               placeholder="State clearly what is wrong, which structural member or workbench is affected, and what coordinates. Provide numeric details if applicable."
-              className="px-3 py-2 bg-base-bg text-base-text border border-base-border rounded-md text-xs font-semibold outline-none focus:border-[#9b1c2e]"
+              className="px-3 py-2 bg-base-bg text-base-text border border-base-border rounded-md text-xs font-semibold outline-none focus:border-base-accent"
             />
-            {formErrors.desc && <span className="text-[10px] text-[#9b1c2e] font-semibold">{formErrors.desc}</span>}
+            {formErrors.desc && <span className="text-[10px] text-red-600 dark:text-red-400 font-semibold">{formErrors.desc}</span>}
           </div>
 
           {/* Photo Upload Option */}
@@ -470,7 +470,7 @@ export default function Focus24View({
             <div className="flex flex-col sm:flex-row gap-4 items-stretch sm:items-center">
               {/* Box upload zone */}
               <div 
-                className="flex-1 min-h-[100px] border-2 border-dashed border-base-border hover:border-[#9b1c2e]/65 rounded-xl flex flex-col items-center justify-center p-4 text-center cursor-pointer bg-base-bg/35 transition-all duration-150 select-none"
+                className="flex-1 min-h-[100px] border-2 border-dashed border-base-border hover:border-base-accent/65 rounded-xl flex flex-col items-center justify-center p-4 text-center cursor-pointer bg-base-bg/35 transition-all duration-150 select-none"
                 onClick={() => document.getElementById('photo-upload-input')?.click()}
               >
                 <input 
@@ -543,10 +543,10 @@ export default function Focus24View({
             <button
               type="submit"
               disabled={isUploading}
-              className={`px-5 py-2 text-white rounded-lg text-xs font-condensed font-extrabold uppercase tracking-wider transition-all ${
+              className={`px-5 py-2 rounded-lg text-xs font-condensed font-extrabold uppercase tracking-wider transition-all ${
                 isUploading 
-                  ? 'bg-base-muted cursor-not-allowed animate-pulse' 
-                  : 'bg-[#9b1c2e] hover:bg-[#b02236] cursor-pointer'
+                  ? 'bg-base-muted text-white cursor-not-allowed' 
+                  : 'bg-base-accent hover:bg-base-accent2 text-base-accent-fg cursor-pointer'
               }`}
             >
               {isUploading ? 'Uploading Reference Photo...' : 'Submit Escalation'}
@@ -568,7 +568,7 @@ export default function Focus24View({
             placeholder="Search problems, assignments, text..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-9 pr-3 py-1.5 bg-base-bg border border-base-border rounded-lg text-xs outline-none focus:border-[#9b1c2e] text-base-text font-medium"
+            className="w-full pl-9 pr-3 py-1.5 bg-base-bg border border-base-border rounded-lg text-xs outline-none focus:border-base-accent text-base-text font-medium"
           />
           {searchQuery && (
             <button 
@@ -652,7 +652,7 @@ export default function Focus24View({
               <div
                 key={r.id}
                 className={`border bg-base-surface rounded-xl shadow-card transition-all duration-200 hover:shadow-md relative overflow-hidden ${
-                  !isUnresolved ? 'opacity-85 border-base-border bg-base-surface/50' : `border-l-4 border-l-[#9b1c2e] ${style.bg}`
+                  !isUnresolved ? 'opacity-85 border-base-border bg-base-surface/50' : `border-base-accent/40 ${style.bg}`
                 }`}
               >
                 <div className="p-4 sm:p-5 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
@@ -661,7 +661,7 @@ export default function Focus24View({
                     
                     <div className="flex items-center gap-2 flex-wrap">
                       {/* Category Badge */}
-                      <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-condensed font-black uppercase tracking-wider flex items-center gap-1 ${style.accent}`}>
+                      <span className={`px-2 py-0.5 rounded-md text-[10px] font-condensed font-black uppercase tracking-wider flex items-center gap-1 ${style.accent}`}>
                         <CatIcon className="w-3.5 h-3.5" />
                         <span>{r.category}</span>
                       </span>
@@ -670,7 +670,7 @@ export default function Focus24View({
                       {r.projectId && (
                         <button
                           onClick={() => openSpotlight?.(r.projectId!)}
-                          className="px-2.5 py-0.5 rounded-full text-[10px] font-condensed font-extrabold uppercase bg-base-blue-dim text-base-blue border border-base-blue/20 hover:bg-base-blue hover:text-white transition-colors cursor-pointer flex items-center gap-1"
+                          className="px-2 py-0.5 rounded-md text-[10px] font-condensed font-extrabold uppercase bg-base-blue-dim text-base-blue border border-base-blue/20 hover:bg-base-blue hover:text-white transition-colors cursor-pointer flex items-center gap-1"
                           title="Click to inspect project spotlight"
                         >
                           <Briefcase className="w-3 h-3" />
@@ -703,7 +703,7 @@ export default function Focus24View({
                     {r.photo && (
                       <div className="my-3 max-w-[280px] sm:max-w-xs">
                         <div 
-                          className="relative group overflow-hidden rounded-lg border border-base-border/70 hover:border-[#9b1c2e]/40 shadow-xs bg-base-surface cursor-zoom-in transition-all duration-200"
+                          className="relative group overflow-hidden rounded-lg border border-base-border/70 hover:border-base-accent/40 shadow-xs bg-base-surface cursor-zoom-in transition-all duration-200"
                           onClick={() => setZoomedPhoto(r.photo || null)}
                           title="Click to view enlarged reference photo"
                         >
@@ -735,7 +735,7 @@ export default function Focus24View({
                       
                       <div className="flex items-center gap-1.5 flex-wrap">
                         <span className="text-base-muted text-[10px] uppercase font-condensed font-bold">Department:</span>
-                        <span className="bg-[#9b1c2e]/10 text-[#9b1c2e] dark:text-red-400 dark:bg-red-950/30 px-1.5 py-0.5 rounded text-[11px] font-condensed font-extrabold uppercase tracking-wide">
+                        <span className="bg-base-accent-dim text-base-accent px-1.5 py-0.5 rounded text-[11px] font-condensed font-extrabold uppercase tracking-wide">
                           {r.assignedPosition}
                         </span>
                       </div>
@@ -842,7 +842,7 @@ export default function Focus24View({
                             }
                           });
                         }}
-                        className="p-2 text-base-muted hover:text-[#9b1c2e] hover:bg-red-500/10 rounded-lg transition-colors cursor-pointer"
+                        className="p-2 text-base-muted hover:text-red-600 dark:hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors cursor-pointer"
                         title="Delete reported issue"
                       >
                         <Trash2 className="w-4 h-4" />
@@ -869,7 +869,7 @@ export default function Focus24View({
           >
             <div className="bg-base-surface border-b border-base-border p-3.5 flex justify-between items-center">
               <span className="text-xs font-condensed font-extrabold uppercase tracking-wider text-base-text flex items-center gap-1.5">
-                <Image className="w-4 h-4 text-[#9b1c2e]" />
+                <Image className="w-4 h-4 text-base-accent" />
                 Escalation Reference Panel
               </span>
               <button 

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useAuth } from '../hooks/useAuth';
-import { Lock, User, KeyRound, Eye, EyeOff, Loader2, AlertTriangle, X } from 'lucide-react';
+import { useUIStore } from '../store';
+import { Lock, User, KeyRound, Eye, EyeOff, Loader2, AlertTriangle, X, Sun, Moon, Contrast } from 'lucide-react';
 import BrandLogo from '../components/common/BrandLogo';
 
 export function LoginPage() {
@@ -12,6 +13,11 @@ export function LoginPage() {
     loginError,
     handleLoginSubmit
   } = useAuth();
+
+  const isDark = useUIStore((s) => s.isDark);
+  const toggleTheme = useUIStore((s) => s.toggleTheme);
+  const highContrast = useUIStore((s) => s.highContrast);
+  const toggleHighContrast = useUIStore((s) => s.toggleHighContrast);
 
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -35,19 +41,42 @@ export function LoginPage() {
 
   return (
     <div className="fixed inset-0 flex items-center justify-center p-4 overflow-y-auto z-50 animate-fade-in bg-base-bg">
+      {/* Top-Right Display Utilities */}
+      <div className="fixed top-4 right-4 z-20 flex items-center gap-2">
+        <button
+          type="button"
+          onClick={toggleHighContrast}
+          aria-pressed={highContrast}
+          title={highContrast ? 'Disable High-Contrast Mode' : 'Enable High-Contrast Shop Floor Mode'}
+          className={`flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-semibold transition-colors cursor-pointer ${
+            highContrast
+              ? 'bg-base-accent text-base-accent-fg border-base-accent'
+              : 'bg-base-surface hover:bg-base-surface2 border-base-border text-base-muted hover:text-base-text'
+          }`}
+        >
+          <Contrast className="h-3.5 w-3.5" />
+          <span className="hidden sm:inline">High Contrast</span>
+        </button>
+        <button
+          type="button"
+          onClick={toggleTheme}
+          aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
+          title={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
+          className="p-2 rounded-xl bg-base-surface hover:bg-base-surface2 border border-base-border text-base-muted hover:text-base-text transition-colors cursor-pointer"
+        >
+          {isDark ? <Sun className="h-4 w-4 text-base-accent" /> : <Moon className="h-4 w-4 text-base-accent" />}
+        </button>
+      </div>
 
-      <div className="bg-base-surface/95 dark:bg-base-surface/90 backdrop-blur-xl shadow-2xl border border-white/20 dark:border-base-border2 p-8 rounded-2xl w-full max-w-md flex flex-col space-y-6 animate-in zoom-in-95 ease-out duration-150 relative overflow-hidden z-10">
-        
-        {/* Corner Ornament */}
-        <div className="absolute top-0 right-0 w-24 h-24 pointer-events-none select-none overflow-hidden rounded-tr-2xl">
-          <div className="absolute -top-8 -right-8 w-24 h-24 rounded-full bg-[#9b1c2e]/6 dark:bg-[#9b1c2e]/10" />
-        </div>
+      <div className="bg-base-surface border border-base-border2 shadow-modal p-7 sm:p-8 rounded-2xl w-full max-w-md flex flex-col space-y-6 animate-in zoom-in-95 ease-out duration-150 relative z-10">
+        {/* Top Accent Structural Bar */}
+        <div className="h-1 w-16 mx-auto rounded bg-base-accent" />
 
         {/* Logo & Identity banner */}
         <BrandLogo variant="login" />
 
         {/* Thin Divider */}
-        <div className="border-t border-base-border/40" />
+        <div className="border-t border-base-border" />
 
         {/* Universal Error display */}
         {loginError && (
@@ -58,8 +87,8 @@ export function LoginPage() {
 
         {/* Core Interactive Portal Login Form */}
         <form onSubmit={onSubmit} className="space-y-4">
-          <div className="space-y-1">
-            <label htmlFor="login-user-id" className="text-[10px] font-condensed font-bold uppercase tracking-wider text-base-muted2">
+          <div className="space-y-1.5">
+            <label htmlFor="login-user-id" className="text-[10px] font-condensed font-bold uppercase tracking-wider text-base-muted2 block">
               User ID
             </label>
             <div className="relative">
@@ -91,7 +120,7 @@ export function LoginPage() {
             </div>
           </div>
 
-          <div className="space-y-1">
+          <div className="space-y-1.5">
             <div className="flex items-center justify-between">
               <label htmlFor="login-password" className="text-[10px] font-condensed font-bold uppercase tracking-wider text-base-muted2">
                 Password
@@ -135,7 +164,7 @@ export function LoginPage() {
             id="login-submit-btn"
             type="submit"
             disabled={isSubmitting}
-            className="w-full py-2.5 bg-base-accent hover:bg-base-accent2 disabled:opacity-70 disabled:cursor-not-allowed text-white font-condensed font-bold text-sm tracking-wider uppercase rounded-xl transition-all cursor-pointer flex items-center justify-center gap-2 mt-2 shadow-xs"
+            className="w-full py-2.5 bg-base-accent hover:bg-base-accent2 disabled:opacity-70 disabled:cursor-not-allowed text-base-accent-fg font-condensed font-bold text-sm tracking-wider uppercase rounded-xl transition-all cursor-pointer flex items-center justify-center gap-2 mt-2"
           >
             {isSubmitting ? (
               <>

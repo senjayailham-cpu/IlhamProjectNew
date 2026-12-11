@@ -1,10 +1,10 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { User } from '../types';
 import { DEFAULT_USERS } from '../mockData';
-import { db, auth, signOut, signInWithEmailAndPassword, createUserWithEmailAndPassword, signInAnonymously, firebaseConfig } from '../services/firebase';
-import { onAuthStateChanged, updatePassword } from 'firebase/auth';
+import { db, auth, signOut, signInWithEmailAndPassword, createUserWithEmailAndPassword, firebaseConfig } from '../services/firebase';
+import { EmailAuthProvider, onAuthStateChanged, reauthenticateWithCredential, updatePassword } from 'firebase/auth';
 import { doc, getDoc, setDoc, updateDoc, onSnapshot } from 'firebase/firestore';
-import { sha256, cleanFirestoreData, handleFirestoreError, OperationType } from '../utils/helpers';
+import { sha256, cleanFirestoreData, handleFirestoreError, OperationType, getLocalDateStr, isAustinEmailDomain } from '../utils/helpers';
 import { showToast } from '../components/Toast';
 
 interface AuthContextType {
@@ -82,32 +82,50 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // Parse session on mount
   useEffect(() => {
     const initializeSessionAndUsers = async () => {
-      const sess = sessionStorage.getItem('w2proj_session_v1');
-      if (sess) {
-        const parsed = JSON.parse(sess);
-        if (!(parsed.id.startsWith('google-') || parsed.id.length > 20)) {
-          setCurrentUser(parsed);
-        }
-      }
-
-      let loadedUsers = localStorage.getItem('w2proj_users_v1');
-      const defaults = await DEFAULT_USERS();
-      if (!loadedUsers) {
-        localStorage.setItem('w2proj_users_v1', JSON.stringify(defaults));
-        setUsers(defaults);
-      } else {
-        const parsedUsers = JSON.parse(loadedUsers);
-        let updated = false;
-        for (const defU of defaults) {
-          if (!parsedUsers.some((u: any) => u.id === defU.id)) {
-            parsedUsers.push(defU);
-            updated = true;
+      try {
+        const sess = sessionStorage.getItem('w2proj_session_v1');
+        if (sess) {
+          const parsed = JSON.parse(sess);
+          if (parsed && parsed.id && !(parsed.id.startsWith('google-') || parsed.id.length > 20)) {
+            setCurrentUser(parsed);
           }
         }
-        if (updated) {
-          localStorage.setItem('w2proj_users_v1', JSON.stringify(parsedUsers));
+      } catch (e) {
+        console.warn('Corrupted session cache ignored:', e);
+        try { sessionStorage.removeItem('w2proj_session_v1'); } catch {}
+      }
+
+      const defaults = await DEFAULT_USERS();
+      try {
+        const loadedUsers = localStorage.getItem('w2proj_users_v1');
+        if (!loadedUsers) {
+          try {
+            localStorage.setItem('w2proj_users_v1', JSON.stringify(defaults));
+          } catch {}
+          setUsers(defaults);
+        } else {
+          const parsedUsers = JSON.parse(loadedUsers);
+          if (!Array.isArray(parsedUsers)) {
+            setUsers(defaults);
+            return;
+          }
+          let updated = false;
+          for (const defU of defaults) {
+            if (!parsedUsers.some((u: any) => u.id === defU.id)) {
+              parsedUsers.push(defU);
+              updated = true;
+            }
+          }
+          if (updated) {
+            try {
+              localStorage.setItem('w2proj_users_v1', JSON.stringify(parsedUsers));
+            } catch {}
+          }
+          setUsers(parsedUsers);
         }
-        setUsers(parsedUsers);
+      } catch (e) {
+        console.warn('Corrupted users cache reset to defaults:', e);
+        setUsers(defaults);
       }
     };
 
@@ -120,12 +138,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setFbUser(firebaseUser || null);
 
       if (firebaseUser?.isAnonymous) {
-        const sess = sessionStorage.getItem('w2proj_session_v1');
-        if (sess) {
-          setCurrentUser(JSON.parse(sess));
-        } else {
-          setCurrentUser(null);
-        }
+        try {
+          await signOut(auth);
+        } catch {}
+        setCurrentUser(null);
+        setFbUser(null);
         return;
       }
 
@@ -147,7 +164,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
         try {
           const emailPrefix = firebaseUser.email ? firebaseUser.email.split('@')[0].toLowerCase() : '';
-          const isAppletEmailDomain = firebaseUser.email ? (firebaseUser.email.endsWith('@austinbatam.xyz') || firebaseUser.email.includes('.austinbatam.xyz')) : false;
+          const isAppletEmailDomain = isAustinEmailDomain(firebaseUser.email);
           const isDev = firebaseUser.email === 'senjayailham@gmail.com' ||
             firebaseUser.uid === 'psToBehuTudgpMsgg5xT3h63H6C3' ||
             (isAppletEmailDomain && ['ilhamsenjaya', 'irwanr', 'admin'].includes(emailPrefix));
@@ -202,7 +219,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               }
             }
           } else {
-            const defaultRole = isDev ? 'admin' : 'coordinator';
+            const defaultRole = isDev ? 'admin' : 'viewer';
             const defaultName = firebaseUser.displayName || (isDev ? 'Senjaya Ilham' : portalId || 'Team Member');
             
             const session: User = {
@@ -244,7 +261,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         } catch (err) {
           console.error("Firestore loading user profile error:", err);
           const emailPrefix = firebaseUser.email ? firebaseUser.email.split('@')[0].toLowerCase() : '';
-          const isAppletEmailDomain = firebaseUser.email ? (firebaseUser.email.endsWith('@austinbatam.xyz') || firebaseUser.email.includes('.austinbatam.xyz')) : false;
+          const isAppletEmailDomain = isAustinEmailDomain(firebaseUser.email);
           const isDev = firebaseUser.email === 'senjayailham@gmail.com' ||
             firebaseUser.uid === 'psToBehuTudgpMsgg5xT3h63H6C3' ||
             (isAppletEmailDomain && ['ilhamsenjaya', 'irwanr', 'admin'].includes(emailPrefix));
@@ -254,7 +271,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           const session: User = {
             id: portalId,
             name: firebaseUser.displayName || portalId || 'Team Member',
-            role: isDev ? 'admin' : 'coordinator',
+            role: isDev ? 'admin' : 'viewer',
             allowedFeatures: undefined,
             allowedPermissions: {}
           };
@@ -327,95 +344,58 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       testUser = foundDef;
     }
 
-    // If not found in local browser storage or defaults, seamlessly query Firestore cloud!
-    if (!testUser) {
-      try {
-        const cloudUserDoc = await getDoc(doc(db, 'users', targetId));
-        if (cloudUserDoc.exists()) {
-          const cloudData = cloudUserDoc.data() as User;
-          testUser = cloudData;
-          setUsers(prev => {
-            if (prev.some(u => u.id === cloudData.id)) return prev;
-            const next = [...prev, cloudData];
-            try {
-              localStorage.setItem('w2proj_users_v1', JSON.stringify(next));
-            } catch (e) {}
-            return next;
-          });
-        }
-      } catch (cloudErr) {
-        console.warn("Could not query user directly from Firestore cloud during login:", cloudErr);
-      }
-    }
-
-    if (!testUser) {
-      setLoginError('User ID not found or registered.');
-      return;
-    }
-
-    // Set transition flag to prevent Premature Signout inside onAuthStateChanged listener
+    // Set transition flag to prevent premature signout inside onAuthStateChanged listener
     sessionStorage.setItem('w2proj_logging_in', 'true');
 
     try {
-      // Determine credentials for Firebase Auth
       const dbId = (firebaseConfig && firebaseConfig.firestoreDatabaseId) ? firebaseConfig.firestoreDatabaseId.toLowerCase() : 'default';
       const email = `${targetId.toLowerCase()}@${dbId}.austinbatam.xyz`;
       const firebasePass = loginPass.length >= 6 ? loginPass : `${loginPass}_austin`;
+      const isOnline = typeof window !== 'undefined' ? window.navigator.onLine : true;
 
-      // Attempt Firebase Auth sign-in first to establish authenticated session
+      // Attempt Firebase Auth sign-in first (no unauthenticated Firestore read required)
       let authenticated = false;
-      try {
-        await signInWithEmailAndPassword(auth, email, firebasePass);
-        authenticated = true;
-        console.log("Successfully authenticated with Firebase Auth.");
-      } catch (authErr: any) {
-        console.warn("Firebase Auth sign-in failed, checking auto-healing:", authErr.code);
-        
-        // If the user doesn't exist in Firebase Auth yet, but their password matches
-        // a valid registered user (default OR custom user created via Users & Access),
-        // register them on the fly. This ensures ANY registered user — not just the
-        // hardcoded default accounts — gets their Firebase Auth account created
-        // automatically on their very first login attempt.
-        const hash = await sha256(loginPass);
-        const validUserMatch = testUser && hash === testUser.passHash;
-        if (validUserMatch) {
-          if (authErr.code === 'auth/user-not-found' || authErr.code === 'auth/invalid-credential') {
+      let offlineAuthorized = false;
+
+      if (isOnline) {
+        try {
+          await signInWithEmailAndPassword(auth, email, firebasePass);
+          authenticated = true;
+        } catch (authErr: any) {
+          // Auto-provision Firebase Auth ONLY on first login for verified default/local users
+          const hash = await sha256(loginPass);
+          const validUserMatch = !!(testUser && hash === testUser.passHash);
+          if (validUserMatch && (authErr?.code === 'auth/user-not-found' || authErr?.code === 'auth/invalid-credential')) {
             try {
               await createUserWithEmailAndPassword(auth, email, firebasePass);
               authenticated = true;
-              console.log("Successfully auto-healed and registered new Firebase Auth user.");
-            } catch (regErr) {
-              console.warn("Could not register on-the-fly Firebase user:", regErr);
+            } catch (regErr: any) {
+              if (regErr?.code === 'auth/email-already-in-use') {
+                // Account already exists in Firebase Auth: password was genuinely wrong
+                setLoginError('Incorrect password value entered.');
+                return;
+              }
+              console.warn('Could not register on-the-fly Firebase user:', regErr);
             }
           }
         }
-      }
-
-      // If still not authenticated, we try standard credential check as a fallback
-      if (!authenticated) {
+      } else {
+        // Explicit offline-only fallback when device has no network
         const hash = await sha256(loginPass);
-        if (hash !== testUser.passHash) {
-          setLoginError('Incorrect password value entered.');
-          return;
-        }
-        
-        // If password is correct but Firebase Auth failed, login anonymously as backup
-        try {
-          await signInAnonymously(auth);
-          authenticated = true;
-          console.log("Authenticated anonymously as backup.");
-        } catch (anonErr) {
-          console.warn("Could not complete backup anonymous login:", anonErr);
+        if (testUser && hash === testUser.passHash) {
+          offlineAuthorized = true;
         }
       }
 
-      // Now that we are signed in, we can fetch/write the master user profile from Firestore without permission issues!
+      if (!authenticated && !offlineAuthorized) {
+        setLoginError(testUser ? 'Incorrect password value entered.' : 'Invalid User ID or password.');
+        return;
+      }
+
+      // Now that we are authenticated (when online), safely fetch/hydrate the user profile
       const docRef = doc(db, 'users', targetId);
       let docSnap;
-      const isOnline = typeof window !== 'undefined' ? window.navigator.onLine : true;
-
-      // Ensure we are fully authenticated and online before querying or seeding
-      const isFullyAuth = authenticated && auth.currentUser;
+      const isFullyAuth = authenticated && !!auth.currentUser;
 
       if (isFullyAuth && isOnline) {
         try {
@@ -424,9 +404,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           console.warn("Could not get user document from Firestore:", getErr);
         }
 
-        // If document doesn't exist in Firestore, seed it from default
         if ((!docSnap || !docSnap.exists()) && foundDef) {
-          console.log(`Self-healing login check: Seeding default user doc "${targetId}" directly to Firestore.`);
           try {
             await setDoc(docRef, cleanFirestoreData(foundDef));
             docSnap = await getDoc(docRef);
@@ -434,37 +412,60 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             console.warn("Could not write missing default user during login:", writeErr);
           }
         }
-      } else {
-        console.warn("Firestore fetch/write skipped: User is not fully authenticated or device is offline.");
       }
 
       if (docSnap && docSnap.exists()) {
         testUser = docSnap.data() as User;
+      } else if (!testUser && auth.currentUser) {
+        const emailPrefix = auth.currentUser.email ? auth.currentUser.email.split('@')[0].toLowerCase() : targetId;
+        testUser = {
+          id: emailPrefix,
+          name: auth.currentUser.displayName || emailPrefix,
+          role: 'viewer',
+          passHash: '',
+          allowedPermissions: {},
+        };
       }
 
-      // Always cache this active user on this device for offline/subsequent fast logins
+      if (!testUser) {
+        setLoginError('User profile could not be loaded.');
+        return;
+      }
+
       setUsers(prev => {
         const exists = prev.some(u => u.id === testUser!.id);
         const next = exists ? prev.map(u => u.id === testUser!.id ? testUser! : u) : [...prev, testUser!];
         try {
           localStorage.setItem('w2proj_users_v1', JSON.stringify(next));
-        } catch (e) {}
+        } catch {}
         return next;
       });
 
       const nextSessionId = Math.random().toString(36).substring(2) + Date.now();
       sessionStorage.setItem('w2proj_active_session_id', nextSessionId);
 
-      const session: User = { 
-        id: testUser.id, 
-        name: testUser.name, 
+      // Persist currentSessionId to Firestore BEFORE updating currentUser so the onSnapshot listener doesn't race with stale serverSessionId
+      if (isFullyAuth && isOnline) {
+        try {
+          await updateDoc(doc(db, 'users', testUser.id), {
+            currentSessionId: nextSessionId,
+            uid: auth.currentUser?.uid || null
+          });
+        } catch (saveErr) {
+          console.warn("Could not save currentSessionId on master profile:", saveErr);
+        }
+      }
+
+      const session: User = {
+        id: testUser.id,
+        name: testUser.name,
         role: testUser.role,
         allowedFeatures: (testUser.allowedFeatures && Array.isArray(testUser.allowedFeatures) && testUser.allowedFeatures.length > 0) ? testUser.allowedFeatures : undefined,
         allowedPermissions: testUser.allowedPermissions || {},
         currentSessionId: nextSessionId
       };
-      setCurrentUser(session);
       sessionStorage.setItem('w2proj_session_v1', JSON.stringify(session));
+      setCurrentUser(session);
 
       // Record Login Audit Log
       const nowIso = new Date().toISOString();
@@ -487,33 +488,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         durationMinutes: null
       };
 
-      // Persist the currentSessionId directly into the user master document in Firestore
       if (isFullyAuth && isOnline) {
-        try {
-          const userDocRef = doc(db, 'users', testUser.id);
-          await updateDoc(userDocRef, {
-            currentSessionId: nextSessionId,
-            uid: auth.currentUser?.uid || null
-          });
-        } catch (saveErr) {
-          console.warn("Could not save currentSessionId on master profile:", saveErr);
-        }
-
-        // Store login session in Firestore
         try {
           await setDoc(doc(db, 'userSessions', logId), cleanFirestoreData(sessionLogRecord), { merge: true });
         } catch (sessErr) {
           console.warn("Could not record login session log in Firestore:", sessErr);
         }
 
-        // Also record in Activity Log
         try {
           const actId = `act_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`;
           const now = new Date();
           const actLog = {
             id: actId,
             ts: now.toISOString(),
-            date: now.toISOString().slice(0, 10),
+            date: getLocalDateStr(now),
             time: now.toTimeString().slice(0, 8),
             userId: testUser.id,
             userName: testUser.name,
@@ -526,14 +514,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         } catch (actErr) {
           console.warn("Could not log user_login activity:", actErr);
         }
-      } else {
-        console.warn("Firestore session saving skipped: User is not fully authenticated or device is offline.");
       }
 
       setLoginId('');
       setLoginPass('');
     } finally {
-      // Ensure the transition flag is cleared under all circumstances
       sessionStorage.removeItem('w2proj_logging_in');
     }
   };
@@ -576,7 +561,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const actLog = {
           id: actId,
           ts: now.toISOString(),
-          date: now.toISOString().slice(0, 10),
+          date: getLocalDateStr(now),
           time: now.toTimeString().slice(0, 8),
           userId: currentUser.id,
           userName: currentUser.name,
@@ -603,6 +588,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     sessionStorage.removeItem('w2proj_active_session_id');
     sessionStorage.removeItem('w2proj_active_log_id');
     sessionStorage.removeItem('w2proj_active_login_ts');
+    try {
+      const sensitiveCacheKeys = [
+        'epc_projects_cache_v1',
+        'epc_employees_cache_v1',
+        'epc_timesheets_cache_v1',
+        'epc_materials_cache_v1',
+        'epc_masterdata_cache_v1',
+        'w2proj_users_v1',
+        'w2proj_user_sessions_v1',
+        'austin_projects_cache_v1',
+        'austin_employees_cache_v1',
+        'austin_timesheets_cache_v1',
+        'austin_masterdata_cache_v1'
+      ];
+      sensitiveCacheKeys.forEach((k) => localStorage.removeItem(k));
+    } catch {}
     setLoginId('');
     setLoginPass('');
   };
@@ -655,9 +656,28 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
 
     const hashedOld = await sha256(oldPass);
-    if (hashedOld !== testUser.passHash) {
+    if (testUser.passHash && hashedOld !== testUser.passHash) {
       setChangePasswordError('Incorrect current password.');
       return;
+    }
+
+    // Reauthenticate and update Firebase Auth BEFORE mutating passHash so credentials stay synchronized
+    if (auth.currentUser && auth.currentUser.email) {
+      try {
+        const firebaseOldPass = oldPass.length >= 6 ? oldPass : `${oldPass}_austin`;
+        const firebaseNewPass = newPass.length >= 6 ? newPass : `${newPass}_austin`;
+        const credential = EmailAuthProvider.credential(auth.currentUser.email, firebaseOldPass);
+        await reauthenticateWithCredential(auth.currentUser, credential);
+        await updatePassword(auth.currentUser, firebaseNewPass);
+      } catch (authErr: any) {
+        console.error("Failed to reauthenticate/update Firebase Auth password:", authErr);
+        setChangePasswordError(
+          authErr?.code === 'auth/wrong-password' || authErr?.code === 'auth/invalid-credential'
+            ? 'Incorrect current password.'
+            : 'Failed to update authentication password. Please sign in again and retry.'
+        );
+        return;
+      }
     }
 
     const hashedNew = await sha256(newPass);
@@ -672,16 +692,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
 
     setUsers(prev => prev.map(u => u.id === currentUser.id ? { ...u, passHash: hashedNew } : u));
-
-    if (auth.currentUser) {
-      try {
-        const firebaseNewPass = newPass.length >= 6 ? newPass : `${newPass}_austin`;
-        await updatePassword(auth.currentUser, firebaseNewPass);
-        console.log("Firebase Auth password updated successfully in sync.");
-      } catch (authErr) {
-        console.warn("Could not sync password update to Firebase Auth:", authErr);
-      }
-    }
 
     logActivity('user_edit', `Changed own password`, undefined, undefined, undefined, undefined, undefined, undefined, `User ${currentUser.name} updated their sign-in password`);
 

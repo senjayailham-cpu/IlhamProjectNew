@@ -10,6 +10,7 @@ import {
   OrgSettings,
 } from '../types';
 import { can } from '../utils/permissions';
+import { csvSafeCell, getLocalDateStr } from '../utils/helpers';
 import {
   calculateActiveProcessingMetrics,
   computeBomProjectSyncDiff,
@@ -1232,37 +1233,40 @@ export default function BomView({
       'Notes',
     ];
     const rows = (selectedTemplate.items || []).map((it) => [
-      it.partNumber,
-      it.rev || '',
-      `"${(it.description || '').replace(/"/g, '""')}"`,
-      `"${(it.material || '').replace(/"/g, '""')}"`,
-      `"${(it.grade || '').replace(/"/g, '""')}"`,
-      `"${(it.pros || 'Direct').replace(/"/g, '""')}"`,
-      `"${(it.subAssembly || it.category || 'Main Body').replace(/"/g, '""')}"`,
+      csvSafeCell(it.partNumber, false),
+      csvSafeCell(it.rev || '', false),
+      csvSafeCell(it.description || '', true),
+      csvSafeCell(it.material || '', true),
+      csvSafeCell(it.grade || '', true),
+      csvSafeCell(it.pros || 'Direct', true),
+      csvSafeCell(it.subAssembly || it.category || 'Main Body', true),
       it.quantity,
-      it.unit,
-      `"${(it.dimensions || '').replace(/"/g, '""')}"`,
+      csvSafeCell(it.unit, false),
+      csvSafeCell(it.dimensions || '', true),
       it.weightPerUnit || 0,
       it.totalWeight || 0,
-      `"${(it.drawingRef || '').replace(/"/g, '""')}"`,
-      `"${(it.notes || '').replace(/"/g, '""')}"`,
+      csvSafeCell(it.drawingRef || '', true),
+      csvSafeCell(it.notes || '', true),
     ]);
 
-    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
+    const csvContent = '\uFEFF' + [headers.join(','), ...rows.map((r) => r.join(','))].join('\r\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
-    link.setAttribute('href', encodeURI(csvContent));
+    link.setAttribute('href', url);
     const cleanName = selectedTemplate.name.replace(/[^a-zA-Z0-9_-]/g, '_');
-    const dateStr = new Date().toISOString().slice(0, 10);
+    const dateStr = getLocalDateStr();
     link.setAttribute('download', `${cleanName}_BOM_${dateStr}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    URL.revokeObjectURL(url);
   };
 
   const handleExportPDF = () => {
     if (!selectedTemplate) return;
     const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
-    const dateStr = new Date().toISOString().slice(0, 10);
+    const dateStr = getLocalDateStr();
     const companyTitle = (orgSettings?.companyName || 'EPC CONTROL SYSTEM').toUpperCase();
 
     doc.setFont('helvetica', 'bold');

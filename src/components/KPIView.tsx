@@ -7,6 +7,7 @@ import {
   MaterialConsumptionLog,
   TimesheetEntry
 } from '../types';
+import { csvSafeCell, getLocalDateStr } from '../utils/helpers';
 import { 
   Flame, 
   ShieldAlert, 
@@ -105,7 +106,7 @@ export default function KPIView({
         const diff = today.getDate() - day + (day === 0 ? -6 : 1);
         const monday = new Date(today.setDate(diff));
         return {
-          start: monday.toISOString().slice(0, 10),
+          start: getLocalDateStr(monday),
           end
         };
       }
@@ -193,8 +194,8 @@ export default function KPIView({
     for (let i = 0; i < 4; i++) {
       const end = new Date(now.getTime() - i * 7 * 24 * 60 * 60 * 1000);
       const start = new Date(now.getTime() - (i + 1) * 7 * 24 * 60 * 60 * 1000 + 1000);
-      const sStr = start.toISOString().slice(0, 10);
-      const eStr = end.toISOString().slice(0, 10);
+      const sStr = getLocalDateStr(start);
+      const eStr = getLocalDateStr(end);
 
       const wLogs = wireLogs.filter(w => w.welderId === empId && w.date >= sStr && w.date <= eStr);
       const cLogs = consumptionLogs.filter(c => c.employeeId === empId && c.date >= sStr && c.date <= eStr);
@@ -460,15 +461,15 @@ export default function KPIView({
     const endStr = activeRange?.end || 'All Time';
 
     const rows = filteredEmployeeKPIs.map(k => [
-      `"${k.employee.name.replace(/"/g, '""')}"`,
-      `"${(k.employee.position || 'Manpower').replace(/"/g, '""')}"`,
+      csvSafeCell(k.employee.name, true),
+      csvSafeCell(k.employee.position || 'Manpower', true),
       k.totalHours.toFixed(1),
       k.totalWireKg.toFixed(1),
       k.totalPpePcs,
       k.totalAccessoryPcs,
       k.combinedTotal.toFixed(1),
-      startStr,
-      endStr
+      csvSafeCell(startStr, false),
+      csvSafeCell(endStr, false)
     ]);
 
     const csvContent = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
@@ -480,6 +481,7 @@ export default function KPIView({
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    URL.revokeObjectURL(url);
   };
 
   return (

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Project, Assembly, Task, MaterialProcessing, BomTemplate } from '../types';
 import { uid, calcPct } from '../utils';
+import { getLocalDateStr } from '../utils/helpers';
 import { buildCopiedStructure, buildStructureFromBomTemplate } from '../utils/copyStructureUtils';
 import { useFirestore } from './useFirestore';
 import { propagateAllSchedules } from '../utils/projectUtils';
@@ -163,11 +164,11 @@ export function useProjects(
     const addedProj: Project = {
       id: newProjId,
       ...baseData,
-      created: new Date().toISOString().slice(0, 10),
+      created: getLocalDateStr(),
       assemblies: copiedAssemblies,
       materialProcessing: fixedMaterials,
       completedDate: baseData.status === 'completed'
-        ? new Date().toISOString().slice(0, 10) : null,
+        ? getLocalDateStr() : null,
       originalDue: baseData.due || undefined,
     };
     setProjects(prev => [...prev, addedProj]);
@@ -221,7 +222,7 @@ export function useProjects(
     // Override the due date with the auto-calculated finish
     const finalProjectData = {
       ...cleanPendingData,
-      due: calculatedFinish || cleanPendingData.due || cleanPendingData.start || new Date().toISOString().slice(0, 10),
+      due: calculatedFinish || cleanPendingData.due || cleanPendingData.start || getLocalDateStr(),
     };
 
     // Build a temp target for date-offset calculation
@@ -299,7 +300,7 @@ export function useProjects(
       const p = projects.find(x => x.id === editingProjectId);
       if (p) {
         const wasCompleted = p.status === 'completed';
-        const completedDate = pStatus === 'completed' && !wasCompleted ? new Date().toISOString().slice(0, 10) : p.completedDate;
+        const completedDate = pStatus === 'completed' && !wasCompleted ? getLocalDateStr() : p.completedDate;
         const updatedProj = {
           ...p,
           name: pName.trim(),
@@ -417,7 +418,7 @@ export function useProjects(
             status: 'active',
             assemblies: bomStruct.assemblies,
             materialProcessing: bomStruct.materials,
-            created: bom.createdAt || new Date().toISOString().slice(0, 10),
+            created: bom.createdAt || getLocalDateStr(),
           } as Project);
         }
       });
@@ -743,7 +744,7 @@ export function useProjects(
           updatedProj = {
             ...updated,
             status: 'completed' as any,
-            completedDate: new Date().toISOString().slice(0, 10)
+            completedDate: getLocalDateStr()
           };
         } else if (updated.status === 'completed' && calcPct(updated) < 100) {
           updatedProj = {
@@ -800,7 +801,7 @@ export function useProjects(
       updatedProj = {
         ...updated,
         status: 'completed' as any,
-        completedDate: new Date().toISOString().slice(0, 10)
+        completedDate: getLocalDateStr()
       };
     } else if (updated.status === 'completed' && calcPct(updated) < 100) {
       updatedProj = {
@@ -877,7 +878,7 @@ export function useProjects(
       updatedProj = {
         ...updated,
         status: 'completed' as any,
-        completedDate: new Date().toISOString().slice(0, 10)
+        completedDate: getLocalDateStr()
       };
     } else if (updated.status === 'completed' && calcPct(updated) < 100) {
       updatedProj = {
@@ -924,7 +925,7 @@ export function useProjects(
       status: copyStatus as any,
       category: src.category || 'tray',
       location: src.location || 'workshop1',
-      created: new Date().toISOString().slice(0, 10),
+      created: getLocalDateStr(),
       assemblies: copyAsm ? (src.assemblies || []).map(a => ({
         id: uid(),
         name: a.name,
@@ -996,24 +997,29 @@ export function useProjects(
   };
 
   const importProjectsExcel = (imported: Project[]) => {
-    setProjects(prev => {
-      const copy = [...prev];
-      imported.forEach(p => {
-        const existingIdx = copy.findIndex(x => x.id === p.id || (x.client && p.client && x.client.toLowerCase() === p.client.toLowerCase()));
-        if (existingIdx > -1) {
-          copy[existingIdx] = {
-            ...p,
-            id: copy[existingIdx].id // Keep existing database ID
-          };
-        } else {
-          copy.push(p);
-        }
-      });
-      return copy;
+    const working = [...projects];
+    const resolvedMap = new Map<string, Project>();
+
+    imported.forEach(p => {
+      const existingIdx = working.findIndex(
+        x => x.id === p.id || (x.client && p.client && x.client.toLowerCase() === p.client.toLowerCase())
+      );
+      if (existingIdx > -1) {
+        const merged = { ...p, id: working[existingIdx].id };
+        working[existingIdx] = merged;
+        resolvedMap.set(merged.id, merged);
+      } else {
+        working.push(p);
+        resolvedMap.set(p.id, p);
+      }
     });
 
-    saveBatch('projects', imported);
-    logActivity('project_add', 'Imported projects from Excel', undefined, undefined, undefined, undefined, undefined, undefined, `Imported ${imported.length} project records successfully`);
+    const toSave = Array.from(resolvedMap.values());
+    setProjects(working);
+    if (toSave.length > 0) {
+      saveBatch('projects', toSave);
+    }
+    logActivity('project_add', 'Imported projects from Excel', undefined, undefined, undefined, undefined, undefined, undefined, `Imported ${toSave.length} project records successfully`);
     verifyMarkChanged();
   };
 

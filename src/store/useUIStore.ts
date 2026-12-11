@@ -1,5 +1,13 @@
 import { create } from 'zustand';
 import { DeepLinkTarget, getMappedRootTab } from '../utils/deepLinkUtils';
+import { AccentPresetId } from '../types';
+import {
+  applyAppearanceToDOM,
+  DEFAULT_ACCENT_PRESET,
+  DensityMode,
+  isValidAccentPreset,
+} from '../utils/themeUtils';
+import { getLocalDateStr, getLocalMonthStr } from '../utils/pureHelpers';
 
 export interface DeleteConfirmState {
   isOpen: boolean;
@@ -69,11 +77,22 @@ interface UIStore {
   setShopFloorMode: (mode: boolean | ((prev: boolean) => boolean)) => void;
   toggleShopFloorMode: () => void;
 
-  // Dark / Light Theme
+  // Dark / Light Theme, Brand Accent, View Density & High-Contrast Shop Floor Mode
   theme: 'dark' | 'light' | 'system';
   isDark: boolean;
   setTheme: (theme: 'dark' | 'light' | 'system') => void;
   toggleTheme: () => void;
+
+  accentPreset: AccentPresetId;
+  setAccentPreset: (preset: AccentPresetId) => void;
+
+  densityMode: DensityMode;
+  setDensityMode: (mode: DensityMode) => void;
+  toggleDensityMode: () => void;
+
+  highContrast: boolean;
+  setHighContrast: (enabled: boolean) => void;
+  toggleHighContrast: () => void;
 
   // Custom App Background
   backgroundImage: string;
@@ -102,24 +121,36 @@ const resolveIsDark = (theme: 'dark' | 'light' | 'system'): boolean => {
   return theme === 'dark';
 };
 
-const applyThemeToDOM = (theme: 'dark' | 'light' | 'system', isDark: boolean) => {
-  if (typeof window === 'undefined') return;
-  const root = document.documentElement;
-  if (isDark) {
-    root.classList.add('dark');
-    root.style.colorScheme = 'dark';
-  } else {
-    root.classList.remove('dark');
-    root.style.colorScheme = 'light';
-  }
+const getInitialAccentPreset = (): AccentPresetId => {
+  if (typeof window === 'undefined') return DEFAULT_ACCENT_PRESET;
+  try {
+    const stored = localStorage.getItem('epc_accent_preset');
+    if (isValidAccentPreset(stored)) return stored;
+  } catch {}
+  return DEFAULT_ACCENT_PRESET;
+};
+
+const getInitialDensityMode = (): DensityMode => {
+  if (typeof window === 'undefined') return 'comfortable';
+  try {
+    const stored = localStorage.getItem('epc_density_mode');
+    if (stored === 'compact' || stored === 'comfortable') return stored;
+  } catch {}
+  return 'comfortable';
+};
+
+const getInitialHighContrast = (): boolean => {
+  if (typeof window === 'undefined') return false;
+  try {
+    return localStorage.getItem('epc_high_contrast') === 'true';
+  } catch {}
+  return false;
+};
+
+const persistThemeStorage = (theme: 'dark' | 'light' | 'system') => {
   try {
     localStorage.setItem('theme', theme);
   } catch {}
-
-  const metaThemeColor = document.querySelector('meta[name="theme-color"]');
-  if (metaThemeColor) {
-    metaThemeColor.setAttribute('content', isDark ? '#0b0f17' : '#f1f5f9');
-  }
 };
 
 const DEFAULT_BG = '';
@@ -147,8 +178,17 @@ const getInitialBackgroundOpacity = (): number => {
 
 const initialTheme = getInitialTheme();
 const initialIsDark = resolveIsDark(initialTheme);
+const initialAccentPreset = getInitialAccentPreset();
+const initialDensityMode = getInitialDensityMode();
+const initialHighContrast = getInitialHighContrast();
+
 if (typeof window !== 'undefined') {
-  applyThemeToDOM(initialTheme, initialIsDark);
+  applyAppearanceToDOM({
+    isDark: initialIsDark,
+    accentPreset: initialAccentPreset,
+    densityMode: initialDensityMode,
+    highContrast: initialHighContrast,
+  });
 }
 
 export const useUIStore = create<UIStore>((set, get) => ({
@@ -195,7 +235,14 @@ export const useUIStore = create<UIStore>((set, get) => ({
   toggleMobileMenu: () => set((state) => ({ mobileMenuOpen: !state.mobileMenuOpen })),
 
   // Shop Floor Mode
-  shopFloorMode: typeof window !== 'undefined' ? (localStorage.getItem('epc_shopfloor_mode') ?? localStorage.getItem('austin_shopfloor_mode')) === 'true' : false,
+  shopFloorMode: (() => {
+    if (typeof window === 'undefined') return false;
+    try {
+      return (localStorage.getItem('epc_shopfloor_mode') ?? localStorage.getItem('austin_shopfloor_mode')) === 'true';
+    } catch {
+      return false;
+    }
+  })(),
   setShopFloorMode: (mode) =>
     set((state) => {
       const nextMode = typeof mode === 'function' ? mode(state.shopFloorMode) : mode;
@@ -214,9 +261,9 @@ export const useUIStore = create<UIStore>((set, get) => ({
     }),
 
   // Filters & Search
-  selectedMonth: new Date().toISOString().slice(0, 7),
+  selectedMonth: getLocalMonthStr(),
   setSelectedMonth: (selectedMonth) => set({ selectedMonth }),
-  reportDate: new Date().toISOString().slice(0, 10),
+  reportDate: getLocalDateStr(),
   setReportDate: (reportDate) => set({ reportDate }),
   projectSearchQuery: '',
   setProjectSearchQuery: (projectSearchQuery) => set({ projectSearchQuery }),
@@ -272,20 +319,61 @@ export const useUIStore = create<UIStore>((set, get) => ({
       quickOrderOptions: null,
     }),
 
-  // Dark / Light Theme
+  // Dark / Light Theme, Brand Accent, Density & High-Contrast Mode
   theme: initialTheme,
   isDark: initialIsDark,
   setTheme: (theme) => {
     const isDark = resolveIsDark(theme);
-    applyThemeToDOM(theme, isDark);
+    const { accentPreset, densityMode, highContrast } = get();
+    persistThemeStorage(theme);
+    applyAppearanceToDOM({ isDark, accentPreset, densityMode, highContrast });
     set({ theme, isDark });
   },
   toggleTheme: () => {
-    const currentIsDark = get().isDark;
+    const { isDark: currentIsDark, accentPreset, densityMode, highContrast } = get();
     const nextTheme = currentIsDark ? 'light' : 'dark';
     const nextIsDark = !currentIsDark;
-    applyThemeToDOM(nextTheme, nextIsDark);
+    persistThemeStorage(nextTheme);
+    applyAppearanceToDOM({ isDark: nextIsDark, accentPreset, densityMode, highContrast });
     set({ theme: nextTheme, isDark: nextIsDark });
+  },
+
+  accentPreset: initialAccentPreset,
+  setAccentPreset: (accentPreset) => {
+    const safePreset = isValidAccentPreset(accentPreset) ? accentPreset : DEFAULT_ACCENT_PRESET;
+    try {
+      localStorage.setItem('epc_accent_preset', safePreset);
+    } catch {}
+    const { isDark, densityMode, highContrast } = get();
+    applyAppearanceToDOM({ isDark, accentPreset: safePreset, densityMode, highContrast });
+    set({ accentPreset: safePreset });
+  },
+
+  densityMode: initialDensityMode,
+  setDensityMode: (densityMode) => {
+    try {
+      localStorage.setItem('epc_density_mode', densityMode);
+    } catch {}
+    const { isDark, accentPreset, highContrast } = get();
+    applyAppearanceToDOM({ isDark, accentPreset, densityMode, highContrast });
+    set({ densityMode });
+  },
+  toggleDensityMode: () => {
+    const next: DensityMode = get().densityMode === 'compact' ? 'comfortable' : 'compact';
+    get().setDensityMode(next);
+  },
+
+  highContrast: initialHighContrast,
+  setHighContrast: (highContrast) => {
+    try {
+      localStorage.setItem('epc_high_contrast', highContrast ? 'true' : 'false');
+    } catch {}
+    const { isDark, accentPreset, densityMode } = get();
+    applyAppearanceToDOM({ isDark, accentPreset, densityMode, highContrast });
+    set({ highContrast });
+  },
+  toggleHighContrast: () => {
+    get().setHighContrast(!get().highContrast);
   },
 
   // Custom App Background

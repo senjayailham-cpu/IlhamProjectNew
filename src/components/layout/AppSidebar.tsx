@@ -4,7 +4,7 @@ import { User, Project, ProblemReport, InspectionRequest } from '../../types';
 import { useAppStore, useUIStore } from '../../store';
 import BrandLogo from '../common/BrandLogo';
 import {
-  ChevronLeft, ChevronRight, Folder, Key, LogOut,
+  ChevronLeft, ChevronRight, Folder, Key, LogOut, Wifi, WifiOff,
   LayoutGrid, AlertTriangle, Clock, CheckCircle, Archive, ClipboardCheck, Flame, FileText, FileBadge, ListTree, Users, UserCheck, ShieldCheck, BarChart2, Package, Layers, Database, Trophy, Calendar, TrendingUp, Factory, Settings, Droplets
 } from 'lucide-react';
 
@@ -76,6 +76,8 @@ export function AppSidebar({
   const toggleShopFloorMode = useUIStore((s) => s.toggleShopFloorMode);
 
   const storeInspections = useAppStore((s) => s.inspections);
+  const isOffline = useAppStore((s) => s.isOffline);
+  const lastSavedLabel = useAppStore((s) => s.lastSavedLabel);
 
   const activeTab = propActiveTab || storeActiveTab;
   const setActiveTab = propSetActiveTab || storeSetActiveTab;
@@ -293,11 +295,26 @@ export function AppSidebar({
         </nav>
 
         {/* Footer Profile User Card / Icon-Only Controls */}
-        <div className="border-t border-base-border p-3 shrink-0">
+        <div className="border-t border-base-border p-3 shrink-0 space-y-2">
+          {!sidebarCollapsed && (
+            <div className="flex items-center justify-between px-2 text-[10px] font-condensed font-bold uppercase tracking-wider text-base-muted select-none">
+              <span className="inline-flex items-center gap-1.5">
+                {isOffline ? (
+                  <WifiOff className="h-3 w-3 text-base-danger shrink-0" />
+                ) : (
+                  <Wifi className="h-3 w-3 text-base-ok shrink-0" />
+                )}
+                <span className={isOffline ? 'text-base-danger' : 'text-base-muted'}>
+                  {lastSavedLabel || (isOffline ? 'Offline cached' : 'Synced')}
+                </span>
+              </span>
+            </div>
+          )}
+
           {!sidebarCollapsed ? (
             <div className="flex flex-col space-y-2.5 bg-base-surface2 p-3 rounded-xl border border-base-border">
               <div className="flex items-center gap-2.5">
-                <div className="h-8 w-8 rounded-full bg-[#9b1c2e] text-white flex items-center justify-center font-bold text-xs uppercase shrink-0">
+                <div className="h-8 w-8 rounded-lg bg-base-accent text-base-accent-fg flex items-center justify-center font-bold text-xs uppercase shrink-0">
                   {currentUser.name.slice(0, 2)}
                 </div>
                 <div className="flex-1 min-w-0 leading-none">
@@ -352,15 +369,15 @@ export function AppSidebar({
               <div
                 tabIndex={0}
                 onMouseEnter={(e) =>
-                  showTooltip(e.currentTarget, currentUser.name, currentUser.role)
+                  showTooltip(e.currentTarget, currentUser.name, `${currentUser.role} · ${isOffline ? 'Offline' : 'Synced'}`)
                 }
                 onMouseLeave={hideTooltip}
                 onFocus={(e) =>
-                  showTooltip(e.currentTarget, currentUser.name, currentUser.role)
+                  showTooltip(e.currentTarget, currentUser.name, `${currentUser.role} · ${isOffline ? 'Offline' : 'Synced'}`)
                 }
                 onBlur={hideTooltip}
                 aria-label={`${currentUser.name} (${currentUser.role})`}
-                className="h-9 w-9 rounded-full bg-[#9b1c2e] text-white flex items-center justify-center font-bold text-xs uppercase cursor-default focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-base-accent"
+                className="h-9 w-9 rounded-lg bg-base-accent text-base-accent-fg flex items-center justify-center font-bold text-xs uppercase cursor-default focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-base-accent"
               >
                 {currentUser.name.slice(0, 2)}
               </div>
