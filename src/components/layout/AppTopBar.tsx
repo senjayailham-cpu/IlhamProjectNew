@@ -578,38 +578,6 @@ export function AppTopBar({
             </kbd>
           </button>
 
-          {/* Compact Density Toggle */}
-          <button
-            type="button"
-            onClick={toggleDensityMode}
-            aria-pressed={densityMode === 'compact'}
-            className={`hidden xl:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-xs font-semibold transition-colors cursor-pointer ${
-              densityMode === 'compact'
-                ? 'bg-base-accent-dim text-base-accent border-base-accent/40'
-                : 'bg-base-surface2 hover:bg-base-surface3 border-base-border text-base-muted hover:text-base-text'
-            }`}
-            title={densityMode === 'compact' ? 'Compact Density On (Click for Comfortable)' : 'Switch to Compact Table Density'}
-          >
-            <Rows3 className="h-3.5 w-3.5" />
-            <span>{densityMode === 'compact' ? 'Compact' : 'Standard'}</span>
-          </button>
-
-          {/* High-Contrast Shop Floor Toggle */}
-          <button
-            type="button"
-            onClick={toggleHighContrast}
-            aria-pressed={highContrast}
-            className={`hidden xl:flex items-center justify-center p-1.5 rounded-xl border transition-colors cursor-pointer ${
-              highContrast
-                ? 'bg-base-accent text-base-accent-fg border-base-accent'
-                : 'bg-base-surface2 hover:bg-base-surface3 border-base-border text-base-muted hover:text-base-text'
-            }`}
-            title={highContrast ? 'Disable High-Contrast Shop Floor Theme' : 'Enable High-Contrast Shop Floor Theme'}
-            aria-label="Toggle High-Contrast Theme"
-          >
-            <Contrast className="h-4 w-4" />
-          </button>
-
           {/* Scan QR Traveler Button */}
           <button
             type="button"
@@ -664,11 +632,45 @@ export function AppTopBar({
               </button>
 
               {profileMenuOpen && (
-                <div className="absolute right-0 mt-2 w-52 bg-base-surface border border-base-border rounded-xl shadow-2xl py-1.5 z-50 animate-in fade-in zoom-in-95 duration-150">
+                <div className="absolute right-0 mt-2 w-60 bg-base-surface border border-base-border rounded-xl shadow-2xl py-1.5 z-50 animate-in fade-in zoom-in-95 duration-150">
                   <div className="px-3 py-2 border-b border-base-border/60">
                     <p className="text-xs font-bold text-base-text truncate">{currentUser.name}</p>
                     <p className="text-[10px] uppercase tracking-wider text-base-accent font-semibold">{currentUser.role}</p>
                   </div>
+
+                  {/* Display Preferences */}
+                  <div className="py-1 border-b border-base-border/60">
+                    <button
+                      type="button"
+                      onClick={toggleDensityMode}
+                      aria-pressed={densityMode === 'compact'}
+                      className="w-full px-3 py-2 text-left text-xs font-semibold text-base-text hover:bg-base-surface2 flex items-center justify-between gap-2 cursor-pointer whitespace-nowrap"
+                    >
+                      <span className="flex items-center gap-2">
+                        <Rows3 className="h-3.5 w-3.5 text-base-muted shrink-0" />
+                        <span>Compact Density</span>
+                      </span>
+                      <span className={`text-[10px] font-mono font-bold uppercase ${densityMode === 'compact' ? 'text-base-accent' : 'text-base-muted'}`}>
+                        {densityMode === 'compact' ? 'On' : 'Off'}
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={toggleHighContrast}
+                      aria-pressed={highContrast}
+                      className="w-full px-3 py-2 text-left text-xs font-semibold text-base-text hover:bg-base-surface2 flex items-center justify-between gap-2 cursor-pointer whitespace-nowrap"
+                    >
+                      <span className="flex items-center gap-2">
+                        <Contrast className="h-3.5 w-3.5 text-base-muted shrink-0" />
+                        <span>High-Contrast</span>
+                      </span>
+                      <span className={`text-[10px] font-mono font-bold uppercase ${highContrast ? 'text-base-accent' : 'text-base-muted'}`}>
+                        {highContrast ? 'On' : 'Off'}
+                      </span>
+                    </button>
+                  </div>
+
                   {onChangePassword && (
                     <button
                       type="button"
@@ -676,9 +678,9 @@ export function AppTopBar({
                         setProfileMenuOpen(false);
                         onChangePassword();
                       }}
-                      className="w-full px-3 py-2 text-left text-xs font-semibold text-base-text hover:bg-base-surface2 flex items-center gap-2 cursor-pointer"
+                      className="w-full px-3 py-2 text-left text-xs font-semibold text-base-text hover:bg-base-surface2 flex items-center gap-2 cursor-pointer whitespace-nowrap"
                     >
-                      <Key className="h-3.5 w-3.5 text-base-accent" />
+                      <Key className="h-3.5 w-3.5 text-base-accent shrink-0" />
                       <span>Change Password</span>
                     </button>
                   )}
@@ -689,9 +691,9 @@ export function AppTopBar({
                         setProfileMenuOpen(false);
                         onLogout();
                       }}
-                      className="w-full px-3 py-2 text-left text-xs font-semibold text-base-danger hover:bg-base-danger-dim/40 flex items-center gap-2 cursor-pointer border-t border-base-border/40"
+                      className="w-full px-3 py-2 text-left text-xs font-semibold text-base-danger hover:bg-base-danger-dim/40 flex items-center gap-2 cursor-pointer border-t border-base-border/40 whitespace-nowrap"
                     >
-                      <LogOut className="h-3.5 w-3.5" />
+                      <LogOut className="h-3.5 w-3.5 shrink-0" />
                       <span>Log Out</span>
                     </button>
                   )}

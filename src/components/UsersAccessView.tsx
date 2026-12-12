@@ -82,7 +82,7 @@ const defaultSectionGroups = [
   },
   {
     title: 'Admin & Reports',
-    items: ['dailyreport', 'employees', 'masterdata', 'users', 'orgsettings']
+    items: ['employees', 'masterdata', 'users', 'orgsettings']
   }
 ];
 

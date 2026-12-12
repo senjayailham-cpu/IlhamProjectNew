@@ -1,12 +1,9 @@
 import React, { useState, useMemo } from 'react';
 import { Project, User, OrgSettings, TimesheetEntry, ProblemReport, InspectionRequest } from '../types';
 import { GanttPage } from './GanttPage';
-import ProjectTimelineView from '../components/ProjectTimelineView';
 import SchedulingRiskDashboard from '../components/SchedulingRiskDashboard';
-import { PredictiveScheduleDelayAlert } from '../components/PredictiveScheduleDelayAlert';
 import { getPredictiveScheduleDelaySummary } from '../utils/predictiveDelay';
-import { BarChart2, Calendar, Clock, SlidersHorizontal, TrendingUp, ShieldAlert, QrCode } from 'lucide-react';
-import { useUIStore } from '../store';
+import { BarChart2, TrendingUp, ShieldAlert } from 'lucide-react';
 
 export interface ProjectSchedulePageProps {
   projects: Project[];
@@ -22,7 +19,7 @@ export interface ProjectSchedulePageProps {
   onCloseDepModal?: () => void;
   currentUser: User | null;
   orgSettings?: OrgSettings;
-  defaultView?: 'gantt' | 'timeline' | 'risk';
+  defaultView?: 'gantt' | 'risk';
   onNavigateToProgress?: () => void;
   openSpotlight?: (id: string) => void;
 }
@@ -43,15 +40,14 @@ export function ProjectSchedulePage({
   orgSettings,
   defaultView = 'gantt',
   onNavigateToProgress,
-  openSpotlight
+  openSpotlight,
 }: ProjectSchedulePageProps) {
-  const [activeSubTab, setActiveSubTab] = useState<'gantt' | 'timeline' | 'risk'>(
-    defaultView === 'risk' ? 'risk' : defaultView === 'timeline' ? 'timeline' : 'gantt'
+  const [activeSubTab, setActiveSubTab] = useState<'gantt' | 'risk'>(
+    defaultView === 'risk' ? 'risk' : 'gantt'
   );
   React.useEffect(() => {
-    setActiveSubTab(defaultView === 'risk' ? 'risk' : defaultView === 'timeline' ? 'timeline' : 'gantt');
+    setActiveSubTab(defaultView === 'risk' ? 'risk' : 'gantt');
   }, [defaultView]);
-  const setQrScannerOpen = useUIStore((s) => s.setQrScannerOpen);
 
   const delaySummary = useMemo(() => {
     return getPredictiveScheduleDelaySummary(
@@ -62,106 +58,61 @@ export function ProjectSchedulePage({
     );
   }, [projects, timesheets, problemReports, inspections]);
 
-  const isGanttTab = activeSubTab === 'gantt';
-
   return (
-    <div className={`flex-1 flex flex-col ${isGanttTab ? 'space-y-2.5' : 'space-y-4'}`}>
-      {/* Top Header Banner & View Toggle */}
-      <div className={`bg-base-surface border border-base-border rounded-xl shadow-xs flex flex-col gap-2 ${isGanttTab ? 'px-3 py-2.5 sm:px-4' : 'p-4 sm:p-5'}`}>
-        <div className="flex flex-wrap items-center justify-start gap-3">
-          <div className="flex items-center gap-2.5 shrink-0">
-            <span className="p-1.5 rounded-lg bg-base-accent/10 text-base-accent shrink-0">
-              <Calendar className="h-4 w-4 sm:h-5 sm:w-5" />
-            </span>
-            <h1 className="font-condensed font-black text-lg sm:text-xl tracking-tight text-base-text uppercase whitespace-nowrap shrink-0">
-              Project Schedule & Timeline
-            </h1>
-          </div>
+    <div className="flex-1 flex flex-col space-y-2.5">
+      {/* Compact Single-Row Sub-Navigation */}
+      <div className="bg-base-surface border border-base-border rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2.5">
+        <div className="flex items-center bg-base-surface2 border border-base-border p-1 rounded-xl gap-1">
+          <button
+            type="button"
+            onClick={() => setActiveSubTab('gantt')}
+            className={`flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-condensed font-bold uppercase tracking-wide whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+              activeSubTab === 'gantt'
+                ? 'bg-base-accent text-base-accent-fg shadow-xs'
+                : 'text-base-muted hover:text-base-text hover:bg-base-surface/60'
+            }`}
+          >
+            <BarChart2 className="h-3.5 w-3.5 shrink-0" />
+            <span>Gantt Chart</span>
+          </button>
 
-          {/* Tab Toggle Switch & Quick Actions */}
-          <div className="flex items-center bg-base-surface2 border border-base-border p-1 rounded-xl flex-wrap gap-1">
-            <button
-              onClick={() => setActiveSubTab('gantt')}
-              className={`flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-condensed font-bold uppercase tracking-wide whitespace-nowrap shrink-0 transition-all cursor-pointer ${
-                activeSubTab === 'gantt'
-                  ? 'bg-base-accent text-base-accent-fg shadow-xs'
-                  : 'text-base-muted hover:text-base-text hover:bg-base-surface/50'
-              }`}
-            >
-              <BarChart2 className="h-3.5 w-3.5 shrink-0" />
-              <span>Gantt Chart</span>
-            </button>
-            <button
-              onClick={() => setActiveSubTab('timeline')}
-              className={`flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-condensed font-bold uppercase tracking-wide whitespace-nowrap shrink-0 transition-all cursor-pointer ${
-                activeSubTab === 'timeline'
-                  ? 'bg-base-accent text-base-accent-fg shadow-xs'
-                  : 'text-base-muted hover:text-base-text hover:bg-base-surface/50'
-              }`}
-            >
-              <Calendar className="h-3.5 w-3.5 shrink-0" />
-              <span>Timeline View</span>
-            </button>
-            <button
-              onClick={() => setActiveSubTab('risk')}
-              className={`flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-condensed font-bold uppercase tracking-wide whitespace-nowrap shrink-0 transition-all cursor-pointer ${
-                activeSubTab === 'risk'
-                  ? 'bg-rose-600 text-white shadow-xs'
-                  : 'text-base-muted hover:text-base-text hover:bg-base-surface/50'
-              }`}
-            >
-              <ShieldAlert className={`h-3.5 w-3.5 shrink-0 ${activeSubTab === 'risk' ? 'text-white' : 'text-rose-400'}`} />
-              <span>Delay Risk Analysis</span>
-              {delaySummary.flaggedCount > 0 && (
-                <span className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-extrabold tabular-nums ${
-                  activeSubTab === 'risk' ? 'bg-white text-rose-700' : 'bg-rose-500 text-white'
-                }`}>
-                  {delaySummary.flaggedCount}
-                </span>
-              )}
-            </button>
-
-            {onNavigateToProgress && (
-              <button
-                onClick={onNavigateToProgress}
-                className="flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-condensed font-bold uppercase tracking-wide whitespace-nowrap shrink-0 transition-all cursor-pointer text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 ml-0.5 border-l border-base-border pl-2.5"
-                title="Open Quick Project Progress Update Page"
-              >
-                <TrendingUp className="h-3.5 w-3.5 shrink-0" />
-                <span>Update Progress ↗</span>
-              </button>
+          <button
+            type="button"
+            onClick={() => setActiveSubTab('risk')}
+            className={`flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-condensed font-bold uppercase tracking-wide whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+              activeSubTab === 'risk'
+                ? 'bg-rose-600 text-white shadow-xs'
+                : 'text-base-muted hover:text-base-text hover:bg-base-surface/60'
+            }`}
+          >
+            <ShieldAlert className={`h-3.5 w-3.5 shrink-0 ${activeSubTab === 'risk' ? 'text-white' : 'text-rose-500'}`} />
+            <span>Delay Risk Analysis</span>
+            {delaySummary.flaggedCount > 0 && (
+              <span className={`font-mono tabular-nums text-[11px] font-bold ${
+                activeSubTab === 'risk' ? 'text-white/90' : 'text-rose-600 dark:text-rose-400'
+              }`}>
+                ({delaySummary.flaggedCount})
+              </span>
             )}
-
-            <button
-              onClick={() => setQrScannerOpen(true)}
-              className="flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-condensed font-bold uppercase tracking-wide whitespace-nowrap shrink-0 transition-all cursor-pointer bg-base-accent-dim hover:bg-base-accent hover:text-base-accent-fg text-base-accent border border-base-accent/30 shadow-xs"
-              title="Scan workshop fabrication unit QR Traveler Tag"
-            >
-              <QrCode className="h-3.5 w-3.5 shrink-0" />
-              <span>Scan QR Traveler</span>
-            </button>
-          </div>
+          </button>
         </div>
-        {!isGanttTab && (
-          <p className="text-xs text-base-muted font-sans">
-            Unified scheduling hub — switch between interactive Gantt Chart, Milestone Timeline, and predictive delay risk analysis.
-          </p>
+
+        {onNavigateToProgress && (
+          <button
+            type="button"
+            onClick={onNavigateToProgress}
+            className="flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-condensed font-bold uppercase tracking-wide whitespace-nowrap shrink-0 transition-colors cursor-pointer text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 border border-transparent hover:border-emerald-500/30"
+            title="Open Quick Project Progress Update Page"
+          >
+            <TrendingUp className="h-3.5 w-3.5 shrink-0" />
+            <span>Update Progress ↗</span>
+          </button>
         )}
       </div>
 
-      {/* PREDICTIVE SCHEDULE DELAY ALERT BANNER (Shown across views when projects are at risk) */}
-      <PredictiveScheduleDelayAlert
-        projects={projects}
-        timesheets={timesheets}
-        problemReports={problemReports}
-        inspections={inspections}
-        openSpotlight={openSpotlight}
-        onNavigateToSchedule={() => setActiveSubTab('gantt')}
-      />
-
       {/* Main View Area */}
       <div>
-        {activeSubTab === 'gantt' && (
+        {activeSubTab === 'gantt' ? (
           <GanttPage
             projects={projects}
             timesheets={timesheets}
@@ -176,13 +127,7 @@ export function ProjectSchedulePage({
             orgSettings={orgSettings}
             embedded={true}
           />
-        )}
-
-        {activeSubTab === 'timeline' && (
-          <ProjectTimelineView projects={projects} />
-        )}
-
-        {activeSubTab === 'risk' && (
+        ) : (
           <SchedulingRiskDashboard
             projects={projects}
             problemReports={problemReports}
@@ -190,10 +135,10 @@ export function ProjectSchedulePage({
             timesheets={timesheets}
             currentUser={currentUser}
             openSpotlight={openSpotlight}
+            onNavigateToSchedule={() => setActiveSubTab('gantt')}
           />
         )}
       </div>
-
     </div>
   );
 }

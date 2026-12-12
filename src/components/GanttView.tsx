@@ -3995,7 +3995,7 @@ export default function GanttView({
     <div className={
       isFullscreen
         ? 'fixed inset-0 z-[200] p-3 sm:p-4 flex flex-col h-screen w-screen bg-base-bg text-base-text transition-all duration-200'
-        : `w-full flex flex-col ${embedded ? 'h-[calc(100vh-205px)] min-h-[540px]' : 'h-[calc(100vh-145px)] min-h-[580px]'} bg-base-bg text-base-text transition-all duration-200`
+        : `w-full flex flex-col ${embedded ? 'h-[calc(100vh-148px)] min-h-[580px]' : 'h-[calc(100vh-145px)] min-h-[580px]'} bg-base-bg text-base-text transition-all duration-200`
     }>
       {/* TOOLBAR PANEL (overflow-visible so dropdown menus are never clipped) */}
       <div className="flex flex-col gap-2 pb-2.5 border-b border-base-border mb-2 bg-base-bg z-30 shrink-0">

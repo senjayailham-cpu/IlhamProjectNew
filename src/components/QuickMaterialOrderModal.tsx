@@ -131,7 +131,7 @@ export const QuickMaterialOrderModal: React.FC<QuickMaterialOrderModalProps> = (
     setSelectedAssemblyId('');
     setSelectedEmployeeId('');
     setUrgency('Normal');
-    setNotes('');
+    setNotes(options?.notes || '');
     setShowCustomAdd(false);
 
     if (options?.items && options.items.length > 0) {

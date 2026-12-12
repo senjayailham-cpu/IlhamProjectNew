@@ -13,7 +13,7 @@ import {
 } from '../types';
 import MaterialsView from '../components/MaterialsView';
 import ConsumableView from '../components/ConsumableView';
-import KPIView from '../components/KPIView';
+import { MaterialAnalyticsView } from '../components/MaterialAnalyticsView';
 import { can } from '../utils/permissions';
 import { useUIStore } from '../store';
 import { Package, Droplets, BarChart2, ShoppingCart } from 'lucide-react';
@@ -122,14 +122,11 @@ export default function WarehouseConsumablesHub({
             }`}
           >
             <BarChart2 className="h-3.5 w-3.5" />
-            <span>Usage KPI</span>
+            <span>Analytics</span>
           </button>
         </div>
 
         <div className="flex items-center gap-3 ml-auto">
-          <span className="text-xs text-base-muted hidden xl:inline">
-            Stock control, material requests, consumable checkout &amp; KPI analytics
-          </span>
           {canRequestMaterial && (
             <button
               type="button"
@@ -138,7 +135,7 @@ export default function WarehouseConsumablesHub({
                   category: subTab === 'consumable' ? 'consumable' : 'all',
                 })
               }
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-base-accent hover:bg-base-accent/90 text-white text-xs font-condensed font-bold uppercase tracking-wider transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-base-accent hover:bg-base-accent/90 text-base-accent-fg text-xs font-condensed font-bold uppercase tracking-wider transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <ShoppingCart className="h-3.5 w-3.5" />
               <span>Quick Order</span>
@@ -189,7 +186,8 @@ export default function WarehouseConsumablesHub({
       )}
 
       {subTab === 'kpi' && (
-        <KPIView
+        <MaterialAnalyticsView
+          defaultFocus="usage"
           wireLogs={wireLogs}
           consumptionLogs={consumptionLogs}
           projects={projects}

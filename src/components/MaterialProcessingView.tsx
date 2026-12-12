@@ -18,7 +18,7 @@ import { MasterDataAutocomplete } from './MasterDataAutocomplete';
 import { ProjectSearchSelector } from './ProjectSearchSelector';
 import { CopyBomModal } from './CopyBomModal';
 import { MaterialProcessingKiosk } from './MaterialProcessingKiosk';
-import { MaterialVarianceDashboard } from './MaterialVarianceDashboard';
+import { MaterialAnalyticsView } from './MaterialAnalyticsView';
 import { can } from '../utils/permissions';
 import { computeBomProjectSyncDiff } from '../utils/materialPipelineUtils';
 import { useUIStore } from '../store';
@@ -1008,97 +1008,95 @@ export default function MaterialProcessingView({
   };
 
   return (
-    <div className="space-y-6">
-      {/* HEADER SECTION */}
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b border-base-border pb-5">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-base-text font-sans flex items-center gap-2">
-            <Layers className="h-6 w-6 text-base-accent" />
-            Material Processing
-          </h1>
-          <p className="text-sm text-base-muted font-condensed uppercase tracking-wider mt-0.5">
-            Shop Floor Tracker & Stages Monitor
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          {!isReadOnly && (
-            <>
-              <button
-                onClick={handleOpenAddModal}
-                className="px-4 py-2 bg-base-accent hover:bg-base-accent/80 text-black font-condensed font-bold uppercase rounded-lg shadow transition duration-200 flex items-center gap-1.5 cursor-pointer text-sm"
-              >
-                <Plus className="h-4 w-4 stroke-[3]" /> Add Material
-              </button>
-              <button
-                onClick={() => setPasteImportOpen(true)}
-                className="px-4 py-2 bg-base-surface hover:bg-base-surface3 text-base-text font-condensed font-bold uppercase rounded-lg border border-base-border transition duration-200 flex items-center gap-1.5 cursor-pointer text-sm"
-                title="Paste Cutting List from Excel or PDF"
-              >
-                <Clipboard className="h-4 w-4 text-base-accent" /> Paste Cutting List
-              </button>
-              {currentUser?.role === 'admin' && filteredProcessings.length > 0 && (
-                <button
-                  onClick={handleDeleteAll}
-                  className="px-4 py-2 bg-red-500/10 hover:bg-red-500/20 text-red-500 hover:text-red-400 font-condensed font-bold uppercase rounded-lg border border-red-500/30 transition duration-200 flex items-center gap-1.5 cursor-pointer text-sm"
-                  title={selectedItemIds.length > 0 ? `Delete ${selectedItemIds.length} selected item(s)` : "Delete all material processing"}
-                >
-                  <Trash2 className="h-4 w-4" />
-                  {selectedItemIds.length > 0 
-                    ? `Delete Selected (${selectedItemIds.length})` 
-                    : selectedProjectId 
-                      ? `Delete All in Project` 
-                      : `Delete All (${filteredProcessings.length})`}
-                </button>
-              )}
-            </>
-          )}
+    <div className="space-y-5">
+      {/* MODULE SUB-NAVIGATION & CONTEXTUAL ACTIONS BAR */}
+      <div className="bg-base-surface border border-base-border rounded-xl p-2 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-1 bg-base-surface2 border border-base-border p-1 rounded-xl">
           <button
-            onClick={handleExportExcel}
-            className="px-4 py-2 bg-base-surface hover:bg-base-surface3 text-base-text font-condensed font-bold uppercase rounded-lg border border-base-border transition duration-200 flex items-center gap-1.5 cursor-pointer text-sm"
+            type="button"
+            onClick={() => setActiveSubTab('stages')}
+            className={`px-3.5 py-1.5 rounded-lg text-xs font-condensed font-bold uppercase tracking-wider transition-colors flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer ${
+              activeSubTab === 'stages'
+                ? 'bg-base-accent text-base-accent-fg'
+                : 'text-base-muted hover:text-base-text hover:bg-base-surface/60'
+            }`}
           >
-            <FileSpreadsheet className="h-4 w-4" /> Export Excel
+            <Layers className="h-3.5 w-3.5" />
+            <span>Stages Pipeline</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveSubTab('kiosk')}
+            className={`px-3.5 py-1.5 rounded-lg text-xs font-condensed font-bold uppercase tracking-wider transition-colors flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer ${
+              activeSubTab === 'kiosk'
+                ? 'bg-base-accent text-base-accent-fg'
+                : 'text-base-muted hover:text-base-text hover:bg-base-surface/60'
+            }`}
+          >
+            <Scan className="h-3.5 w-3.5" />
+            <span>Shop-Floor Kiosk</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveSubTab('variance')}
+            className={`px-3.5 py-1.5 rounded-lg text-xs font-condensed font-bold uppercase tracking-wider transition-colors flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer ${
+              activeSubTab === 'variance'
+                ? 'bg-base-accent text-base-accent-fg'
+                : 'text-base-muted hover:text-base-text hover:bg-base-surface/60'
+            }`}
+          >
+            <BarChart3 className="h-3.5 w-3.5" />
+            <span>Yield &amp; Analytics</span>
           </button>
         </div>
-      </div>
 
-      {/* MODULE SUB-NAVIGATION TABS */}
-      <div className="flex items-center gap-2 border-b border-base-border pb-3 overflow-x-auto scrollbar-none">
-        <button
-          onClick={() => setActiveSubTab('stages')}
-          className={`px-4 py-2 rounded-lg text-xs font-condensed font-black uppercase tracking-wider transition-all flex items-center gap-2 cursor-pointer ${
-            activeSubTab === 'stages'
-              ? 'bg-base-accent text-black shadow-sm'
-              : 'bg-base-surface hover:bg-base-surface2 text-base-muted hover:text-base-text border border-base-border'
-          }`}
-        >
-          <Layers className="h-4 w-4" />
-          <span>Stages Pipeline</span>
-        </button>
-
-        <button
-          onClick={() => setActiveSubTab('kiosk')}
-          className={`px-4 py-2 rounded-lg text-xs font-condensed font-black uppercase tracking-wider transition-all flex items-center gap-2 cursor-pointer ${
-            activeSubTab === 'kiosk'
-              ? 'bg-red-600 text-white shadow-sm ring-1 ring-red-400'
-              : 'bg-base-surface hover:bg-base-surface2 text-base-muted hover:text-base-text border border-base-border'
-          }`}
-        >
-          <Scan className="h-4 w-4 text-red-400" />
-          <span>Shop-Floor Kiosk</span>
-        </button>
-
-        <button
-          onClick={() => setActiveSubTab('variance')}
-          className={`px-4 py-2 rounded-lg text-xs font-condensed font-black uppercase tracking-wider transition-all flex items-center gap-2 cursor-pointer ${
-            activeSubTab === 'variance'
-              ? 'bg-emerald-600 text-white shadow-sm ring-1 ring-emerald-400'
-              : 'bg-base-surface hover:bg-base-surface2 text-base-muted hover:text-base-text border border-base-border'
-          }`}
-        >
-          <BarChart3 className="h-4 w-4 text-emerald-400" />
-          <span>Yield & Variance Analytics</span>
-        </button>
+        {activeSubTab === 'stages' && (
+          <div className="flex flex-wrap items-center gap-2 ml-auto">
+            {!isReadOnly && (
+              <>
+                <button
+                  type="button"
+                  onClick={handleOpenAddModal}
+                  className="px-3.5 py-2 bg-base-accent hover:bg-base-accent/90 text-base-accent-fg font-condensed font-bold uppercase tracking-wider rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer text-xs whitespace-nowrap shrink-0"
+                >
+                  <Plus className="h-3.5 w-3.5 stroke-[2.5]" /> Add Material
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPasteImportOpen(true)}
+                  className="px-3.5 py-2 bg-base-surface2 hover:bg-base-surface3 text-base-text font-condensed font-bold uppercase tracking-wider rounded-lg border border-base-border transition-colors flex items-center gap-1.5 cursor-pointer text-xs whitespace-nowrap shrink-0"
+                  title="Paste Cutting List from Excel or PDF"
+                >
+                  <Clipboard className="h-3.5 w-3.5 text-base-accent" /> Paste Cutting List
+                </button>
+                {currentUser?.role === 'admin' && filteredProcessings.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleDeleteAll}
+                    className="px-3.5 py-2 bg-red-500/10 hover:bg-red-500/20 text-red-500 hover:text-red-400 font-condensed font-bold uppercase tracking-wider rounded-lg border border-red-500/30 transition-colors flex items-center gap-1.5 cursor-pointer text-xs whitespace-nowrap shrink-0"
+                    title={selectedItemIds.length > 0 ? `Delete ${selectedItemIds.length} selected item(s)` : "Delete all material processing"}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    {selectedItemIds.length > 0
+                      ? `Delete Selected (${selectedItemIds.length})`
+                      : selectedProjectId
+                        ? 'Delete Project Items'
+                        : `Delete All (${filteredProcessings.length})`}
+                  </button>
+                )}
+              </>
+            )}
+            <button
+              type="button"
+              onClick={handleExportExcel}
+              className="px-3.5 py-2 bg-base-surface2 hover:bg-base-surface3 text-base-text font-condensed font-bold uppercase tracking-wider rounded-lg border border-base-border transition-colors flex items-center gap-1.5 cursor-pointer text-xs whitespace-nowrap shrink-0"
+            >
+              <FileSpreadsheet className="h-3.5 w-3.5" /> Export Excel
+            </button>
+          </div>
+        )}
       </div>
 
       {activeSubTab === 'kiosk' && (
@@ -1112,7 +1110,8 @@ export default function MaterialProcessingView({
       )}
 
       {activeSubTab === 'variance' && (
-        <MaterialVarianceDashboard
+        <MaterialAnalyticsView
+          defaultFocus="yield"
           currentUser={currentUser}
           projects={projects}
           onNavigateToKiosk={() => setActiveSubTab('kiosk')}

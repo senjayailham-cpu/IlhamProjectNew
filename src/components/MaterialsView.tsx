@@ -24,8 +24,6 @@ import {
   MaterialCategory,
   MaterialUnit,
   MaterialRequestStatus,
-  MaterialRequestUrgency,
-  MaterialRequestLine,
 } from '../types';
 import {
   Package,
@@ -52,7 +50,7 @@ interface MaterialsViewProps {
   onUpdateMaterialStock: (id: string, newStock: number) => void;
   onUpdateMaterial?: (id: string, updates: Partial<MaterialItem>) => void;
   onDeleteMaterial: (id: string) => void;
-  onAddMaterialRequest: (mr: Omit<MaterialRequest, 'id' | 'mrNo'>) => void;
+  onAddMaterialRequest?: (mr: Omit<MaterialRequest, 'id' | 'mrNo'>) => void;
   onUpdateMaterialRequestStatus: (
     id: string,
     status: MaterialRequestStatus,
@@ -83,7 +81,6 @@ export default function MaterialsView({
   onUpdateMaterialStock,
   onUpdateMaterial,
   onDeleteMaterial,
-  onAddMaterialRequest,
   onUpdateMaterialRequestStatus,
   onDeleteMaterialRequest,
   onAddConsumptionLog,
@@ -200,13 +197,6 @@ export default function MaterialsView({
   const [mrStatusFilter, setMrStatusFilter] = useState<string>('All');
   const [mrProjectFilter, setMrProjectFilter] = useState<string>('All');
   const [mrSearch, setMrSearch] = useState<string>('');
-  const [isCreatingRequest, setIsCreatingRequest] = useState(false);
-  const [mrProjectId, setMrProjectId] = useState('');
-  const [mrAssemblyId, setMrAssemblyId] = useState('');
-  const [mrUrgency, setMrUrgency] = useState<MaterialRequestUrgency>('Normal');
-  const [mrNotes, setMrNotes] = useState('');
-  const [mrLines, setMrLines] = useState<Array<{ materialId: string; qty: string }>>([]);
-  const [mrError, setMrError] = useState('');
   const [rejectingMrId, setRejectingMrId] = useState<string | null>(null);
   const [rejectReason, setRejectReason] = useState('');
 
@@ -230,11 +220,6 @@ export default function MaterialsView({
     }
   }, [isAddingLog]);
 
-  const activeProjects = useMemo(
-    () => projects.filter((p) => !p.isArchived && p.status !== 'completed'),
-    [projects]
-  );
-
   const stockSummary = useMemo(
     () => getMaterialStockSummary(materials),
     [materials]
@@ -256,19 +241,22 @@ export default function MaterialsView({
         materialName: reqFor.materialName,
       });
       setActiveTab('requests');
-      setIsCreatingRequest(true);
-      setMrError('');
-      setMrProjectId(reqFor.projectId || '');
-      setMrAssemblyId(reqFor.assemblyId || '');
-      setMrLines([
-        {
-          materialId: matched ? matched.id : '',
-          qty: String(reqFor.qty && reqFor.qty > 0 ? reqFor.qty : 1),
-        },
-      ]);
-      if (!matched && reqFor.materialName) {
-        setMrNotes(`BOM Shortage: ${reqFor.materialName}`);
-      }
+      useUIStore.getState().openQuickOrder({
+        category: 'material',
+        projectId: reqFor.projectId,
+        items: matched
+          ? [
+              {
+                materialId: matched.id,
+                qty: reqFor.qty && reqFor.qty > 0 ? reqFor.qty : 1,
+              },
+            ]
+          : undefined,
+        notes:
+          !matched && reqFor.materialName
+            ? `BOM Shortage: ${reqFor.materialName}${reqFor.qty ? ` (${reqFor.qty})` : ''}`
+            : undefined,
+      });
       clearDeepLink();
       return;
     }
@@ -603,98 +591,6 @@ export default function MaterialsView({
     }, 600);
   };
 
-  const handleCreateMRSubmit = () => {
-    if (isSubmittingRef.current) return;
-
-    if (!mrProjectId) {
-      setMrError('Please select a project');
-      return;
-    }
-    if (mrLines.length === 0) {
-      setMrError('Please add at least one material to the request list');
-      return;
-    }
-
-    const proj = projects.find((p) => p.id === mrProjectId);
-    const validLines: MaterialRequestLine[] = [];
-
-    for (const line of mrLines) {
-      if (!line.materialId) {
-        setMrError('Please select a material for all items');
-        return;
-      }
-      const qtyNum = Number(line.qty);
-      if (isNaN(qtyNum) || qtyNum <= 0) {
-        setMrError('Requested quantities must be greater than zero');
-        return;
-      }
-
-      let matName = '';
-      let matUnit: MaterialUnit = 'pcs';
-      const realMatId = line.materialId;
-
-      if (line.materialId.startsWith('mp_')) {
-        const mpId = line.materialId.replace('mp_', '');
-        const mpItem = proj?.materialProcessing?.find((m) => m.id === mpId);
-        if (mpItem) {
-          matName = mpItem.materialName || mpItem.description || 'Project Part';
-          matUnit = (mpItem.unit as MaterialUnit) || 'pcs';
-        } else {
-          setMrError('Selected project material item not found');
-          return;
-        }
-      } else {
-        const mat = materials.find((m) => m.id === line.materialId);
-        if (mat) {
-          matName = mat.name;
-          matUnit = mat.unit;
-        } else {
-          setMrError('Selected material not found');
-          return;
-        }
-      }
-
-      validLines.push({
-        materialId: realMatId,
-        materialName: matName,
-        unit: matUnit,
-        qtyRequested: qtyNum,
-      });
-    }
-
-    const assem = proj?.assemblies.find((a) => a.id === mrAssemblyId);
-
-    isSubmittingRef.current = true;
-    setIsBusy(true);
-
-    onAddMaterialRequest({
-      projectId: mrProjectId,
-      projectName: proj?.name || 'Unknown Project',
-      assemblyId: mrAssemblyId || undefined,
-      assemblyName: assem?.name || undefined,
-      urgency: mrUrgency,
-      status: 'Submitted',
-      items: validLines,
-      requestedBy: currentUser?.name || 'Anonymous',
-      requestedById: currentUser?.id || 'guest',
-      requestedDate: getLocalDateStr(),
-      notes: mrNotes.trim() || undefined,
-    });
-
-    setMrProjectId('');
-    setMrAssemblyId('');
-    setMrUrgency('Normal');
-    setMrNotes('');
-    setMrLines([]);
-    setMrError('');
-    setIsCreatingRequest(false);
-    showToast('Material Request submitted.', 'success');
-
-    setTimeout(() => {
-      isSubmittingRef.current = false;
-      setIsBusy(false);
-    }, 600);
-  };
 
   const handleManualLogSubmit = async () => {
     if (isSubmittingRef.current) return;
@@ -1854,9 +1750,7 @@ export default function MaterialsView({
         <MaterialRequestsTab
           requests={filteredRequests}
           totalRequestsCount={materialRequests.length}
-          materials={materials}
           projects={projects}
-          activeProjects={activeProjects}
           canRequestMaterial={canRequestMaterial}
           canIssueMaterial={canIssueMaterial}
           canDeleteMaterials={canDeleteMaterials}
@@ -1866,21 +1760,9 @@ export default function MaterialsView({
           onProjectFilterChange={setMrProjectFilter}
           mrSearch={mrSearch}
           onMrSearchChange={setMrSearch}
-          isCreatingRequest={isCreatingRequest}
-          onSetIsCreatingRequest={setIsCreatingRequest}
-          mrProjectId={mrProjectId}
-          onMrProjectIdChange={setMrProjectId}
-          mrAssemblyId={mrAssemblyId}
-          onMrAssemblyIdChange={setMrAssemblyId}
-          mrUrgency={mrUrgency}
-          onMrUrgencyChange={setMrUrgency}
-          mrNotes={mrNotes}
-          onMrNotesChange={setMrNotes}
-          mrLines={mrLines}
-          onSetMrLines={setMrLines}
-          mrError={mrError}
-          isBusy={isBusy}
-          onCreateMRSubmit={handleCreateMRSubmit}
+          onOpenNewRequest={() =>
+            useUIStore.getState().openQuickOrder({ category: 'material' })
+          }
           rejectingMrId={rejectingMrId}
           onSetRejectingMrId={setRejectingMrId}
           rejectReason={rejectReason}

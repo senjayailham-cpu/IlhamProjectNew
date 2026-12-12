@@ -23,7 +23,6 @@ import {
   EditBacModal,
   ActiveOperationalModal,
 } from './evms/EvmsOperationalModals';
-import { PredictiveScheduleDelayAlert } from './PredictiveScheduleDelayAlert';
 import {
   ChevronLeft,
   ChevronRight,
@@ -375,49 +374,9 @@ export default function DashboardView({
 
   return (
     <div className="space-y-5 pb-10">
-      {/* HEADER & GLOBAL EVMS CONTROL BAR */}
-      <div className="bg-base-surface border border-base-border rounded-xl p-4 sm:p-5 flex flex-col gap-3.5">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-          <div>
-            <h2 className="font-condensed font-black text-xl sm:text-2xl uppercase tracking-tight text-base-text">
-              EVMS Portfolio Cockpit
-            </h2>
-            <p className="text-xs text-base-muted mt-0.5">
-              Budgets, earned value, actual cost &amp; completion forecasts · Cutoff {dashDate}
-            </p>
-          </div>
-
-          {/* Unit Basis Switcher: Currency vs Man-Hours */}
-          <div className="flex items-center gap-1 bg-base-surface2 p-1 rounded-xl border border-base-border self-start lg:self-auto shrink-0">
-            <button
-              type="button"
-              onClick={() => setUnitMode('cost')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                unitMode === 'cost'
-                  ? 'bg-base-surface text-base-text border border-base-border shadow-2xs'
-                  : 'text-base-muted hover:text-base-text'
-              }`}
-            >
-              <Wallet className="w-3.5 h-3.5 text-base-accent" />
-              <span>Cost ({currency})</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setUnitMode('hours')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                unitMode === 'hours'
-                  ? 'bg-base-surface text-base-text border border-base-border shadow-2xs'
-                  : 'text-base-muted hover:text-base-text'
-              }`}
-            >
-              <Clock className="w-3.5 h-3.5 text-base-blue" />
-              <span>Man-Hours</span>
-            </button>
-          </div>
-        </div>
-
-        {/* Single-Row Unified Filter Bar */}
-        <div className="pt-3 border-t border-base-border flex flex-wrap items-center justify-between gap-2.5">
+      {/* UNIFIED EVMS FILTER & UNIT CONTROL BAR */}
+      <div className="bg-base-surface border border-base-border rounded-xl p-3 sm:px-4 flex flex-col gap-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
           {/* Period & Cutoff Date */}
           <div className="flex flex-wrap items-center gap-2">
             <div className="flex items-center bg-base-surface2 border border-base-border rounded-xl p-0.5">
@@ -489,8 +448,8 @@ export default function DashboardView({
             </div>
           </div>
 
-          {/* Workshop & Project Selectors */}
-          <div className="flex flex-wrap items-center gap-2">
+          {/* Workshop, Project Selectors & Unit Mode */}
+          <div className="flex flex-wrap items-center gap-2 ml-auto">
             <div className="relative flex items-center">
               <MapPin className="w-3.5 h-3.5 text-base-muted absolute left-2.5 pointer-events-none" />
               <select
@@ -508,7 +467,7 @@ export default function DashboardView({
             <select
               value={selectedProjectId}
               onChange={(e) => setSelectedProjectId(e.target.value)}
-              className="px-3 py-1.5 rounded-xl bg-base-surface2 border border-base-border text-xs font-medium text-base-text focus:outline-none focus:border-base-accent max-w-[230px] cursor-pointer"
+              className="px-3 py-1.5 rounded-xl bg-base-surface2 border border-base-border text-xs font-medium text-base-text focus:outline-none focus:border-base-accent max-w-[220px] cursor-pointer"
               aria-label="Filter by Project"
             >
               <option value="all">All Projects ({scopedProjects.length})</option>
@@ -519,11 +478,38 @@ export default function DashboardView({
                 </option>
               ))}
             </select>
+
+            <div className="flex items-center gap-1 bg-base-surface2 p-0.5 rounded-xl border border-base-border shrink-0">
+              <button
+                type="button"
+                onClick={() => setUnitMode('cost')}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  unitMode === 'cost'
+                    ? 'bg-base-surface text-base-text border border-base-border shadow-2xs'
+                    : 'text-base-muted hover:text-base-text'
+                }`}
+              >
+                <Wallet className="w-3.5 h-3.5 text-base-accent" />
+                <span>Cost ({currency})</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setUnitMode('hours')}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  unitMode === 'hours'
+                    ? 'bg-base-surface text-base-text border border-base-border shadow-2xs'
+                    : 'text-base-muted hover:text-base-text'
+                }`}
+              >
+                <Clock className="w-3.5 h-3.5 text-base-blue" />
+                <span>Hours</span>
+              </button>
+            </div>
           </div>
         </div>
 
         {evmsSummary.estimatedBacCount > 0 && (
-          <div className="flex items-center gap-2 text-[11px] text-base-muted pt-1">
+          <div className="flex items-center gap-2 text-[11px] text-base-muted pt-1 border-t border-base-border/60">
             <Info className="w-3.5 h-3.5 text-base-accent shrink-0" />
             <span>
               <strong className="text-base-text">{evmsSummary.estimatedBacCount} project(s)</strong> use an auto-estimated BAC — click the pencil icon in the portfolio table below to enter contract BAC.
@@ -564,36 +550,22 @@ export default function DashboardView({
         onEditBac={onUpdateProject ? (proj) => setEditingBacProject(proj) : undefined}
       />
 
-      {/* ZONE 3: UNIFIED OPERATIONAL READINESS & SCHEDULE RISK */}
-      <div className="space-y-3">
-        <OperationalAlertStrip
-          presentCount={presentPersonnelToday.length}
-          totalEmployees={employees.length}
-          absentCount={absentPersonnelToday.length}
-          totalManHours={totalManHours}
-          openProblemsCount={openProblemReports.length}
-          pendingInspectionsCount={pendingInspectionsCount}
-          criticalMaterialCount={outOfStockItems.length + lowStockItems.length}
-          pendingMrCount={pendingMrCount}
-          overdueProjectsCount={overdueProjectsList.length}
-          overdueTasksCount={overdueTasksList.length}
-          totalActiveProblems={totalActiveProblems}
-          onOpenModal={(modal) => setActiveModal(modal)}
-          onNavigate={setActiveTab}
-        />
-
-        <PredictiveScheduleDelayAlert
-          projects={scopedProjects}
-          timesheets={timesheets}
-          problemReports={problemReports}
-          inspections={inspections}
-          todayStr={dashDate}
-          variant="banner"
-          openSpotlight={openSpotlight}
-          onNavigateToSchedule={() => setActiveTab?.('gantt')}
-          onNavigateToProblemCenter={() => setActiveModal('problem-center')}
-        />
-      </div>
+      {/* ZONE 3: UNIFIED OPERATIONAL READINESS */}
+      <OperationalAlertStrip
+        presentCount={presentPersonnelToday.length}
+        totalEmployees={employees.length}
+        absentCount={absentPersonnelToday.length}
+        totalManHours={totalManHours}
+        openProblemsCount={openProblemReports.length}
+        pendingInspectionsCount={pendingInspectionsCount}
+        criticalMaterialCount={outOfStockItems.length + lowStockItems.length}
+        pendingMrCount={pendingMrCount}
+        overdueProjectsCount={overdueProjectsList.length}
+        overdueTasksCount={overdueTasksList.length}
+        totalActiveProblems={totalActiveProblems}
+        onOpenModal={(modal) => setActiveModal(modal)}
+        onNavigate={setActiveTab}
+      />
 
       {/* ZONE 4: OPERATIONAL DETAIL & BAC EDITOR MODALS */}
       <EvmsOperationalModals

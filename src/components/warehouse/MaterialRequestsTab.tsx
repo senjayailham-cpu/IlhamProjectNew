@@ -5,23 +5,18 @@ import {
   ListFilter,
   Plus,
   Search,
-  Send,
   Trash2,
   X,
 } from 'lucide-react';
 import {
-  MaterialItem,
   MaterialRequest,
-  MaterialRequestUrgency,
   Project,
 } from '../../types';
 
 interface MaterialRequestsTabProps {
   requests: MaterialRequest[];
   totalRequestsCount: number;
-  materials: MaterialItem[];
   projects: Project[];
-  activeProjects: Project[];
   canRequestMaterial: boolean;
   canIssueMaterial: boolean;
   canDeleteMaterials: boolean;
@@ -31,23 +26,7 @@ interface MaterialRequestsTabProps {
   onProjectFilterChange: (val: string) => void;
   mrSearch: string;
   onMrSearchChange: (val: string) => void;
-  isCreatingRequest: boolean;
-  onSetIsCreatingRequest: (open: boolean) => void;
-  mrProjectId: string;
-  onMrProjectIdChange: (id: string) => void;
-  mrAssemblyId: string;
-  onMrAssemblyIdChange: (id: string) => void;
-  mrUrgency: MaterialRequestUrgency;
-  onMrUrgencyChange: (val: MaterialRequestUrgency) => void;
-  mrNotes: string;
-  onMrNotesChange: (val: string) => void;
-  mrLines: Array<{ materialId: string; qty: string }>;
-  onSetMrLines: React.Dispatch<
-    React.SetStateAction<Array<{ materialId: string; qty: string }>>
-  >;
-  mrError: string;
-  isBusy: boolean;
-  onCreateMRSubmit: () => void;
+  onOpenNewRequest: () => void;
   rejectingMrId: string | null;
   onSetRejectingMrId: (id: string | null) => void;
   rejectReason: string;
@@ -61,9 +40,7 @@ interface MaterialRequestsTabProps {
 export const MaterialRequestsTab: React.FC<MaterialRequestsTabProps> = ({
   requests,
   totalRequestsCount,
-  materials,
   projects,
-  activeProjects,
   canRequestMaterial,
   canIssueMaterial,
   canDeleteMaterials,
@@ -73,21 +50,7 @@ export const MaterialRequestsTab: React.FC<MaterialRequestsTabProps> = ({
   onProjectFilterChange,
   mrSearch,
   onMrSearchChange,
-  isCreatingRequest,
-  onSetIsCreatingRequest,
-  mrProjectId,
-  onMrProjectIdChange,
-  mrAssemblyId,
-  onMrAssemblyIdChange,
-  mrUrgency,
-  onMrUrgencyChange,
-  mrNotes,
-  onMrNotesChange,
-  mrLines,
-  onSetMrLines,
-  mrError,
-  isBusy,
-  onCreateMRSubmit,
+  onOpenNewRequest,
   rejectingMrId,
   onSetRejectingMrId,
   rejectReason,
@@ -97,254 +60,11 @@ export const MaterialRequestsTab: React.FC<MaterialRequestsTabProps> = ({
   onIssueMR,
   onDeleteRequest,
 }) => {
-  const selectedMrProjectObj = projects.find((p) => p.id === mrProjectId);
   const hasActiveFilters =
     mrStatusFilter !== 'All' || mrProjectFilter !== 'All' || mrSearch.trim() !== '';
 
   return (
     <div className="space-y-4">
-      {/* CREATE NEW REQUEST PANEL */}
-      {isCreatingRequest && (
-        <div className="bg-base-surface border border-base-accent/50 rounded-xl p-5 space-y-4">
-          <div className="flex items-center justify-between border-b border-base-border pb-3">
-            <h3 className="font-condensed font-black uppercase text-sm text-base-text tracking-wide flex items-center gap-2">
-              <Send className="h-4 w-4 text-base-accent" />
-              <span>Draft Material Request</span>
-            </h3>
-            <button
-              type="button"
-              onClick={() => onSetIsCreatingRequest(false)}
-              className="p-1.5 rounded-lg hover:bg-base-surface2 text-base-muted hover:text-base-text cursor-pointer"
-              aria-label="Close new material request form"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-
-          {mrError && (
-            <div className="p-2.5 text-xs text-red-500 bg-red-500/10 border border-red-500/20 rounded-lg font-medium">
-              {mrError}
-            </div>
-          )}
-
-          <div className="space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div>
-                <label className="block text-[11px] uppercase font-bold text-base-muted mb-1 font-condensed tracking-wider">
-                  Target Project <span className="text-red-500">*</span>
-                </label>
-                <select
-                  required
-                  value={mrProjectId}
-                  onChange={(e) => {
-                    onMrProjectIdChange(e.target.value);
-                    onMrAssemblyIdChange('');
-                  }}
-                  className="w-full bg-base-surface2 border border-base-border rounded-lg px-3 py-2 text-xs focus:border-base-accent outline-none font-semibold text-base-text"
-                >
-                  <option value="">-- Select Active Project --</option>
-                  {activeProjects.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name} ({p.client})
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-[11px] uppercase font-bold text-base-muted mb-1 font-condensed tracking-wider">
-                  Sub-Assembly (Optional)
-                </label>
-                <select
-                  value={mrAssemblyId}
-                  onChange={(e) => onMrAssemblyIdChange(e.target.value)}
-                  disabled={!mrProjectId}
-                  className="w-full bg-base-surface2 border border-base-border rounded-lg px-3 py-2 text-xs focus:border-base-accent outline-none font-semibold text-base-text disabled:opacity-50"
-                >
-                  <option value="">-- Select Assembly --</option>
-                  {selectedMrProjectObj?.assemblies.map((a) => (
-                    <option key={a.id} value={a.id}>
-                      {a.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-[11px] uppercase font-bold text-base-muted mb-1 font-condensed tracking-wider">
-                  Urgency
-                </label>
-                <select
-                  value={mrUrgency}
-                  onChange={(e) =>
-                    onMrUrgencyChange(e.target.value as MaterialRequestUrgency)
-                  }
-                  className="w-full bg-base-surface2 border border-base-border rounded-lg px-3 py-2 text-xs focus:border-base-accent outline-none font-semibold text-base-text"
-                >
-                  <option value="Normal">Normal</option>
-                  <option value="Urgent">Urgent</option>
-                  <option value="Critical">Critical</option>
-                </select>
-              </div>
-            </div>
-
-            <div className="bg-base-surface2/60 rounded-xl p-4 border border-base-border space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] uppercase font-bold text-base-muted font-condensed tracking-wider">
-                  Request Line Items
-                </span>
-                <button
-                  type="button"
-                  onClick={() =>
-                    onSetMrLines((prev) => [...prev, { materialId: '', qty: '1' }])
-                  }
-                  className="px-2.5 py-1 bg-base-surface border border-base-border hover:bg-base-surface3 transition-colors rounded-lg text-[11px] font-condensed font-bold uppercase flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0"
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  <span>Add Item Row</span>
-                </button>
-              </div>
-
-              {mrLines.length === 0 ? (
-                <div className="text-center py-4 text-xs text-base-muted italic">
-                  No items added yet. Click &quot;Add Item Row&quot; to select materials.
-                </div>
-              ) : (
-                <div className="space-y-2">
-                  {mrLines.map((line, idx) => {
-                    let selectedUnit = 'pcs';
-                    if (line.materialId.startsWith('mp_') && selectedMrProjectObj) {
-                      const mpId = line.materialId.replace('mp_', '');
-                      const mpItem = selectedMrProjectObj.materialProcessing?.find(
-                        (m) => m.id === mpId
-                      );
-                      if (mpItem?.unit) selectedUnit = mpItem.unit;
-                    } else {
-                      const currentMat = materials.find((m) => m.id === line.materialId);
-                      if (currentMat) selectedUnit = currentMat.unit;
-                    }
-
-                    return (
-                      <div
-                        key={idx}
-                        className="flex flex-wrap sm:flex-nowrap items-center gap-2.5 bg-base-surface p-2 border border-base-border rounded-lg"
-                      >
-                        <div className="flex-1 min-w-[200px]">
-                          <select
-                            value={line.materialId}
-                            onChange={(e) => {
-                              const val = e.target.value;
-                              const updated = [...mrLines];
-                              updated[idx].materialId = val;
-                              if (val.startsWith('mp_') && selectedMrProjectObj) {
-                                const mpId = val.replace('mp_', '');
-                                const mpItem = selectedMrProjectObj.materialProcessing?.find(
-                                  (m) => m.id === mpId
-                                );
-                                if (mpItem?.qty) {
-                                  updated[idx].qty = String(mpItem.qty);
-                                }
-                              }
-                              onSetMrLines(updated);
-                            }}
-                            className="w-full bg-base-surface2 border border-base-border rounded-lg px-2.5 py-1.5 text-xs outline-none focus:border-base-accent font-semibold text-base-text"
-                          >
-                            <option value="">-- Select Material Item --</option>
-                            {selectedMrProjectObj?.materialProcessing &&
-                              selectedMrProjectObj.materialProcessing.length > 0 && (
-                                <optgroup
-                                  label={`Project Items (${selectedMrProjectObj.name})`}
-                                >
-                                  {selectedMrProjectObj.materialProcessing.map((mp) => (
-                                    <option key={'mp_' + mp.id} value={'mp_' + mp.id}>
-                                      {mp.materialName || mp.description} (WO:{' '}
-                                      {mp.workOrder || selectedMrProjectObj.client || 'General'} ·
-                                      Req: {mp.qty} {mp.unit || 'pcs'})
-                                    </option>
-                                  ))}
-                                </optgroup>
-                              )}
-                            <optgroup label="Warehouse Material Stock">
-                              {materials.map((m) => (
-                                <option key={m.id} value={m.id}>
-                                  {m.partNumber ? `[${m.partNumber}] ` : ''}
-                                  {m.name} ({m.category} · Stock: {m.currentStock} {m.unit})
-                                </option>
-                              ))}
-                            </optgroup>
-                          </select>
-                        </div>
-
-                        <div className="w-28 flex items-center gap-1.5 shrink-0">
-                          <input
-                            type="number"
-                            min="1"
-                            step="any"
-                            placeholder="Qty"
-                            value={line.qty}
-                            onChange={(e) => {
-                              const updated = [...mrLines];
-                              updated[idx].qty = e.target.value;
-                              onSetMrLines(updated);
-                            }}
-                            className="w-full bg-base-surface2 border border-base-border rounded-lg px-2 py-1.5 text-xs outline-none text-right font-bold tabular-nums text-base-text font-mono"
-                          />
-                          <span className="text-[11px] font-bold uppercase text-base-muted select-none w-9">
-                            {selectedUnit}
-                          </span>
-                        </div>
-
-                        <button
-                          type="button"
-                          onClick={() =>
-                            onSetMrLines((prev) => prev.filter((_, i) => i !== idx))
-                          }
-                          className="p-1.5 rounded-lg text-base-muted hover:text-red-500 hover:bg-red-500/10 cursor-pointer shrink-0"
-                          aria-label="Remove item row"
-                        >
-                          <X className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-
-            <div>
-              <label className="block text-[11px] uppercase font-bold text-base-muted mb-1 font-condensed tracking-wider">
-                Notes / Purpose
-              </label>
-              <textarea
-                rows={2}
-                placeholder="Work order details, welder allocations, or assembly stage..."
-                value={mrNotes}
-                onChange={(e) => onMrNotesChange(e.target.value)}
-                className="w-full bg-base-surface2 border border-base-border rounded-lg px-3 py-2 text-xs focus:border-base-accent outline-none font-medium text-base-text"
-              />
-            </div>
-
-            <div className="flex justify-end gap-2 pt-2 border-t border-base-border">
-              <button
-                type="button"
-                onClick={() => onSetIsCreatingRequest(false)}
-                className="px-4 py-2 border border-base-border hover:bg-base-surface2 rounded-lg text-xs font-condensed font-bold uppercase transition-colors cursor-pointer whitespace-nowrap shrink-0"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={onCreateMRSubmit}
-                disabled={isBusy}
-                className="px-4 py-2 bg-base-accent text-white hover:bg-base-accent/90 rounded-lg text-xs font-condensed font-bold uppercase transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0"
-              >
-                <Send className="h-3.5 w-3.5" />
-                <span>Submit Request</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* REJECT REASON BAR */}
       {rejectingMrId && (
@@ -447,7 +167,7 @@ export const MaterialRequestsTab: React.FC<MaterialRequestsTabProps> = ({
           {canRequestMaterial && (
             <button
               type="button"
-              onClick={() => onSetIsCreatingRequest(true)}
+              onClick={onOpenNewRequest}
               className="px-4 py-2 bg-base-accent text-white hover:bg-base-accent/90 rounded-lg text-xs font-condensed font-bold uppercase tracking-wide flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
               <Plus className="h-4 w-4" />

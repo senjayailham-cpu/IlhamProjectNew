@@ -20,6 +20,7 @@ export interface QuickOrderOptions {
   items?: Array<{ materialId: string; qty?: number }>;
   category?: 'all' | 'consumable' | 'material' | 'low_stock';
   projectId?: string;
+  notes?: string;
 }
 
 interface UIStore {

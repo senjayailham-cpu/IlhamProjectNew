@@ -4,7 +4,7 @@ import { User, Project, ProblemReport, InspectionRequest } from '../../types';
 import { useAppStore, useUIStore } from '../../store';
 import BrandLogo from '../common/BrandLogo';
 import {
-  ChevronLeft, ChevronRight, Folder, Key, LogOut, Wifi, WifiOff,
+  ChevronLeft, ChevronRight, Folder, Wifi, WifiOff,
   LayoutGrid, AlertTriangle, Clock, CheckCircle, Archive, ClipboardCheck, Flame, FileText, FileBadge, ListTree, Users, UserCheck, ShieldCheck, BarChart2, Package, Layers, Database, Trophy, Calendar, TrendingUp, Factory, Settings, Droplets
 } from 'lucide-react';
 
@@ -54,8 +54,8 @@ interface AppSidebarProps {
   problemReports?: ProblemReport[];
   inspections?: InspectionRequest[];
   currentUser: User;
-  onLogout: () => void;
-  onChangePassword: () => void;
+  onLogout?: () => void;
+  onChangePassword?: () => void;
 }
 
 export function AppSidebar({
@@ -67,13 +67,9 @@ export function AppSidebar({
   sectionGroups,
   inspections: propInspections,
   currentUser,
-  onLogout,
-  onChangePassword,
 }: AppSidebarProps) {
   const storeActiveTab = useUIStore((s) => s.activeTab);
   const storeSetActiveTab = useUIStore((s) => s.setActiveTab);
-  const shopFloorMode = useUIStore((s) => s.shopFloorMode);
-  const toggleShopFloorMode = useUIStore((s) => s.toggleShopFloorMode);
 
   const storeInspections = useAppStore((s) => s.inspections);
   const isOffline = useAppStore((s) => s.isOffline);
@@ -126,11 +122,6 @@ export function AppSidebar({
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [toggleSidebar]);
-
-  const canUseShopFloor =
-    currentUser.role === 'coordinator' ||
-    currentUser.role === 'admin' ||
-    currentUser.allowedFeatures?.includes('shopfloor');
 
   return (
     <>
@@ -294,7 +285,7 @@ export function AppSidebar({
           })}
         </nav>
 
-        {/* Footer Profile User Card / Icon-Only Controls */}
+        {/* Footer User Identity & Sync Status */}
         <div className="border-t border-base-border p-3 shrink-0 space-y-2">
           {!sidebarCollapsed && (
             <div className="flex items-center justify-between px-2 text-[10px] font-condensed font-bold uppercase tracking-wider text-base-muted select-none">
@@ -312,60 +303,21 @@ export function AppSidebar({
           )}
 
           {!sidebarCollapsed ? (
-            <div className="flex flex-col space-y-2.5 bg-base-surface2 p-3 rounded-xl border border-base-border">
-              <div className="flex items-center gap-2.5">
-                <div className="h-8 w-8 rounded-lg bg-base-accent text-base-accent-fg flex items-center justify-center font-bold text-xs uppercase shrink-0">
-                  {currentUser.name.slice(0, 2)}
-                </div>
-                <div className="flex-1 min-w-0 leading-none">
-                  <h4 className="text-xs font-bold text-base-text truncate">
-                    {currentUser.name}
-                  </h4>
-                  <span className="text-[10px] font-semibold text-base-accent uppercase tracking-wider block mt-1">
-                    {currentUser.role}
-                  </span>
-                </div>
+            <div className="flex items-center gap-2.5 bg-base-surface2 p-2.5 rounded-xl border border-base-border">
+              <div className="h-8 w-8 rounded-lg bg-base-accent text-base-accent-fg flex items-center justify-center font-bold text-xs uppercase shrink-0">
+                {currentUser.name.slice(0, 2)}
               </div>
-              <div className="flex items-center justify-between border-t border-base-border/60 pt-2 text-[11px] font-semibold select-none">
-                {canUseShopFloor && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      toggleShopFloorMode();
-                      if (!shopFloorMode) {
-                        setActiveTab('shopfloor');
-                      }
-                    }}
-                    className={`flex items-center gap-1 cursor-pointer transition-colors ${
-                      shopFloorMode
-                        ? 'text-amber-600 dark:text-amber-400 font-bold'
-                        : 'text-base-muted hover:text-amber-600 dark:hover:text-amber-400'
-                    }`}
-                  >
-                    <Factory className="h-3.5 w-3.5" />
-                    <span>{shopFloorMode ? 'Exit SF' : 'Shop Floor'}</span>
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={onChangePassword}
-                  className="flex items-center gap-1 text-base-muted hover:text-base-text cursor-pointer transition-colors"
-                >
-                  <Key className="h-3.5 w-3.5" />
-                  <span>Password</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={onLogout}
-                  className="flex items-center gap-1 text-base-muted hover:text-red-600 dark:hover:text-red-400 cursor-pointer transition-colors"
-                >
-                  <LogOut className="h-3.5 w-3.5" />
-                  <span>Log Out</span>
-                </button>
+              <div className="flex-1 min-w-0 leading-none">
+                <h4 className="text-xs font-bold text-base-text truncate">
+                  {currentUser.name}
+                </h4>
+                <span className="text-[10px] font-semibold text-base-accent uppercase tracking-wider block mt-1">
+                  {currentUser.role}
+                </span>
               </div>
             </div>
           ) : (
-            <div className="flex flex-col items-center space-y-2 py-0.5">
+            <div className="flex flex-col items-center py-0.5">
               <div
                 tabIndex={0}
                 onMouseEnter={(e) =>
@@ -381,68 +333,6 @@ export function AppSidebar({
               >
                 {currentUser.name.slice(0, 2)}
               </div>
-
-              <div className="w-7 border-t border-base-border/70 my-1" />
-
-              {canUseShopFloor && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    toggleShopFloorMode();
-                    if (!shopFloorMode) {
-                      setActiveTab('shopfloor');
-                    }
-                  }}
-                  onMouseEnter={(e) =>
-                    showTooltip(
-                      e.currentTarget,
-                      shopFloorMode ? 'Exit Shop Floor Mode' : 'Shop Floor Mode'
-                    )
-                  }
-                  onMouseLeave={hideTooltip}
-                  onFocus={(e) =>
-                    showTooltip(
-                      e.currentTarget,
-                      shopFloorMode ? 'Exit Shop Floor Mode' : 'Shop Floor Mode'
-                    )
-                  }
-                  onBlur={hideTooltip}
-                  aria-label={shopFloorMode ? 'Exit Shop Floor Mode' : 'Shop Floor Mode'}
-                  className={`w-9 h-9 rounded-xl flex items-center justify-center transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-base-accent ${
-                    shopFloorMode
-                      ? 'bg-amber-600 text-white'
-                      : 'hover:bg-base-surface2 text-base-muted hover:text-amber-600 dark:hover:text-amber-400'
-                  }`}
-                >
-                  <Factory className="h-4 w-4" />
-                </button>
-              )}
-
-              <button
-                type="button"
-                onClick={onChangePassword}
-                onMouseEnter={(e) => showTooltip(e.currentTarget, 'Change Password')}
-                onMouseLeave={hideTooltip}
-                onFocus={(e) => showTooltip(e.currentTarget, 'Change Password')}
-                onBlur={hideTooltip}
-                aria-label="Change Password"
-                className="w-9 h-9 rounded-xl flex items-center justify-center hover:bg-base-surface2 text-base-muted hover:text-base-text transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-base-accent"
-              >
-                <Key className="h-4 w-4" />
-              </button>
-
-              <button
-                type="button"
-                onClick={onLogout}
-                onMouseEnter={(e) => showTooltip(e.currentTarget, 'Log Out')}
-                onMouseLeave={hideTooltip}
-                onFocus={(e) => showTooltip(e.currentTarget, 'Log Out')}
-                onBlur={hideTooltip}
-                aria-label="Log Out"
-                className="w-9 h-9 rounded-xl flex items-center justify-center hover:bg-base-surface2 text-base-muted hover:text-red-600 dark:hover:text-red-400 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-base-accent"
-              >
-                <LogOut className="h-4 w-4" />
-              </button>
             </div>
           )}
         </div>

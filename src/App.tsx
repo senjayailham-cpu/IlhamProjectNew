@@ -43,13 +43,12 @@ import { PageLoadingFallback } from './components/layout/PageLoadingFallback';
 import { LoginPage } from './pages';
 
 // Lazy imports for views/pages
-const DashboardView = lazy(() => import('./components/DashboardView'));
+const DashboardHub = lazy(() => import('./pages/DashboardHub'));
 const ShopFloorHub = lazy(() => import('./pages/ShopFloorHub'));
 const ProjectsPage = lazy(() => import('./pages/ProjectsPage').then(m => ({ default: m.ProjectsPage })));
 const ManpowerTimesheetHub = lazy(() => import('./pages/ManpowerTimesheetHub'));
 const InspectionView = lazy(() => import('./components/InspectionView'));
 const WarehouseConsumablesHub = lazy(() => import('./pages/WarehouseConsumablesHub'));
-const DailyReportView = lazy(() => import('./components/DailyReportView'));
 const EmployeesView = lazy(() => import('./components/EmployeesView'));
 const ProjectSchedulePage = lazy(() => import('./pages/ProjectSchedulePage').then(m => ({ default: m.ProjectSchedulePage })));
 const MaterialProcessingView = lazy(() => import('./components/MaterialProcessingView'));
@@ -104,7 +103,7 @@ const sectionGroups = [
   },
   {
     title: 'Admin & Reports',
-    items: ['dailyreport', 'employees', 'orgsettings']
+    items: ['employees', 'orgsettings']
   }
 ];
 
@@ -302,15 +301,18 @@ function AppContent() {
   }, [currentUser, users]);
 
   // Sub-tab states for unified hubs
+  const [dashSubTab, setDashSubTab] = useState<'cockpit' | 'dailyreport'>('cockpit');
   const [shopFloorSubTab, setShopFloorSubTab] = useState<'hub' | 'progress'>('hub');
   const [manpowerSubTab, setManpowerSubTab] = useState<'timesheet' | 'manpower'>('timesheet');
   const [warehouseSubTab, setWarehouseSubTab] = useState<'materials' | 'consumable' | 'kpi'>('materials');
-  const [scheduleSubTab, setScheduleSubTab] = useState<'gantt' | 'timeline' | 'risk'>('gantt');
+  const [scheduleSubTab, setScheduleSubTab] = useState<'gantt' | 'risk'>('gantt');
   const [settingsSubTab, setSettingsSubTab] = useState<'organization' | 'masterdata' | 'users'>('organization');
 
   // Helper to remap legacy & deep-link tab names to unified hubs
   const getMappedTab = (tab: string) => {
     switch (tab) {
+      case 'dailyreport':
+        return 'dash';
       case 'focus':
       case 'focus24':
       case 'progress':
@@ -337,6 +339,12 @@ function AppContent() {
 
   const applySubTabForRoute = (rawTab: string) => {
     switch (rawTab) {
+      case 'dailyreport':
+        setDashSubTab('dailyreport');
+        break;
+      case 'dash':
+        setDashSubTab('cockpit');
+        break;
       case 'focus':
       case 'focus24':
       case 'shopfloor':
@@ -365,8 +373,6 @@ function AppContent() {
         setScheduleSubTab('risk');
         break;
       case 'timeline':
-        setScheduleSubTab('timeline');
-        break;
       case 'schedule':
       case 'gantt':
         setScheduleSubTab('gantt');
@@ -1858,7 +1864,6 @@ function AppContent() {
     { id: 'inspections', label: 'QC Inspection', icon: 'ClipboardCheck', access: ['admin', 'manager', 'coordinator', 'project control', 'quality control'] },
     { id: 'drawings', label: 'Drawing Register', icon: 'FileBadge', access: ['admin', 'manager', 'project control', 'quality control', 'coordinator', 'viewer'] },
     { id: 'bom', label: 'BOM', icon: 'ListTree', access: ['admin', 'manager', 'project control', 'coordinator'] },
-    { id: 'dailyreport', label: 'Daily Report', icon: 'FileText', access: ['admin', 'manager', 'project control'] },
     { id: 'employees', label: 'Employees', icon: 'Users', access: ['admin', 'manager'] },
     { id: 'orgsettings', label: 'System Settings', icon: 'Settings', access: ['admin', 'manager'] }
   ], [orgSettings]);
@@ -2096,7 +2101,13 @@ function AppContent() {
               )}
 
               {activeTab === 'dash' && (
-                <DashboardView
+                <DashboardHub
+                  subTab={dashSubTab}
+                  onSubTabChange={setDashSubTab}
+                  canViewDailyReport={
+                    can('manageDailyReport') ||
+                    Boolean(currentUser?.allowedFeatures?.includes('dailyreport'))
+                  }
                   projects={projects}
                   timesheets={timesheets}
                   wireLogs={wireLogs}
@@ -2109,6 +2120,16 @@ function AppContent() {
                   setSelectedMonth={setSelectedMonth}
                   problemReports={problemReports}
                   inspections={inspections}
+                  activityLogs={activities}
+                  reportDate={reportDate}
+                  setReportDate={setReportDate}
+                  clearActivityLogs={() => {
+                    setRealActivities([]);
+                    verifyMarkChanged();
+                  }}
+                  openPrintView={() => window.print()}
+                  orgSettings={orgSettings}
+                  currentUser={currentUser}
                   setActiveTab={navigateTo}
                   openSpotlight={(id) => {
                     projectsHook.setSpotlightProjectId(id);
@@ -2277,24 +2298,6 @@ function AppContent() {
                 />
               )}
 
-              {activeTab === 'dailyreport' && (
-                <DailyReportView
-                  projects={projects}
-                  activityLogs={activities}
-                  reportDate={reportDate}
-                  setReportDate={setReportDate}
-                  clearActivityLogs={() => {
-                    setRealActivities([]);
-                    verifyMarkChanged();
-                  }}
-                  openPrintView={() => window.print()}
-                  timesheets={timesheets}
-                  inspections={inspections}
-                  problemReports={problemReports}
-                  orgSettings={orgSettings}
-                  currentUser={currentUser}
-                />
-              )}
 
               {activeTab === 'schedule' && (
                 <ProjectSchedulePage

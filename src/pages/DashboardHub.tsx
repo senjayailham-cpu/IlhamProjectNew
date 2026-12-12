@@ -1,0 +1,148 @@
+import React from 'react';
+import {
+  ActivityLog,
+  BomTemplate,
+  Employee,
+  InspectionRequest,
+  MaterialConsumptionLog,
+  MaterialItem,
+  MaterialRequest,
+  OrgSettings,
+  ProblemReport,
+  Project,
+  TimesheetEntry,
+  User,
+  WireLog,
+} from '../types';
+import DashboardView from '../components/DashboardView';
+import DailyReportView from '../components/DailyReportView';
+import { LayoutGrid, FileText } from 'lucide-react';
+
+interface DashboardHubProps {
+  subTab: 'cockpit' | 'dailyreport';
+  onSubTabChange: (tab: 'cockpit' | 'dailyreport') => void;
+  canViewDailyReport: boolean;
+  projects: Project[];
+  timesheets: TimesheetEntry[];
+  wireLogs: WireLog[];
+  consumptionLogs: MaterialConsumptionLog[];
+  employees: Employee[];
+  materials: MaterialItem[];
+  materialRequests: MaterialRequest[];
+  bomTemplates: BomTemplate[];
+  selectedMonth: string;
+  setSelectedMonth: (val: string) => void;
+  problemReports: ProblemReport[];
+  inspections: InspectionRequest[];
+  activityLogs: ActivityLog[];
+  reportDate: string;
+  setReportDate: (date: string) => void;
+  clearActivityLogs: () => void;
+  openPrintView: () => void;
+  orgSettings?: OrgSettings;
+  currentUser: User | null;
+  setActiveTab: (tab: string) => void;
+  openSpotlight: (id: string) => void;
+  onUpdateProject: (updated: Project) => void;
+}
+
+export default function DashboardHub({
+  subTab,
+  onSubTabChange,
+  canViewDailyReport,
+  projects,
+  timesheets,
+  wireLogs,
+  consumptionLogs,
+  employees,
+  materials,
+  materialRequests,
+  bomTemplates,
+  selectedMonth,
+  setSelectedMonth,
+  problemReports,
+  inspections,
+  activityLogs,
+  reportDate,
+  setReportDate,
+  clearActivityLogs,
+  openPrintView,
+  orgSettings,
+  currentUser,
+  setActiveTab,
+  openSpotlight,
+  onUpdateProject,
+}: DashboardHubProps) {
+  const effectiveSubTab = canViewDailyReport ? subTab : 'cockpit';
+
+  return (
+    <div className="space-y-5">
+      {canViewDailyReport && (
+        <div className="bg-base-surface border border-base-border rounded-xl p-2 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-1 bg-base-surface2 border border-base-border p-1 rounded-xl">
+            <button
+              type="button"
+              onClick={() => onSubTabChange('cockpit')}
+              className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-condensed font-bold uppercase tracking-wider transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                effectiveSubTab === 'cockpit'
+                  ? 'bg-base-accent text-base-accent-fg'
+                  : 'text-base-muted hover:text-base-text hover:bg-base-surface/60'
+              }`}
+            >
+              <LayoutGrid className="h-3.5 w-3.5" />
+              <span>EVMS Portfolio</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onSubTabChange('dailyreport')}
+              className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-condensed font-bold uppercase tracking-wider transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                effectiveSubTab === 'dailyreport'
+                  ? 'bg-base-accent text-base-accent-fg'
+                  : 'text-base-muted hover:text-base-text hover:bg-base-surface/60'
+              }`}
+            >
+              <FileText className="h-3.5 w-3.5" />
+              <span>Daily Report</span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {effectiveSubTab === 'cockpit' ? (
+        <DashboardView
+          projects={projects}
+          timesheets={timesheets}
+          wireLogs={wireLogs}
+          consumptionLogs={consumptionLogs}
+          employees={employees}
+          materials={materials}
+          materialRequests={materialRequests}
+          bomTemplates={bomTemplates}
+          selectedMonth={selectedMonth}
+          setSelectedMonth={setSelectedMonth}
+          problemReports={problemReports}
+          inspections={inspections}
+          setActiveTab={setActiveTab}
+          openSpotlight={openSpotlight}
+          onUpdateProject={onUpdateProject}
+        />
+      ) : (
+        <DailyReportView
+          projects={projects}
+          activityLogs={activityLogs}
+          reportDate={reportDate}
+          setReportDate={setReportDate}
+          clearActivityLogs={clearActivityLogs}
+          openPrintView={openPrintView}
+          timesheets={timesheets}
+          inspections={inspections}
+          problemReports={problemReports}
+          orgSettings={orgSettings}
+          currentUser={currentUser}
+          openSpotlight={openSpotlight}
+          onNavigate={setActiveTab}
+        />
+      )}
+    </div>
+  );
+}

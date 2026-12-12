@@ -149,42 +149,37 @@ export const MaterialVarianceDashboard: React.FC<MaterialVarianceDashboardProps>
 
   return (
     <div className="space-y-6">
-      {/* Header Bar */}
-      <div className="bg-base-surface border border-base-border rounded-xl p-5 shadow-sm">
+      {/* Summary KPI Bar */}
+      <div className="bg-base-surface border border-base-border rounded-xl p-5">
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
           <div>
-            <div className="flex items-center gap-2 mb-1">
-              <span className="px-2.5 py-0.5 rounded text-[11px] font-condensed font-black uppercase tracking-wider bg-emerald-600 text-white">
-                MES ANALYTICS
-              </span>
-              <span className="text-xs text-base-muted font-mono font-medium">
-                EPC Control System · Fabrication Facility
-              </span>
-            </div>
-            <h1 className="text-xl sm:text-2xl font-condensed font-black tracking-wide text-base-text uppercase">
-              Material Yield, Scrap & BOM Variance Intelligence
-            </h1>
-            <p className="text-xs sm:text-sm text-base-muted">
-              Real-time monitoring of raw plate utilization, cutting machine yield vs benchmarks, and cumulative savings from offcut reuse.
+            <h2 className="text-lg sm:text-xl font-bold tracking-tight text-base-text">
+              Material Yield, Scrap &amp; BOM Variance
+            </h2>
+            <p className="text-xs text-base-muted mt-0.5">
+              Raw plate utilization, cutting machine yield vs benchmarks, and cumulative savings from offcut reuse.
             </p>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0">
             <button
+              type="button"
               onClick={fetchDashboardData}
-              className="p-2 rounded-lg bg-base-surface2 hover:bg-neutral-800 border border-base-border text-base-muted hover:text-base-text transition-colors cursor-pointer"
+              className="p-2 rounded-lg bg-base-surface2 hover:bg-base-surface3 border border-base-border text-base-muted hover:text-base-text transition-colors cursor-pointer"
               title="Refresh Data"
+              aria-label="Refresh Yield Data"
             >
               <RefreshCw className="h-4 w-4" />
             </button>
 
             {onNavigateToKiosk && (
               <button
+                type="button"
                 onClick={onNavigateToKiosk}
-                className="px-4 py-2 bg-red-600 hover:bg-red-500 text-white font-condensed font-black text-xs uppercase tracking-wider rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer shadow-xs"
+                className="px-3.5 py-2 bg-base-surface2 hover:bg-base-surface3 border border-base-border text-base-text font-semibold text-xs rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
               >
-                <Factory className="h-4 w-4" />
-                <span>Shop Floor Kiosk</span>
+                <Factory className="h-3.5 w-3.5 text-red-500" />
+                <span>Open Kiosk</span>
               </button>
             )}
           </div>
