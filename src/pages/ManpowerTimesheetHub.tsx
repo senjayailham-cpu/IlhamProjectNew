@@ -1,13 +1,15 @@
 import React, { Suspense, lazy } from 'react';
 import { TimesheetEntry, Employee, Project, User } from '../types';
 import TimesheetView from '../components/TimesheetView';
-import { Clock, UserCheck } from 'lucide-react';
+import { Clock, UserCheck, BarChart3 } from 'lucide-react';
 
 const ManpowerBoardView = lazy(() => import('../components/ManpowerBoardView'));
 
+export type ManpowerHubSubTab = 'timesheet' | 'manpower' | 'reports';
+
 interface ManpowerTimesheetHubProps {
-  subTab: 'timesheet' | 'manpower';
-  onSubTabChange: (tab: 'timesheet' | 'manpower') => void;
+  subTab: ManpowerHubSubTab;
+  onSubTabChange: (tab: ManpowerHubSubTab) => void;
   timesheets: TimesheetEntry[];
   employees: Employee[];
   projects: Project[];
@@ -39,60 +41,50 @@ export default function ManpowerTimesheetHub({
   currentUser,
 }: ManpowerTimesheetHubProps) {
   return (
-    <div className="space-y-4">
-      {/* Unified Hub Sub-Navigation */}
-      <div className="bg-base-surface border border-base-border rounded-xl p-2 flex flex-wrap items-center justify-between gap-3 shadow-xs">
-        <div className="flex items-center gap-1.5 bg-base-surface2 border border-base-border p-1 rounded-xl">
+    <div className="space-y-5">
+      {/* Single Unified Hub Navigation */}
+      <div className="bg-base-surface border border-base-border rounded-xl p-2 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-1 bg-base-surface2 border border-base-border p-1 rounded-xl">
           <button
             type="button"
             onClick={() => onSubTabChange('timesheet')}
-            className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-condensed font-bold uppercase tracking-wider transition-all cursor-pointer ${
+            className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-condensed font-bold uppercase tracking-wider transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
               subTab === 'timesheet'
-                ? 'bg-base-accent text-base-accent-fg shadow-xs'
+                ? 'bg-base-accent text-base-accent-fg'
                 : 'text-base-muted hover:text-base-text hover:bg-base-surface/60'
             }`}
           >
             <Clock className="h-3.5 w-3.5" />
-            <span>Timesheet &amp; Work Hours</span>
+            <span>Daily Timesheet</span>
           </button>
           <button
             type="button"
             onClick={() => onSubTabChange('manpower')}
-            className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-condensed font-bold uppercase tracking-wider transition-all cursor-pointer ${
+            className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-condensed font-bold uppercase tracking-wider transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
               subTab === 'manpower'
-                ? 'bg-base-accent text-base-accent-fg shadow-xs'
+                ? 'bg-base-accent text-base-accent-fg'
                 : 'text-base-muted hover:text-base-text hover:bg-base-surface/60'
             }`}
           >
             <UserCheck className="h-3.5 w-3.5" />
             <span>Manpower Board</span>
           </button>
+          <button
+            type="button"
+            onClick={() => onSubTabChange('reports')}
+            className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-condensed font-bold uppercase tracking-wider transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+              subTab === 'reports'
+                ? 'bg-base-accent text-base-accent-fg'
+                : 'text-base-muted hover:text-base-text hover:bg-base-surface/60'
+            }`}
+          >
+            <BarChart3 className="h-3.5 w-3.5" />
+            <span>Hours &amp; Reports</span>
+          </button>
         </div>
-
-        <span className="text-[11px] text-base-muted font-sans px-2 hidden sm:inline">
-          Unified workspace for logging daily attendance/work hours and tracking workshop team allocation.
-        </span>
       </div>
 
-      {subTab === 'timesheet' ? (
-        <TimesheetView
-          timesheets={timesheets}
-          employees={employees}
-          projects={projects}
-          timesheetDate={timesheetDate}
-          setTimesheetDate={setTimesheetDate}
-          openAddTimesheet={openAddTimesheet}
-          openEditTimesheet={openEditTimesheet}
-          deleteTsEntry={deleteTsEntry}
-          exportTimesheetDaily={exportTimesheetDaily}
-          openSpotlight={openSpotlight}
-          currentUser={currentUser}
-          onNavigateToManpower={(date) => {
-            if (date) setTimesheetDate(date);
-            onSubTabChange('manpower');
-          }}
-        />
-      ) : (
+      {subTab === 'manpower' ? (
         <Suspense
           fallback={
             <div className="py-16 flex items-center justify-center">
@@ -108,14 +100,29 @@ export default function ManpowerTimesheetHub({
             selectedDate={timesheetDate}
             onDateChange={setTimesheetDate}
             currentUser={currentUser}
-            onNavigateToTimesheet={(date) => {
-              if (date) setTimesheetDate(date);
-              onSubTabChange('timesheet');
-            }}
             openAddTimesheet={openAddTimesheet}
             openAddTimesheetForEmployee={openAddTimesheetForEmployee}
           />
         </Suspense>
+      ) : (
+        <TimesheetView
+          mode={subTab === 'reports' ? 'reports' : 'daily'}
+          timesheets={timesheets}
+          employees={employees}
+          projects={projects}
+          timesheetDate={timesheetDate}
+          setTimesheetDate={setTimesheetDate}
+          openAddTimesheet={openAddTimesheet}
+          openEditTimesheet={openEditTimesheet}
+          deleteTsEntry={deleteTsEntry}
+          exportTimesheetDaily={exportTimesheetDaily}
+          openSpotlight={openSpotlight}
+          currentUser={currentUser}
+          onNavigateToDaily={(date) => {
+            if (date) setTimesheetDate(date);
+            onSubTabChange('timesheet');
+          }}
+        />
       )}
     </div>
   );

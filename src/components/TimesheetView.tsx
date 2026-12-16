@@ -1,35 +1,21 @@
 import React, { useState } from 'react';
 import { TimesheetEntry, Employee, Project, User } from '../types';
-import { fmtHrs, esc } from '../utils/projectUtils';
+import { esc } from '../utils/projectUtils';
 import { csvSafeCell, getLocalDateStr } from '../utils/helpers';
-import { 
-  Clock, 
-  Check, 
-  Calendar, 
-  AlertTriangle, 
-  ArrowRight, 
-  ClipboardList, 
-  Trash2, 
-  Edit, 
-  ExternalLink,
-  FileText,
-  Printer,
-  Download,
-  Users,
-  Percent,
-  CheckCircle2,
-  XCircle,
-  HelpCircle,
+import {
+  FolderKanban,
   FileSpreadsheet,
-  FolderKanban
+  TrendingUp,
 } from 'lucide-react';
 import { DailyTimesheetTab } from './timesheet/DailyTimesheetTab';
 import { PerformanceReportTab } from './timesheet/PerformanceReportTab';
 import { ProjectHoursAllTimeTab } from './timesheet/ProjectHoursAllTimeTab';
+import { CrewProductivityTab } from './timesheet/CrewProductivityTab';
 import { useAppStore } from '../store';
-import { matchesProjectEntry } from '../utils/timesheetHelpers';
+import { matchesProjectEntry, summarizeDailyAttendance } from '../utils/timesheetHelpers';
 
 interface TimesheetViewProps {
+  mode?: 'daily' | 'reports';
   timesheets?: TimesheetEntry[];
   employees?: Employee[];
   projects?: Project[];
@@ -41,29 +27,22 @@ interface TimesheetViewProps {
   exportTimesheetDaily?: () => void;
   openSpotlight?: (pid: string) => void;
   currentUser?: User | null;
-  onNavigateToManpower?: (date?: string) => void;
+  onNavigateToDaily?: (date?: string) => void;
 }
 
-const STATUS_PILLS = {
-  present: 'bg-base-green-dim text-base-green border border-base-green/20',
-  late: 'bg-yellow-400/10 text-yellow-600 dark:text-yellow-400 border border-yellow-500/20',
-  absent: 'bg-base-red-dim text-base-red border border-base-red/20',
-  leave: 'bg-base-blue-dim text-base-blue border border-base-blue/20'
-};
-
 export default function TimesheetView({
+  mode = 'daily',
   timesheets: propTimesheets,
   employees: propEmployees,
   projects: propProjects,
   timesheetDate: propTimesheetDate,
-  setTimesheetDate,
+  setTimesheetDate = () => {},
   openAddTimesheet = () => {},
   openEditTimesheet = () => {},
   deleteTsEntry = () => {},
-  exportTimesheetDaily = () => {},
   openSpotlight,
   currentUser: propUser,
-  onNavigateToManpower
+  onNavigateToDaily,
 }: TimesheetViewProps) {
   const storeTimesheets = useAppStore((s) => s.timesheets);
   const storeEmployees = useAppStore((s) => s.employees);
@@ -75,25 +54,23 @@ export default function TimesheetView({
   const projects = propProjects?.length ? propProjects : storeProjects;
   const currentUser = propUser || storeCurrentUser;
   const timesheetDate = propTimesheetDate || getLocalDateStr();
-  // Navigation between Daily Log, Project Hours (All Time), and Monthly/Weekly Reporting
-  const [activeSegment, setActiveSegment] = useState<'daily' | 'alltime' | 'reporting'>('daily');
-  
+
+  // Report sub-view when in 'reports' mode
+  const [reportView, setReportView] = useState<'alltime' | 'reporting' | 'productivity'>('alltime');
+
   // Search & Filter states for daily log
   const [searchQuery, setSearchQuery] = useState('');
   const [projectFilter, setProjectFilter] = useState('');
   const [employeeFilter, setEmployeeFilter] = useState('');
   const [auditFilter, setAuditFilter] = useState<'all' | 'overtime' | 'issues'>('all');
-
-  // Daily states
   const [tsGroupCollapsed, setTsGroupCollapsed] = useState<Record<string, boolean>>({});
 
-  // Reset filters on date or tab segment change
   React.useEffect(() => {
     setSearchQuery('');
     setProjectFilter('');
     setEmployeeFilter('');
     setAuditFilter('all');
-  }, [timesheetDate, activeSegment]);
+  }, [timesheetDate, mode]);
 
   const shiftDate = (d: number) => {
     const dt = new Date(timesheetDate + 'T12:00:00');
@@ -108,26 +85,6 @@ export default function TimesheetView({
   const currentDateObj = new Date(timesheetDate + 'T12:00:00');
   const curYear = currentDateObj.getFullYear();
   const curMonth = currentDateObj.getMonth();
-  const curDay = currentDateObj.getDate();
-
-  const handleMonthChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    const val = parseInt(e.target.value, 10);
-    const maxDays = new Date(curYear, val + 1, 0).getDate();
-    const targetDay = Math.min(curDay, maxDays);
-    setTimesheetDate(getLocalDateStr(new Date(curYear, val, targetDay)));
-  };
-
-  const handleDayChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    const val = parseInt(e.target.value, 10);
-    setTimesheetDate(getLocalDateStr(new Date(curYear, curMonth, val)));
-  };
-
-  const handleYearChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    const val = parseInt(e.target.value, 10);
-    const maxDays = new Date(val, curMonth + 1, 0).getDate();
-    const targetDay = Math.min(curDay, maxDays);
-    setTimesheetDate(getLocalDateStr(new Date(val, curMonth, targetDay)));
-  };
 
   const MONTHS_LIST = [
     { value: 0, label: 'Jan' },
@@ -141,16 +98,12 @@ export default function TimesheetView({
     { value: 8, label: 'Sep' },
     { value: 9, label: 'Oct' },
     { value: 10, label: 'Nov' },
-    { value: 11, label: 'Dec' }
+    { value: 11, label: 'Dec' },
   ];
-
-  const daysCount = new Date(curYear, curMonth + 1, 0).getDate();
-  const daysArray = Array.from({ length: daysCount }, (_, i) => i + 1);
-  const yearsArray = Array.from({ length: 11 }, (_, i) => 2024 + i); // 2024 to 2034
+  const yearsArray = Array.from({ length: 11 }, (_, i) => 2024 + i);
 
   const dayEntries = timesheets.filter(e => e.date === timesheetDate);
 
-  // Per-employee total hours on selected date (accurately sums across split WOs)
   const empDailyTotalMap = new Map<string, number>();
   dayEntries.forEach(e => {
     const prev = empDailyTotalMap.get(e.empId) || 0;
@@ -180,9 +133,7 @@ export default function TimesheetView({
         : (e.workOrder || '').trim().toLowerCase() === projectFilter.trim().toLowerCase()
     );
 
-    const matchesEmployee = employeeFilter === '' ||
-      e.empId === employeeFilter;
-
+    const matchesEmployee = employeeFilter === '' || e.empId === employeeFilter;
     const empDayTotal = empDailyTotalMap.get(e.empId) || 0;
     const matchesAudit =
       auditFilter === 'all' ||
@@ -192,17 +143,16 @@ export default function TimesheetView({
     return matchesSearch && matchesProject && matchesEmployee && matchesAudit;
   });
 
-  // Group stats counts (derived from filtered entries)
-  const counts = { present: 0, late: 0, absent: 0, leave: 0 };
-  filteredDayEntries.forEach(e => {
-    if (e.status in counts) {
-      counts[e.status as keyof typeof counts]++;
-    }
-  });
+  const filteredSummary = summarizeDailyAttendance(filteredDayEntries);
+  const counts = {
+    present: filteredSummary.presentCount,
+    late: filteredSummary.lateCount,
+    absent: filteredSummary.absentCount,
+    leave: filteredSummary.leaveCount,
+  };
 
-  const totalHrsToday = filteredDayEntries.reduce((s, e) => s + (e.totalHours || 0), 0);
+  const totalHrsToday = filteredSummary.totalHours;
 
-  // Group rows by Coordinator (derived from filtered entries)
   const coordGroups: Record<string, TimesheetEntry[]> = {};
   filteredDayEntries.forEach(e => {
     const emp = employees.find(x => x.id === e.empId);
@@ -223,23 +173,16 @@ export default function TimesheetView({
     setTsGroupCollapsed(prev => ({ ...prev, [coord]: !prev[coord] }));
   };
 
-  // Compile Cumulative Work Order totals (all-time)
-  const workOrderAccumulator: Record<string, { hrs: number; list: Set<string> }> = {};
-  timesheets.forEach(e => {
-    if (!e.workOrder) return;
-    if (!workOrderAccumulator[e.workOrder]) {
-      workOrderAccumulator[e.workOrder] = { hrs: 0, list: new Set() };
-    }
-    workOrderAccumulator[e.workOrder].hrs += e.totalHours || 0;
-    workOrderAccumulator[e.workOrder].list.add(e.empId || e.empName);
-  });
+  // Unique WO count for badge
+  const uniqueWoCount = React.useMemo(() => {
+    const set = new Set<string>();
+    timesheets.forEach(e => {
+      if (e.workOrder) set.add(e.workOrder);
+    });
+    return set.size;
+  }, [timesheets]);
 
-  const sortedWOs = Object.entries(workOrderAccumulator).sort((a, b) => b[1].hrs - a[1].hrs);
-
-
-  // ==========================================
-  // PERFORMANCE REPORT STATES & CALCULATIONS
-  // ==========================================
+  // Performance report states
   const [reportRangeType, setReportRangeType] = useState<'monthly' | 'weekly' | 'custom'>('monthly');
   const [repMonth, setRepMonth] = useState<number>(curMonth);
   const [repYear, setRepYear] = useState<number>(curYear);
@@ -247,7 +190,6 @@ export default function TimesheetView({
   const [repCustomStart, setRepCustomStart] = useState<string>(timesheetDate);
   const [repCustomEnd, setRepCustomEnd] = useState<string>(timesheetDate);
 
-  // Calculate standard boundaries of selected range filter
   const getReportingPeriod = () => {
     let startStr = '';
     let endStr = '';
@@ -258,23 +200,23 @@ export default function TimesheetView({
       const pad = (n: number) => String(n).padStart(2, '0');
       startStr = `${repYear}-${pad(repMonth + 1)}-01`;
       endStr = `${repYear}-${pad(repMonth + 1)}-${pad(eDate.getDate())}`;
-      
+
       const sDateObj = new Date(repYear, repMonth, 1);
       label = sDateObj.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }).toUpperCase();
     } else if (reportRangeType === 'weekly') {
       const dt = new Date(repWeekAnchor + 'T12:00:00');
       const day = dt.getDay();
-      const diff = dt.getDate() - day + (day === 0 ? -6 : 1); // Monday relative anchor
-      
+      const diff = dt.getDate() - day + (day === 0 ? -6 : 1);
+
       const sDate = new Date(dt);
       sDate.setDate(diff);
       const eDate = new Date(sDate);
       eDate.setDate(sDate.getDate() + 6);
-      
+
       const pad = (n: number) => String(n).padStart(2, '0');
       startStr = `${sDate.getFullYear()}-${pad(sDate.getMonth() + 1)}-${pad(sDate.getDate())}`;
       endStr = `${eDate.getFullYear()}-${pad(eDate.getMonth() + 1)}-${pad(eDate.getDate())}`;
-      
+
       label = `WEEK OF ${sDate.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })} - ${eDate.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`.toUpperCase();
     } else {
       startStr = repCustomStart;
@@ -288,57 +230,48 @@ export default function TimesheetView({
   };
 
   const activePeriod = getReportingPeriod();
-
-  // Range Entries filtering
   const rangeEntries = timesheets.filter(e => e.date >= activePeriod.startStr && e.date <= activePeriod.endStr);
-  
-  // KPI summary computations for range
   const rangeTotalHours = rangeEntries.reduce((sum, e) => sum + (e.totalHours || 0), 0);
   const rangeActivePersonnel = new Set(rangeEntries.map(e => e.empId)).size;
 
-  // Aggregate project data for range
-  const reportProjectsData = projects.map(p => {
-    // Total historical all-time man hours logged (matches projectId, client, gaNumber, or name)
-    const cumulativeHrs = timesheets
-      .filter(e => matchesProjectEntry(e, p))
-      .reduce((sum, e) => sum + (e.totalHours || 0), 0);
+  const reportProjectsData = projects
+    .map(p => {
+      const cumulativeHrs = timesheets
+        .filter(e => matchesProjectEntry(e, p))
+        .reduce((sum, e) => sum + (e.totalHours || 0), 0);
 
-    // Filter range hours logged
-    const periodEntries = rangeEntries.filter(e => matchesProjectEntry(e, p));
-    const periodHrs = periodEntries.reduce((sum, e) => sum + (e.totalHours || 0), 0);
+      const periodEntries = rangeEntries.filter(e => matchesProjectEntry(e, p));
+      const periodHrs = periodEntries.reduce((sum, e) => sum + (e.totalHours || 0), 0);
+      const crewNames = Array.from(new Set(periodEntries.map(e => e.empName)));
 
-    // Distinct crew listing
-    const crewNames = Array.from(new Set(periodEntries.map(e => e.empName)));
+      const budget = p.budgetHours || 0;
+      const variance = budget - cumulativeHrs;
+      const utilizationRate = budget > 0 ? (cumulativeHrs / budget) * 100 : 0;
 
-    const budget = p.budgetHours || 0;
-    const variance = budget - cumulativeHrs;
-    const utilizationRate = budget > 0 ? (cumulativeHrs / budget) * 100 : 0;
+      let statusGroup: 'healthy' | 'warning' | 'danger' | 'nobudget' = 'nobudget';
+      if (budget > 0) {
+        if (cumulativeHrs > budget) statusGroup = 'danger';
+        else if (utilizationRate >= 85) statusGroup = 'warning';
+        else statusGroup = 'healthy';
+      }
 
-    let statusGroup: 'healthy' | 'warning' | 'danger' | 'nobudget' = 'nobudget';
-    if (budget > 0) {
-      if (cumulativeHrs > budget) statusGroup = 'danger';
-      else if (utilizationRate >= 85) statusGroup = 'warning';
-      else statusGroup = 'healthy';
-    }
+      return {
+        project: p,
+        budget,
+        periodHrs,
+        cumulativeHrs,
+        variance,
+        utilizationRate,
+        statusGroup,
+        crewNames,
+      };
+    })
+    .filter(item => item.periodHrs > 0 || item.cumulativeHrs > 0);
 
-    return {
-      project: p,
-      budget,
-      periodHrs,
-      cumulativeHrs,
-      variance,
-      utilizationRate,
-      statusGroup,
-      crewNames
-    };
-  }).filter(item => item.periodHrs > 0 || item.cumulativeHrs > 0); // only list projects with past or current labor index
-
-  // Overall budget alarms count
   const dangerProjectsCount = reportProjectsData.filter(i => i.statusGroup === 'danger').length;
   const warningProjectsCount = reportProjectsData.filter(i => i.statusGroup === 'warning').length;
   const healthyProjectsCount = reportProjectsData.filter(i => i.statusGroup === 'healthy').length;
 
-  // Export to standard Excel-ready CSV Sheet
   const downloadExcelSheet = () => {
     const headers = [
       'Work Order No.',
@@ -351,7 +284,7 @@ export default function TimesheetView({
       'Remaining Budget Variance',
       'Utilization Rate (%)',
       'Budget Health Status',
-      'Active crew list'
+      'Active crew list',
     ];
 
     const dataRows = reportProjectsData.map(d => [
@@ -365,7 +298,7 @@ export default function TimesheetView({
       d.budget ? d.variance.toString() : 'N/A',
       d.budget ? `${d.utilizationRate.toFixed(1)}%` : 'N/A',
       d.statusGroup.toUpperCase(),
-      d.crewNames.join('; ')
+      d.crewNames.join('; '),
     ]);
 
     const nestedRows = [
@@ -373,7 +306,7 @@ export default function TimesheetView({
       [`Generated: ${new Date().toLocaleDateString()} ${new Date().toLocaleTimeString()}`],
       [],
       headers,
-      ...dataRows
+      ...dataRows,
     ];
 
     const csvContentString = nestedRows.map(row =>
@@ -382,9 +315,9 @@ export default function TimesheetView({
 
     const fileBlob = new Blob([csvContentString], { type: 'text/csv;charset=utf-8;' });
     const fileUrl = URL.createObjectURL(fileBlob);
-    const linkObj = document.createElement("a");
-    linkObj.setAttribute("href", fileUrl);
-    linkObj.setAttribute("download", `Manhours_Performance_Report_${activePeriod.label.replace(/\s+/g, '_')}.csv`);
+    const linkObj = document.createElement('a');
+    linkObj.setAttribute('href', fileUrl);
+    linkObj.setAttribute('download', `Manhours_Performance_Report_${activePeriod.label.replace(/\s+/g, '_')}.csv`);
     linkObj.style.visibility = 'hidden';
     document.body.appendChild(linkObj);
     linkObj.click();
@@ -392,7 +325,6 @@ export default function TimesheetView({
     URL.revokeObjectURL(fileUrl);
   };
 
-  // Printer Action handler for PDF prints (hidden iframe, avoids popup blocker / window.open)
   const handlePrintPDF = () => {
     const tableRowsHtml = reportProjectsData.map(d => {
       let statusLabel = 'No Budget';
@@ -473,26 +405,12 @@ export default function TimesheetView({
             </div>
             <div class="logo-placeholder">EPC CONTROL SYSTEM</div>
           </div>
-
           <div class="meta-grid">
-            <div class="card">
-              <div class="card-val">${rangeTotalHours.toFixed(1)}h</div>
-              <div class="card-lbl">Total Period Hours</div>
-            </div>
-            <div class="card">
-              <div class="card-val">${rangeActivePersonnel}</div>
-              <div class="card-lbl">Active Labor Crew</div>
-            </div>
-            <div class="card" style="border-bottom: 3px solid #10b981">
-              <div class="card-val">${healthyProjectsCount}</div>
-              <div class="card-lbl">On Track Projects</div>
-            </div>
-            <div class="card" style="border-bottom: 3px solid #ef4444">
-              <div class="card-val">${dangerProjectsCount}</div>
-              <div class="card-lbl">Over Budget Alarms</div>
-            </div>
+            <div class="card"><div class="card-val">${rangeTotalHours.toFixed(1)}h</div><div class="card-lbl">Total Period Hours</div></div>
+            <div class="card"><div class="card-val">${rangeActivePersonnel}</div><div class="card-lbl">Active Labor Crew</div></div>
+            <div class="card" style="border-bottom: 3px solid #10b981"><div class="card-val">${healthyProjectsCount}</div><div class="card-lbl">On Track Projects</div></div>
+            <div class="card" style="border-bottom: 3px solid #ef4444"><div class="card-val">${dangerProjectsCount}</div><div class="card-lbl">Over Budget Alarms</div></div>
           </div>
-
           <table>
             <thead>
               <tr>
@@ -511,7 +429,6 @@ export default function TimesheetView({
               ${tableRowsHtml || '<tr><td colspan="9" style="text-align:center;color:#64748b">No active labor entries found in this selection.</td></tr>'}
             </tbody>
           </table>
-
           <div style="font-size:10px;color:#94a3b8;border-top:1px solid #e2e8f0;padding-top:15px;display:flex;justify-content:space-between">
             <span>Report generated automatically by EPC Control System on: ${esc(new Date().toLocaleString())}</span>
             <span>Signature Verified PPC</span>
@@ -547,111 +464,88 @@ export default function TimesheetView({
     }
   };
 
+  if (mode === 'daily') {
+    return (
+      <DailyTimesheetTab
+        timesheets={timesheets}
+        employees={employees}
+        projects={projects}
+        timesheetDate={timesheetDate}
+        setTimesheetDate={setTimesheetDate}
+        dayEntries={filteredDayEntries}
+        unfilteredDayEntriesCount={dayEntries.length}
+        counts={counts}
+        totalHrsToday={totalHrsToday}
+        coordNames={coordNames}
+        coordGroups={coordGroups}
+        tsGroupCollapsed={tsGroupCollapsed}
+        shiftDate={shiftDate}
+        jumpToday={jumpToday}
+        openAddTimesheet={openAddTimesheet}
+        openEditTimesheet={openEditTimesheet}
+        deleteTsEntry={deleteTsEntry}
+        toggleGroup={toggleGroup}
+        openSpotlight={openSpotlight}
+        searchQuery={searchQuery}
+        setSearchQuery={setSearchQuery}
+        projectFilter={projectFilter}
+        setProjectFilter={setProjectFilter}
+        employeeFilter={employeeFilter}
+        setEmployeeFilter={setEmployeeFilter}
+        auditFilter={auditFilter}
+        setAuditFilter={setAuditFilter}
+        auditCounts={auditCounts}
+        empDailyTotalMap={empDailyTotalMap}
+        currentUser={currentUser}
+      />
+    );
+  }
+
   return (
-    <div className="space-y-6">
-      
-      {/* SECTION TABS HEADER */}
-      <div className="flex flex-col sm:flex-row border-b border-base-border justify-between items-stretch sm:items-center bg-base-surface/50 p-1.5 rounded-lg border gap-2">
-        <div className="flex gap-1.5 flex-wrap">
-          <button
-            onClick={() => setActiveSegment('daily')}
-            className={`px-3.5 py-2 rounded-md font-condensed font-black text-xs uppercase tracking-wider transition-all cursor-pointer flex items-center gap-2 ${
-              activeSegment === 'daily'
-                ? 'bg-base-accent text-white shadow-md'
-                : 'text-base-muted hover:text-base-text hover:bg-base-surface3'
-            }`}
-          >
-            <Clock className="w-3.5 h-3.5" />
-            <span>Daily Log Sheet</span>
-          </button>
+    <div className="space-y-4">
+      {/* Unified Reports Switcher */}
+      <div className="bg-base-surface border border-base-border rounded-xl p-1.5 inline-flex flex-wrap items-center gap-1">
+        <button
+          type="button"
+          onClick={() => setReportView('alltime')}
+          className={`px-3 py-1.5 rounded-lg font-condensed font-bold text-xs uppercase tracking-wider transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0 tabular-nums ${
+            reportView === 'alltime'
+              ? 'bg-base-accent text-base-accent-fg'
+              : 'text-base-muted hover:text-base-text hover:bg-base-surface2'
+          }`}
+        >
+          <FolderKanban className="w-3.5 h-3.5" />
+          <span>Work Order Hours ({uniqueWoCount})</span>
+        </button>
 
-          <button
-            onClick={() => setActiveSegment('alltime')}
-            className={`px-3.5 py-2 rounded-md font-condensed font-black text-xs uppercase tracking-wider transition-all cursor-pointer flex items-center gap-2 ${
-              activeSegment === 'alltime'
-                ? 'bg-base-accent text-white shadow-md'
-                : 'text-base-muted hover:text-base-text hover:bg-base-surface3'
-            }`}
-          >
-            <FolderKanban className="w-3.5 h-3.5" />
-            <span>Project Hours (All Time)</span>
-            <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold ${
-              activeSegment === 'alltime' ? 'bg-white/20 text-white' : 'bg-base-surface3 text-base-muted'
-            }`}>
-              {sortedWOs.length}
-            </span>
-          </button>
+        <button
+          type="button"
+          onClick={() => setReportView('reporting')}
+          className={`px-3 py-1.5 rounded-lg font-condensed font-bold text-xs uppercase tracking-wider transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+            reportView === 'reporting'
+              ? 'bg-base-accent text-base-accent-fg'
+              : 'text-base-muted hover:text-base-text hover:bg-base-surface2'
+          }`}
+        >
+          <FileSpreadsheet className="w-3.5 h-3.5" />
+          <span>Budget Performance &amp; PDF</span>
+        </button>
 
-          <button
-            onClick={() => setActiveSegment('reporting')}
-            className={`px-3.5 py-2 rounded-md font-condensed font-black text-xs uppercase tracking-wider transition-all cursor-pointer flex items-center gap-2 ${
-              activeSegment === 'reporting'
-                ? 'bg-base-accent text-white shadow-md'
-                : 'text-base-muted hover:text-base-text hover:bg-base-surface3'
-            }`}
-          >
-            <FileSpreadsheet className="w-3.5 h-3.5" />
-            <span>Project Performance Report</span>
-          </button>
-        </div>
-        
-        {activeSegment === 'reporting' && (
-          <div className="flex items-center gap-1.5 shrink-0 pr-1 select-none">
-            <span className="flex h-2 w-2 relative">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-            </span>
-            <span className="text-[10px] uppercase font-condensed font-black tracking-wider text-emerald-500 hidden sm:inline">PPC Audit Sync Live</span>
-          </div>
-        )}
+        <button
+          type="button"
+          onClick={() => setReportView('productivity')}
+          className={`px-3 py-1.5 rounded-lg font-condensed font-bold text-xs uppercase tracking-wider transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+            reportView === 'productivity'
+              ? 'bg-base-accent text-base-accent-fg'
+              : 'text-base-muted hover:text-base-text hover:bg-base-surface2'
+          }`}
+        >
+          <TrendingUp className="w-3.5 h-3.5" />
+          <span>Crew Productivity</span>
+        </button>
       </div>
 
-      {activeSegment === 'daily' ? (
-        <DailyTimesheetTab
-          timesheets={timesheets}
-          employees={employees}
-          projects={projects}
-          timesheetDate={timesheetDate}
-          curDay={curDay}
-          curMonth={curMonth}
-          curYear={curYear}
-          daysArray={daysArray}
-          MONTHS_LIST={MONTHS_LIST}
-          yearsArray={yearsArray}
-          dayEntries={filteredDayEntries}
-          unfilteredDayEntriesCount={dayEntries.length}
-          counts={counts}
-          totalHrsToday={totalHrsToday}
-          sortedWOs={sortedWOs}
-          coordNames={coordNames}
-          coordGroups={coordGroups}
-          tsGroupCollapsed={tsGroupCollapsed}
-          shiftDate={shiftDate}
-          handleDayChange={handleDayChange}
-          handleMonthChange={handleMonthChange}
-          handleYearChange={handleYearChange}
-          jumpToday={jumpToday}
-          exportTimesheetDaily={exportTimesheetDaily}
-          openAddTimesheet={openAddTimesheet}
-          openEditTimesheet={openEditTimesheet}
-          deleteTsEntry={deleteTsEntry}
-          toggleGroup={toggleGroup}
-          openSpotlight={openSpotlight}
-          searchQuery={searchQuery}
-          setSearchQuery={setSearchQuery}
-          projectFilter={projectFilter}
-          setProjectFilter={setProjectFilter}
-          employeeFilter={employeeFilter}
-          setEmployeeFilter={setEmployeeFilter}
-          auditFilter={auditFilter}
-          setAuditFilter={setAuditFilter}
-          auditCounts={auditCounts}
-          empDailyTotalMap={empDailyTotalMap}
-          currentUser={currentUser}
-          onNavigateToManpower={onNavigateToManpower}
-          onNavigateToProjectHours={() => setActiveSegment('alltime')}
-        />
-      ) : activeSegment === 'alltime' ? (
+      {reportView === 'alltime' ? (
         <ProjectHoursAllTimeTab
           timesheets={timesheets}
           employees={employees}
@@ -660,11 +554,11 @@ export default function TimesheetView({
           openSpotlight={openSpotlight}
           openEditTimesheet={openEditTimesheet}
           onNavigateToDaily={(date) => {
-            setTimesheetDate?.(date);
-            setActiveSegment('daily');
+            if (onNavigateToDaily) onNavigateToDaily(date);
+            else setTimesheetDate(date);
           }}
         />
-      ) : (
+      ) : reportView === 'reporting' ? (
         <PerformanceReportTab
           reportRangeType={reportRangeType}
           setReportRangeType={setReportRangeType}
@@ -690,8 +584,14 @@ export default function TimesheetView({
           handlePrintPDF={handlePrintPDF}
           openSpotlight={openSpotlight}
         />
+      ) : (
+        <CrewProductivityTab
+          timesheets={timesheets}
+          employees={employees}
+          projects={projects}
+          anchorDate={timesheetDate}
+        />
       )}
-
     </div>
   );
 }

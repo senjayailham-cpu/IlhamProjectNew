@@ -1,4 +1,4 @@
-import { Project, TimesheetEntry } from '../types';
+import { Employee, Project, TimesheetEntry } from '../types';
 import { getDefaultCategoryForPosition } from './timesheetCategories';
 
 /**
@@ -345,6 +345,118 @@ export function applyBulkActionToDraftRows<T extends DraftRowLike & {
   });
 }
 
+/**
+ * Resolves the initial coordinator selection so TimesheetModal opens with crew ready
+ * instead of an empty screen.
+ */
+export function resolvePreferredCoordinator(
+  validCoordinators: string[],
+  hasUnassigned: boolean,
+  preferredCoord?: string | null
+): string {
+  const pref = (preferredCoord || '').trim();
+  if (pref) {
+    if (pref === '__ALL__') return '__ALL__';
+    if (pref === '__UNASSIGNED__' && hasUnassigned) return '__UNASSIGNED__';
+    if (validCoordinators.includes(pref)) return pref;
+  }
+  if (validCoordinators.length > 0) return validCoordinators[0];
+  if (hasUnassigned) return '__UNASSIGNED__';
+  return '__ALL__';
+}
+
+/**
+ * When selecting a Work Order, auto-picks the Sub-Assembly if there is only 1,
+ * and auto-picks the Task if that assembly has only 1 task.
+ */
+export function resolveAutoCascadeForWo(
+  wo: string,
+  projects: Project[]
+): { assemblyId: string; taskId: string } {
+  const proj = findProjectByWoQuery(wo, projects);
+  const assemblies = proj?.assemblies || [];
+  if (assemblies.length !== 1) {
+    return { assemblyId: '', taskId: '' };
+  }
+  const soleAsm = assemblies[0];
+  const tasks = soleAsm.tasks || [];
+  return {
+    assemblyId: soleAsm.id,
+    taskId: tasks.length === 1 ? tasks[0].id : '',
+  };
+}
+
+export interface CompositeBulkSpec {
+  workOrder?: string;
+  assemblyId?: string;
+  taskId?: string;
+  category?: string;
+  autoCategory?: boolean;
+  totalHours?: string;
+  status?: 'present' | 'late' | 'absent' | 'leave' | '';
+  desc?: string;
+}
+
+/**
+ * Applies a multi-field quick assignment atomically in deterministic order:
+ * status -> workOrder -> assemblyId -> taskId -> category/autoCategory -> totalHours -> desc.
+ * Eliminates multi-click ordering errors (e.g. setting Assembly without clicking Set WO first).
+ */
+export function applyCompositeBulkToDraftRows<T extends DraftRowLike & {
+  workOrder: string;
+  assemblyId: string;
+  taskId: string;
+  category: string;
+  totalHours: string;
+  desc: string;
+  status: 'present' | 'late' | 'absent' | 'leave';
+}>(
+  rows: T[],
+  spec: CompositeBulkSpec,
+  projects: Project[],
+  options?: { onlyEmpty?: boolean }
+): T[] {
+  let next = rows;
+  const opts = { onlyEmpty: Boolean(options?.onlyEmpty) };
+
+  if (spec.status) {
+    next = applyBulkActionToDraftRows(next, { type: 'status', value: spec.status }, projects, opts);
+  }
+  const woTrimmed = (spec.workOrder || '').trim();
+  const targetProject = woTrimmed ? findProjectByWoQuery(woTrimmed, projects) : null;
+  if (woTrimmed) {
+    next = applyBulkActionToDraftRows(next, { type: 'workOrder', value: woTrimmed }, projects, opts);
+  }
+  if (spec.assemblyId) {
+    next = applyBulkActionToDraftRows(
+      next,
+      { type: 'assemblyId', value: spec.assemblyId, targetProject },
+      projects,
+      opts
+    );
+  }
+  if (spec.taskId && spec.assemblyId) {
+    next = applyBulkActionToDraftRows(
+      next,
+      { type: 'taskId', value: spec.taskId, targetProject, requiredAsmId: spec.assemblyId },
+      projects,
+      opts
+    );
+  }
+  if (spec.autoCategory) {
+    next = applyBulkActionToDraftRows(next, { type: 'autoCategory' }, projects, opts);
+  } else if (spec.category) {
+    next = applyBulkActionToDraftRows(next, { type: 'category', value: spec.category }, projects, opts);
+  }
+  if (spec.totalHours && spec.totalHours.trim() !== '') {
+    next = applyBulkActionToDraftRows(next, { type: 'totalHours', value: spec.totalHours.trim() }, projects, opts);
+  }
+  if (spec.desc && spec.desc.trim() !== '') {
+    next = applyBulkActionToDraftRows(next, { type: 'desc', value: spec.desc.trim() }, projects, opts);
+  }
+  return next;
+}
+
 export interface TimesheetModalSummary {
   totalEmployees: number;
   presentCount: number;
@@ -467,8 +579,8 @@ export function reconcileTimesheetBatch(
     const normalizedLog = {
       ...rl,
       totalHours: hrs,
-      regularHours: Math.min(8, hrs),
-      overtimeHours: Math.max(0, hrs - 8),
+      regularHours: rl.status === 'absent' || rl.status === 'leave' ? 0 : Math.min(8, hrs),
+      overtimeHours: rl.status === 'absent' || rl.status === 'leave' ? 0 : Math.max(0, hrs - 8),
     };
 
     if (editingTsId) {
@@ -520,10 +632,560 @@ export function reconcileTimesheetBatch(
     }
   }
 
+  // Recompute regularHours & overtimeHours cumulatively per employee across all WO legs on timesheetDate
+  // so split shifts (e.g. 6h WO-A + 5h WO-B = 11h) accurately track 8h Regular + 3h Overtime.
+  const touchedEmpIds = new Set<string>(rawLogs.map(rl => rl.empId).filter(Boolean));
+  existing.forEach(item => {
+    if (deleteSet.has(item.id) && item.date === timesheetDate && item.empId) {
+      touchedEmpIds.add(item.empId);
+    }
+  });
+  const writtenById = new Map(writtenItems.map(item => [item.id, item]));
+
+  for (const empId of touchedEmpIds) {
+    let remainingRegular = 8;
+    for (let i = 0; i < copy.length; i++) {
+      const entry = copy[i];
+      if (entry.date !== timesheetDate || entry.empId !== empId) continue;
+
+      const hrs = entry.status === 'absent' || entry.status === 'leave'
+        ? 0
+        : Math.max(0, Number(entry.totalHours) || 0);
+      const nextReg = Math.round(Math.min(remainingRegular, hrs) * 10) / 10;
+      const nextOt = Math.round(Math.max(0, hrs - nextReg) * 10) / 10;
+      remainingRegular = Math.round(Math.max(0, remainingRegular - nextReg) * 10) / 10;
+
+      if (entry.regularHours !== nextReg || entry.overtimeHours !== nextOt) {
+        const syncedEntry: TimesheetEntry = {
+          ...entry,
+          regularHours: nextReg,
+          overtimeHours: nextOt,
+        };
+        copy[i] = syncedEntry;
+        if (writtenById.has(syncedEntry.id)) {
+          const wIdx = writtenItems.findIndex(w => w.id === syncedEntry.id);
+          if (wIdx > -1) writtenItems[wIdx] = syncedEntry;
+        } else {
+          writtenItems.push(syncedEntry);
+          writtenById.set(syncedEntry.id, syncedEntry);
+        }
+      }
+    }
+  }
+
   return {
     nextTimesheets: copy,
     writtenItems,
     removedIds: Array.from(deleteSet),
   };
 }
+
+export interface DailyEmployeeGroup {
+  empId: string;
+  empName: string;
+  position: string;
+  status: 'present' | 'late' | 'absent' | 'leave';
+  totalHours: number;
+  regularHours: number;
+  overtimeHours: number;
+  entries: TimesheetEntry[];
+  workOrdersSummary: string;
+  representativeEntry: TimesheetEntry;
+}
+
+export interface DailyAttendanceSummary {
+  uniqueWorkers: number;
+  presentCount: number;
+  lateCount: number;
+  absentCount: number;
+  leaveCount: number;
+  activeCrewCount: number;
+  overtimeWorkersCount: number;
+  totalHours: number;
+  regularHours: number;
+  overtimeHours: number;
+  employeeGroups: DailyEmployeeGroup[];
+  presentRepresentativeEntries: TimesheetEntry[];
+  absentRepresentativeEntries: TimesheetEntry[];
+}
+
+function resolveEmployeeDailyStatus(entries: TimesheetEntry[]): 'present' | 'late' | 'absent' | 'leave' {
+  if (entries.some(e => e.status === 'present')) return 'present';
+  if (entries.some(e => e.status === 'late')) return 'late';
+  if (entries.some(e => e.status === 'leave')) return 'leave';
+  return 'absent';
+}
+
+/**
+ * Groups a single day's (or filtered slice's) timesheet logs by unique employee (`empId`)
+ * so multi-WO split logs combine cleanly into one person with cumulative hours & OT.
+ */
+export function groupDailyEntriesByEmployee(entries: TimesheetEntry[]): DailyEmployeeGroup[] {
+  const byEmp = new Map<string, TimesheetEntry[]>();
+  for (const e of entries) {
+    const key = e.empId || e.empName || e.id;
+    const arr = byEmp.get(key);
+    if (arr) {
+      arr.push(e);
+    } else {
+      byEmp.set(key, [e]);
+    }
+  }
+
+  const groups: DailyEmployeeGroup[] = [];
+  for (const [empId, empEntries] of byEmp.entries()) {
+    const first = empEntries[0];
+    const status = resolveEmployeeDailyStatus(empEntries);
+    const totalHours = Math.round(
+      empEntries.reduce((sum, e) => sum + (e.status === 'absent' || e.status === 'leave' ? 0 : (Number(e.totalHours) || 0)), 0) * 10
+    ) / 10;
+    const regularHours = Math.round(Math.min(8, totalHours) * 10) / 10;
+    const overtimeHours = Math.round(Math.max(0, totalHours - 8) * 10) / 10;
+    const woCodes = Array.from(
+      new Set(empEntries.map(e => (e.workOrder || '').trim()).filter(Boolean))
+    );
+    const workOrdersSummary = woCodes.join(', ');
+
+    const representativeEntry: TimesheetEntry = {
+      ...first,
+      status,
+      totalHours,
+      regularHours,
+      overtimeHours,
+      workOrder: workOrdersSummary || first.workOrder,
+    };
+
+    groups.push({
+      empId,
+      empName: first.empName || empId,
+      position: first.position || 'Crew',
+      status,
+      totalHours,
+      regularHours,
+      overtimeHours,
+      entries: empEntries,
+      workOrdersSummary,
+      representativeEntry,
+    });
+  }
+
+  return groups;
+}
+
+/**
+ * Computes deduplicated attendance headcount and cumulative regular/overtime hours
+ * across workers who may have multiple Work Order logs on the same date.
+ */
+export function summarizeDailyAttendance(entries: TimesheetEntry[]): DailyAttendanceSummary {
+  const employeeGroups = groupDailyEntriesByEmployee(entries);
+  let presentCount = 0;
+  let lateCount = 0;
+  let absentCount = 0;
+  let leaveCount = 0;
+  let overtimeWorkersCount = 0;
+  let totalHours = 0;
+  let regularHours = 0;
+  let overtimeHours = 0;
+
+  const presentRepresentativeEntries: TimesheetEntry[] = [];
+  const absentRepresentativeEntries: TimesheetEntry[] = [];
+
+  for (const grp of employeeGroups) {
+    if (grp.status === 'present') {
+      presentCount++;
+      presentRepresentativeEntries.push(grp.representativeEntry);
+    } else if (grp.status === 'late') {
+      lateCount++;
+      presentRepresentativeEntries.push(grp.representativeEntry);
+    } else if (grp.status === 'leave') {
+      leaveCount++;
+      absentRepresentativeEntries.push(grp.representativeEntry);
+    } else {
+      absentCount++;
+      absentRepresentativeEntries.push(grp.representativeEntry);
+    }
+
+    if (grp.totalHours > 8) overtimeWorkersCount++;
+    totalHours += grp.totalHours;
+    regularHours += grp.regularHours;
+    overtimeHours += grp.overtimeHours;
+  }
+
+  return {
+    uniqueWorkers: employeeGroups.length,
+    presentCount,
+    lateCount,
+    absentCount,
+    leaveCount,
+    activeCrewCount: presentCount + lateCount,
+    overtimeWorkersCount,
+    totalHours: Math.round(totalHours * 10) / 10,
+    regularHours: Math.round(regularHours * 10) / 10,
+    overtimeHours: Math.round(overtimeHours * 10) / 10,
+    employeeGroups,
+    presentRepresentativeEntries,
+    absentRepresentativeEntries,
+  };
+}
+
+/**
+ * Evenly distributes `shiftHours` (in 0.5h workshop increments) across all active included WO legs
+ * of a single employee inside draft rows.
+ */
+export function evenSplitEmployeeDraftRows<T extends DraftRowLike & {
+  totalHours: string;
+}>(rows: T[], empId: string, shiftHours: number): T[] {
+  const activeIndices: number[] = [];
+  rows.forEach((r, idx) => {
+    if (r.empId === empId && r.included && r.status !== 'absent' && r.status !== 'leave') {
+      activeIndices.push(idx);
+    }
+  });
+  if (activeIndices.length === 0) return rows;
+  const split = distributeHoursAcrossLegs(shiftHours, activeIndices.length);
+  const indexToHour = new Map<number, string>();
+  activeIndices.forEach((rowIdx, legPos) => {
+    indexToHour.set(rowIdx, split[legPos] || '');
+  });
+  return rows.map((r, idx) =>
+    indexToHour.has(idx) ? { ...r, totalHours: indexToHour.get(idx)! } : r
+  );
+}
+
+export interface PersonnelSuggestion {
+  employee: Employee;
+  inDraft: boolean;
+  loggedHoursOnDate: number;
+  score: number;
+}
+
+/**
+ * Smart multi-token ranked autocomplete for personnel (matches name, empNo, position, coordinator).
+ */
+export function searchPersonnelSuggestions(
+  query: string,
+  employees: Employee[],
+  options?: {
+    draftEmpIds?: Set<string>;
+    loggedHoursByEmp?: Map<string, number>;
+    limit?: number;
+  }
+): PersonnelSuggestion[] {
+  const tokens = norm(query).split(/\s+/).filter(Boolean);
+  const draftEmpIds = options?.draftEmpIds;
+  const loggedHoursByEmp = options?.loggedHoursByEmp;
+  const limit = options?.limit ?? 14;
+
+  const active = employees.filter(e => !e.isExEmployee);
+  const scored: PersonnelSuggestion[] = [];
+
+  for (const emp of active) {
+    const nameN = norm(emp.name);
+    const empNoN = norm(emp.empNo);
+    const posN = norm(emp.position);
+    const coordN = norm(emp.coordinator);
+    const haystack = `${nameN} ${empNoN} ${posN} ${coordN}`;
+
+    if (tokens.length > 0 && !tokens.every(t => haystack.includes(t))) {
+      continue;
+    }
+
+    let score = 0;
+    const inDraft = Boolean(draftEmpIds?.has(emp.id));
+    const loggedHoursOnDate = loggedHoursByEmp?.get(emp.id) ?? 0;
+
+    if (tokens.length === 0) {
+      // Surface unlogged / out-of-draft crew cleanly, keep deterministic order
+      score = inDraft ? 10 : 20;
+      if (loggedHoursOnDate === 0) score += 5;
+    } else {
+      const fullQ = tokens.join(' ');
+      if (empNoN === fullQ || nameN === fullQ) score += 120;
+      else if (empNoN.startsWith(fullQ) || nameN.startsWith(fullQ)) score += 90;
+      else if (tokens.every(t => nameN.includes(t))) score += 70;
+      else if (tokens.some(t => posN.includes(t))) score += 50;
+      else score += 30;
+      if (!inDraft) score += 4;
+    }
+
+    scored.push({ employee: emp, inDraft, loggedHoursOnDate, score });
+  }
+
+  scored.sort((a, b) => {
+    if (b.score !== a.score) return b.score - a.score;
+    return a.employee.name.localeCompare(b.employee.name);
+  });
+
+  return scored.slice(0, limit);
+}
+
+export interface WorkOrderSuggestion {
+  project: Project;
+  woCode: string;
+  matchedAssemblies: string[];
+  score: number;
+}
+
+/**
+ * Smart multi-token ranked autocomplete for Work Orders (client, gaNumber, project name, customer, assembly name).
+ */
+export function searchWorkOrderSuggestions(
+  query: string,
+  projects: Project[],
+  options?: {
+    preferredWoCodes?: Set<string>;
+    limit?: number;
+    includeCompleted?: boolean;
+  }
+): WorkOrderSuggestion[] {
+  const tokens = norm(query).split(/\s+/).filter(Boolean);
+  const preferred = options?.preferredWoCodes;
+  const limit = options?.limit ?? 16;
+  const includeCompleted = Boolean(options?.includeCompleted);
+
+  const candidates = projects.filter(p => {
+    if (!(p.client || p.gaNumber || p.name)) return false;
+    if (p.isArchived) return false;
+    if (!includeCompleted && p.status === 'completed') return false;
+    return true;
+  });
+
+  const scored: WorkOrderSuggestion[] = [];
+
+  for (const p of candidates) {
+    const woCode = (p.client || p.gaNumber || p.name).trim();
+    const woN = norm(woCode);
+    const gaN = norm(p.gaNumber);
+    const nameN = norm(p.name);
+    const custN = norm(p.customer);
+    const asmNames = (p.assemblies || []).map(a => a.name).filter(Boolean);
+    const asmCombined = norm(asmNames.join(' '));
+    const haystack = `${woN} ${gaN} ${nameN} ${custN} ${asmCombined}`;
+
+    if (tokens.length > 0 && !tokens.every(t => haystack.includes(t))) {
+      continue;
+    }
+
+    const matchedAssemblies = tokens.length > 0
+      ? asmNames.filter(a => tokens.some(t => norm(a).includes(t)))
+      : [];
+
+    let score = 0;
+    if (tokens.length === 0) {
+      score = p.status === 'active' ? 30 : 15;
+    } else {
+      const fullQ = tokens.join(' ');
+      if (woN === fullQ || gaN === fullQ) score += 130;
+      else if (woN.startsWith(fullQ) || gaN.startsWith(fullQ)) score += 100;
+      else if (tokens.every(t => woN.includes(t) || gaN.includes(t))) score += 80;
+      else if (tokens.every(t => nameN.includes(t))) score += 60;
+      else if (matchedAssemblies.length > 0) score += 45;
+      else score += 25;
+    }
+
+    if (preferred?.has(woN)) score += 12;
+
+    scored.push({
+      project: p,
+      woCode,
+      matchedAssemblies,
+      score,
+    });
+  }
+
+  scored.sort((a, b) => {
+    if (b.score !== a.score) return b.score - a.score;
+    return a.woCode.localeCompare(b.woCode);
+  });
+
+  return scored.slice(0, limit);
+}
+
+/**
+ * Distributes a total shift hours budget evenly across N work order legs in 0.5h increments.
+ */
+export function distributeHoursAcrossLegs(totalHours: number, legCount: number): string[] {
+  if (legCount <= 0) return [];
+  const safeTotal = Number.isFinite(totalHours) && totalHours > 0 ? totalHours : 0;
+  if (safeTotal === 0) return Array(legCount).fill('');
+  if (legCount === 1) return [String(Math.round(safeTotal * 10) / 10)];
+
+  // Split into 0.5h units so workshop timesheets stay crisp (e.g. 8h / 3 => 3, 2.5, 2.5)
+  const halfUnits = Math.round(safeTotal * 2);
+  const baseUnits = Math.floor(halfUnits / legCount);
+  const remainder = halfUnits % legCount;
+
+  const result: string[] = [];
+  for (let i = 0; i < legCount; i++) {
+    const units = baseUnits + (i < remainder ? 1 : 0);
+    const hrs = units / 2;
+    result.push(hrs > 0 ? String(hrs) : '');
+  }
+  return result;
+}
+
+export interface MultiWorkOrderLegSpec {
+  workOrder: string;
+  assemblyId?: string;
+  taskId?: string;
+  totalHours?: string;
+  category?: string;
+  autoCategory?: boolean;
+  desc?: string;
+}
+
+/**
+ * Applies 1 or multiple Work Order legs atomically across all checked active employees:
+ * - Preserves unchecked (`included === false`) and non-working (`absent` / `leave`) rows untouched.
+ * - Reuses existing employee row slots (preserving `existingId` so updates don't duplicate),
+ *   inserts split rows when legs.length > employee's current rows, and reports any dropped
+ *   leftover `existingId`s in `removedExistingIds` so the DB stays cleanly synced.
+ */
+export function applyMultiWorkOrderBatchToDraftRows<T extends DraftRowLike & {
+  rowKey: string;
+  empId: string;
+  empName?: string;
+  position?: string;
+  workOrder: string;
+  assemblyId: string;
+  taskId: string;
+  category: string;
+  totalHours: string;
+  desc: string;
+  status: 'present' | 'late' | 'absent' | 'leave';
+}>(
+  rows: T[],
+  legs: MultiWorkOrderLegSpec[],
+  projects: Project[],
+  options?: {
+    onlyEmpty?: boolean;
+    statusOverride?: 'present' | 'late' | 'absent' | 'leave' | '';
+    categoryOverride?: string;
+    autoCategoryOverride?: boolean;
+    descOverride?: string;
+  }
+): { nextRows: T[]; removedExistingIds: string[]; affectedEmployees: number } {
+  const validLegs = legs.filter(l => l.workOrder.trim().length > 0);
+  if (validLegs.length === 0) {
+    return { nextRows: rows, removedExistingIds: [], affectedEmployees: 0 };
+  }
+
+  const onlyEmpty = Boolean(options?.onlyEmpty);
+  const statusOverride = options?.statusOverride || '';
+  const nextRows: T[] = [];
+  const removedExistingIds: string[] = [];
+  const processedEmpIds = new Set<string>();
+  let affectedEmployees = 0;
+
+  for (const row of rows) {
+    if (processedEmpIds.has(row.empId)) continue;
+    processedEmpIds.add(row.empId);
+
+    const empRows = rows.filter(r => r.empId === row.empId);
+    const hasIncluded = empRows.some(r => r.included);
+
+    if (!hasIncluded) {
+      nextRows.push(...empRows);
+      continue;
+    }
+
+    // Apply status override first if requested (e.g. Absent/Leave handles cleanly)
+    if (statusOverride === 'absent' || statusOverride === 'leave') {
+      nextRows.push(
+        ...empRows.map(r => (r.included ? { ...r, status: statusOverride, totalHours: '0' } : r))
+      );
+      affectedEmployees++;
+      continue;
+    }
+
+    const activeIncluded = empRows.filter(
+      r => r.included && r.status !== 'absent' && r.status !== 'leave'
+    );
+    if (activeIncluded.length === 0) {
+      nextRows.push(...empRows);
+      continue;
+    }
+
+    const hasExistingWo = activeIncluded.some(r => r.workOrder.trim().length > 0);
+    if (onlyEmpty && hasExistingWo) {
+      nextRows.push(...empRows);
+      continue;
+    }
+
+    // Preserve excluded or absent/leave sibling rows unchanged, rebuild active included slots
+    const untouchedSiblingRows = empRows.filter(
+      r => !r.included || r.status === 'absent' || r.status === 'leave'
+    );
+    const baseTemplate = activeIncluded[0];
+    const resolvedStatus: 'present' | 'late' =
+      statusOverride === 'late' || statusOverride === 'present'
+        ? statusOverride
+        : baseTemplate.status === 'late'
+          ? 'late'
+          : 'present';
+
+    affectedEmployees++;
+
+    validLegs.forEach((leg, legIdx) => {
+      const slot = activeIncluded[legIdx];
+      const wo = leg.workOrder.trim();
+      const cascade = resolveAutoCascadeForWo(wo, projects);
+      const asmId = leg.assemblyId !== undefined && leg.assemblyId !== '' ? leg.assemblyId : cascade.assemblyId;
+      const taskId =
+        leg.taskId !== undefined && leg.taskId !== ''
+          ? leg.taskId
+          : asmId === cascade.assemblyId
+            ? cascade.taskId
+            : '';
+
+      const useAutoCat = Boolean(leg.autoCategory || options?.autoCategoryOverride);
+      const nextCat = useAutoCat
+        ? getDefaultCategoryForPosition(baseTemplate.position)
+        : leg.category || options?.categoryOverride || slot?.category || baseTemplate.category;
+
+      const nextHours =
+        leg.totalHours && leg.totalHours.trim() !== ''
+          ? leg.totalHours.trim()
+          : slot?.totalHours && slot.totalHours.trim() !== '' && slot.totalHours.trim() !== '0'
+            ? slot.totalHours
+            : validLegs.length === 1
+              ? '8'
+              : distributeHoursAcrossLegs(8, validLegs.length)[legIdx];
+
+      const nextDesc =
+        leg.desc && leg.desc.trim() !== ''
+          ? leg.desc.trim()
+          : options?.descOverride && options.descOverride.trim() !== ''
+            ? options.descOverride.trim()
+            : slot?.desc || '';
+
+      nextRows.push({
+        ...(slot || baseTemplate),
+        rowKey:
+          slot?.rowKey ||
+          `${baseTemplate.empId}_mwo_${legIdx}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        existingId: slot?.existingId,
+        workOrder: wo,
+        assemblyId: asmId,
+        taskId,
+        category: nextCat,
+        totalHours: nextHours,
+        status: resolvedStatus,
+        desc: nextDesc,
+        included: true,
+      });
+    });
+
+    if (activeIncluded.length > validLegs.length) {
+      activeIncluded.slice(validLegs.length).forEach(leftover => {
+        if (leftover.existingId) removedExistingIds.push(leftover.existingId);
+      });
+    }
+
+    nextRows.push(...untouchedSiblingRows);
+  }
+
+  return { nextRows, removedExistingIds, affectedEmployees };
+}
+
 

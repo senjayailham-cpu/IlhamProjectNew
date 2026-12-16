@@ -596,7 +596,7 @@ export const ProjectHoursAllTimeTab: React.FC<ProjectHoursAllTimeTabProps> = ({
             <button
               onClick={() => setViewMode('table')}
               className={`p-1.5 rounded-md transition-all cursor-pointer ${
-                viewMode === 'table' ? 'bg-base-accent text-white shadow-xs' : 'text-base-muted hover:text-base-text'
+                viewMode === 'table' ? 'bg-base-accent text-base-accent-fg shadow-xs' : 'text-base-muted hover:text-base-text'
               }`}
               title="Table View"
             >
@@ -605,7 +605,7 @@ export const ProjectHoursAllTimeTab: React.FC<ProjectHoursAllTimeTabProps> = ({
             <button
               onClick={() => setViewMode('cards')}
               className={`p-1.5 rounded-md transition-all cursor-pointer ${
-                viewMode === 'cards' ? 'bg-base-accent text-white shadow-xs' : 'text-base-muted hover:text-base-text'
+                viewMode === 'cards' ? 'bg-base-accent text-base-accent-fg shadow-xs' : 'text-base-muted hover:text-base-text'
               }`}
               title="Grid Cards View"
             >
@@ -626,7 +626,7 @@ export const ProjectHoursAllTimeTab: React.FC<ProjectHoursAllTimeTabProps> = ({
               <button
                 onClick={() => setDateRangePreset('all')}
                 className={`px-2.5 py-1 rounded font-medium transition-all cursor-pointer ${
-                  dateRangePreset === 'all' ? 'bg-base-accent text-white font-bold' : 'text-base-muted hover:text-base-text'
+                  dateRangePreset === 'all' ? 'bg-base-accent text-base-accent-fg font-bold' : 'text-base-muted hover:text-base-text'
                 }`}
               >
                 All Time
@@ -634,7 +634,7 @@ export const ProjectHoursAllTimeTab: React.FC<ProjectHoursAllTimeTabProps> = ({
               <button
                 onClick={() => setDateRangePreset('this_year')}
                 className={`px-2.5 py-1 rounded font-medium transition-all cursor-pointer ${
-                  dateRangePreset === 'this_year' ? 'bg-base-accent text-white font-bold' : 'text-base-muted hover:text-base-text'
+                  dateRangePreset === 'this_year' ? 'bg-base-accent text-base-accent-fg font-bold' : 'text-base-muted hover:text-base-text'
                 }`}
               >
                 This Year
@@ -642,7 +642,7 @@ export const ProjectHoursAllTimeTab: React.FC<ProjectHoursAllTimeTabProps> = ({
               <button
                 onClick={() => setDateRangePreset('last_30_days')}
                 className={`px-2.5 py-1 rounded font-medium transition-all cursor-pointer ${
-                  dateRangePreset === 'last_30_days' ? 'bg-base-accent text-white font-bold' : 'text-base-muted hover:text-base-text'
+                  dateRangePreset === 'last_30_days' ? 'bg-base-accent text-base-accent-fg font-bold' : 'text-base-muted hover:text-base-text'
                 }`}
               >
                 Last 30 Days
@@ -650,7 +650,7 @@ export const ProjectHoursAllTimeTab: React.FC<ProjectHoursAllTimeTabProps> = ({
               <button
                 onClick={() => setDateRangePreset('custom')}
                 className={`px-2.5 py-1 rounded font-medium transition-all cursor-pointer ${
-                  dateRangePreset === 'custom' ? 'bg-base-accent text-white font-bold' : 'text-base-muted hover:text-base-text'
+                  dateRangePreset === 'custom' ? 'bg-base-accent text-base-accent-fg font-bold' : 'text-base-muted hover:text-base-text'
                 }`}
               >
                 Custom Range
@@ -1120,7 +1120,7 @@ export const ProjectHoursAllTimeTab: React.FC<ProjectHoursAllTimeTabProps> = ({
                       setSelectedWOForModal(wo.workOrder);
                       setModalActiveTab('manpower');
                     }}
-                    className="btn btn-xs bg-base-accent text-white flex items-center gap-1 font-condensed font-bold uppercase tracking-wider cursor-pointer"
+                    className="btn btn-xs bg-base-accent text-base-accent-fg flex items-center gap-1 font-condensed font-bold uppercase tracking-wider cursor-pointer"
                   >
                     <Eye className="h-3 w-3" />
                     <span>View Details</span>

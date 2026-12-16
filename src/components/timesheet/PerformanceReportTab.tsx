@@ -83,7 +83,7 @@ export const PerformanceReportTab: React.FC<PerformanceReportTabProps> = ({
               onClick={() => setReportRangeType('monthly')}
               className={`px-3 py-1.5 rounded-md font-condensed font-bold text-xs uppercase tracking-wider transition-all cursor-pointer ${
                 reportRangeType === 'monthly'
-                  ? 'bg-base-accent text-white shadow-sm'
+                  ? 'bg-base-accent text-base-accent-fg shadow-sm'
                   : 'text-base-muted hover:text-base-text'
               }`}
             >
@@ -93,7 +93,7 @@ export const PerformanceReportTab: React.FC<PerformanceReportTabProps> = ({
               onClick={() => setReportRangeType('weekly')}
               className={`px-3 py-1.5 rounded-md font-condensed font-bold text-xs uppercase tracking-wider transition-all cursor-pointer ${
                 reportRangeType === 'weekly'
-                  ? 'bg-base-accent text-white shadow-sm'
+                  ? 'bg-base-accent text-base-accent-fg shadow-sm'
                   : 'text-base-muted hover:text-base-text'
               }`}
             >
@@ -103,7 +103,7 @@ export const PerformanceReportTab: React.FC<PerformanceReportTabProps> = ({
               onClick={() => setReportRangeType('custom')}
               className={`px-3 py-1.5 rounded-md font-condensed font-bold text-xs uppercase tracking-wider transition-all cursor-pointer ${
                 reportRangeType === 'custom'
-                  ? 'bg-base-accent text-white shadow-sm'
+                  ? 'bg-base-accent text-base-accent-fg shadow-sm'
                   : 'text-base-muted hover:text-base-text'
               }`}
             >
@@ -201,12 +201,9 @@ export const PerformanceReportTab: React.FC<PerformanceReportTabProps> = ({
           </p>
         </div>
         
-        <div className="bg-base-surface border border-base-border/50 rounded-lg px-4 py-2 flex items-center gap-3">
-          <span className="h-2.5 w-2.5 rounded-full bg-base-accent animate-pulse" />
-          <div className="text-right">
-            <div className="text-[10px] text-base-muted uppercase font-condensed font-bold">TOTAL PERIOD WORK</div>
-            <div className="text-sm font-condensed font-extrabold text-base-text">{fmtHrs(rangeTotalHours)}h logged</div>
-          </div>
+        <div className="bg-base-surface border border-base-border rounded-lg px-4 py-2 text-right tabular-nums">
+          <div className="text-[10px] text-base-muted uppercase font-condensed font-bold">TOTAL PERIOD WORK</div>
+          <div className="text-sm font-condensed font-extrabold text-base-text">{fmtHrs(rangeTotalHours)}h logged</div>
         </div>
       </div>
 

@@ -232,7 +232,7 @@ export interface TimesheetEntry {
   assemblyName?: string;
   taskId?: string;
   taskName?: string;
-  category?: string; // Job Category: Welder (Hot Pass, Root Pass, Capping, Cleaning, Others), Fitter (Fit-Up, Cleaning, Others), Grinder (Cleaning, Others), Coordinator (Monitoring, Others)
+  category?: string; // Job Category: Welder (Full Weld (Root–Cap), Root Pass, Hot Pass, Filler Pass, Capping, Repair / Rework, Cleaning, Others), Fitter (Fit-Up, Layout & Cutting, Bevel & Prep, Repair / Rework, Cleaning, Others), Grinder (Cleaning, Bevel & Prep, Interpass / Backgouge, Weld Finishing, Repair Prep, Others), Coordinator (Monitoring, Others)
   totalHours: number;
   regularHours?: number; // Jam kerja normal (<= 8 jam)
   overtimeHours?: number; // Jam kerja lembur (> 8 jam)

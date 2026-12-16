@@ -13,6 +13,7 @@ import {
 } from '../types';
 import { useAppStore, useUIStore } from '../store';
 import { getTotalManHours } from '../utils/projectUtils';
+import { summarizeDailyAttendance } from '../utils/timesheetHelpers';
 import { calculatePortfolioEvms, EvmsUnitMode } from '../utils/evmsEngine';
 import { EvmsScorecardRow } from './evms/EvmsScorecardRow';
 import { EvmsChartsSection } from './evms/EvmsChartsSection';
@@ -253,15 +254,13 @@ export default function DashboardView({
     [timesheets, todayStr]
   );
 
-  const presentPersonnelToday = useMemo(
-    () => todayTimesheets.filter((ts) => ts.status === 'present' || ts.status === 'late'),
+  const todayAttendance = useMemo(
+    () => summarizeDailyAttendance(todayTimesheets),
     [todayTimesheets]
   );
 
-  const absentPersonnelToday = useMemo(
-    () => todayTimesheets.filter((ts) => ts.status === 'absent' || ts.status === 'leave'),
-    [todayTimesheets]
-  );
+  const presentPersonnelToday = todayAttendance.presentRepresentativeEntries;
+  const absentPersonnelToday = todayAttendance.absentRepresentativeEntries;
 
   const scopedTimesheets = useMemo(() => {
     return timesheets.filter((ts) => {
