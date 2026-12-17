@@ -13,6 +13,7 @@ import {
 } from '../types';
 import { useAppStore, useUIStore } from '../store';
 import { getTotalManHours } from '../utils/projectUtils';
+import { getLocalDateStr } from '../utils/pureHelpers';
 import { summarizeDailyAttendance } from '../utils/timesheetHelpers';
 import { calculatePortfolioEvms, EvmsUnitMode } from '../utils/evmsEngine';
 import { EvmsScorecardRow } from './evms/EvmsScorecardRow';
@@ -105,7 +106,7 @@ export default function DashboardView({
 
   // Global Cockpit Controls
   const [dashLoc, setDashLoc] = useState<'all' | 'workshop1' | 'workshop2'>('all');
-  const [scopeMode, setScopeMode] = useState<'month' | 'all_active'>('month');
+  const [scopeMode, setScopeMode] = useState<'month' | 'all_active'>('all_active');
   const [selectedProjectId, setSelectedProjectId] = useState<string>('all');
   const [unitMode, setUnitMode] = useState<EvmsUnitMode>('cost');
 
@@ -247,7 +248,7 @@ export default function DashboardView({
   ]);
 
   // Operational Readiness Data (Zone 3)
-  const todayStr = new Date().toISOString().slice(0, 10);
+  const todayStr = getLocalDateStr();
 
   const todayTimesheets = useMemo(
     () => timesheets.filter((ts) => ts.date === todayStr),
@@ -507,14 +508,19 @@ export default function DashboardView({
           </div>
         </div>
 
-        {evmsSummary.estimatedBacCount > 0 && (
-          <div className="flex items-center gap-2 text-[11px] text-base-muted pt-1 border-t border-base-border/60">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-base-muted pt-1.5 border-t border-base-border/60">
+          <div className="flex items-center gap-1.5">
             <Info className="w-3.5 h-3.5 text-base-accent shrink-0" />
             <span>
-              <strong className="text-base-text">{evmsSummary.estimatedBacCount} project(s)</strong> use an auto-estimated BAC — click the pencil icon in the portfolio table below to enter contract BAC.
+              EVMS Actual Cost (AC) reflects <strong className="text-base-text">Manpower (Timesheets) + Welding Wire + Warehouse Consumables</strong> logged per WO.
             </span>
           </div>
-        )}
+          {evmsSummary.estimatedBacCount > 0 && (
+            <span>
+              <strong className="text-base-text">{evmsSummary.estimatedBacCount} project(s)</strong> use an auto-estimated BAC (click pencil in table to set contract BAC).
+            </span>
+          )}
+        </div>
       </div>
 
       {/* ZONE 1: 4 EXECUTIVE EVMS SCORECARDS + CHARTS (S-CURVE & QUADRANT) */}

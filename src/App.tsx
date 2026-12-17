@@ -301,7 +301,7 @@ function AppContent() {
   }, [currentUser, users]);
 
   // Sub-tab states for unified hubs
-  const [dashSubTab, setDashSubTab] = useState<'cockpit' | 'dailyreport'>('cockpit');
+  const [dashSubTab, setDashSubTab] = useState<'pulse' | 'cockpit' | 'dailyreport'>('pulse');
   const [shopFloorSubTab, setShopFloorSubTab] = useState<'hub' | 'progress'>('hub');
   const [manpowerSubTab, setManpowerSubTab] = useState<'timesheet' | 'manpower' | 'reports'>('timesheet');
   const [warehouseSubTab, setWarehouseSubTab] = useState<'materials' | 'consumable' | 'kpi'>('materials');
@@ -343,7 +343,7 @@ function AppContent() {
         setDashSubTab('dailyreport');
         break;
       case 'dash':
-        setDashSubTab('cockpit');
+        setDashSubTab('pulse');
         break;
       case 'focus':
       case 'focus24':
