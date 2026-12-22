@@ -403,7 +403,7 @@ export default function TimesheetView({
               <h1 class="title">EPC Control System Performance</h1>
               <div class="sub">PROJECT-LEVEL MAN-HOURS AUDIT LOG — ${esc(activePeriod.label)}</div>
             </div>
-            <div class="logo-placeholder">EPC CONTROL SYSTEM</div>
+            <img src="/assets/aistudio/austin-logo-light.png" alt="Austin" style="height:34px;width:auto;object-fit:contain;" />
           </div>
           <div class="meta-grid">
             <div class="card"><div class="card-val">${rangeTotalHours.toFixed(1)}h</div><div class="card-lbl">Total Period Hours</div></div>

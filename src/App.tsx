@@ -55,11 +55,12 @@ const MaterialProcessingView = lazy(() => import('./components/MaterialProcessin
 const SystemSettingsHub = lazy(() => import('./pages/SystemSettingsHub'));
 const DrawingRegisterView = lazy(() => import('./components/DrawingRegisterView'));
 const BomView = lazy(() => import('./components/BomView'));
+const BriefingCenterView = lazy(() => import('./components/BriefingCenterView'));
 
 // Lucide Icons
 import {
   Download, LogOut, Key, Menu, X, ChevronLeft, ChevronRight,
-  LayoutGrid, AlertTriangle, Folder, Clock, CheckCircle, Archive, ClipboardCheck, Flame, FileText, FileBadge, ListTree, Users, ShieldCheck, BarChart2, Package, Layers, ListChecks, Database, Trophy, Calendar, TrendingUp, Settings, Factory
+  LayoutGrid, AlertTriangle, Folder, Clock, CheckCircle, Archive, ClipboardCheck, ClipboardList, Flame, FileText, FileBadge, ListTree, Users, ShieldCheck, BarChart2, Package, Layers, ListChecks, Database, Trophy, Calendar, TrendingUp, Settings, Factory
 } from 'lucide-react';
 
 const IconMap: Record<string, React.ComponentType<any>> = {
@@ -85,7 +86,8 @@ const IconMap: Record<string, React.ComponentType<any>> = {
   Calendar,
   TrendingUp,
   Settings,
-  Factory
+  Factory,
+  ClipboardList
 };
 
 const sectionGroups = [
@@ -103,7 +105,7 @@ const sectionGroups = [
   },
   {
     title: 'Admin & Reports',
-    items: ['employees', 'orgsettings']
+    items: ['briefing', 'employees', 'orgsettings']
   }
 ];
 
@@ -1864,6 +1866,7 @@ function AppContent() {
     { id: 'inspections', label: 'QC Inspection', icon: 'ClipboardCheck', access: ['admin', 'manager', 'coordinator', 'project control', 'quality control'] },
     { id: 'drawings', label: 'Drawing Register', icon: 'FileBadge', access: ['admin', 'manager', 'project control', 'quality control', 'coordinator', 'viewer'] },
     { id: 'bom', label: 'BOM', icon: 'ListTree', access: ['admin', 'manager', 'project control', 'coordinator'] },
+    { id: 'briefing', label: 'Briefing & Bays', icon: 'ClipboardList', access: ['admin', 'manager', 'project control'] },
     { id: 'employees', label: 'Employees', icon: 'Users', access: ['admin', 'manager'] },
     { id: 'orgsettings', label: 'System Settings', icon: 'Settings', access: ['admin', 'manager'] }
   ], [orgSettings]);
@@ -2333,6 +2336,36 @@ function AppContent() {
                     projectsHook.setSpotlightProjectId(id);
                     projectsHook.setSpotlightOpen(true);
                   }}
+                />
+              )}
+
+              {activeTab === 'briefing' && (
+                <BriefingCenterView
+                  projects={projects}
+                  timesheets={timesheets}
+                  wireLogs={wireLogs}
+                  employees={employees}
+                  materials={materials}
+                  materialRequests={materialRequests}
+                  problemReports={problemReports}
+                  inspections={inspections}
+                  orgSettings={orgSettings}
+                  openSpotlight={(id) => {
+                    projectsHook.setSpotlightProjectId(id);
+                    projectsHook.setSpotlightOpen(true);
+                  }}
+                  onUpdateProject={(updatedProj) => {
+                    setProjects(prev => prev.map(p => p.id === updatedProj.id ? updatedProj : p));
+                    saveItem('projects', updatedProj);
+                    verifyMarkChanged();
+                    logActivity(
+                      'project_edit',
+                      `Updated bay assignment to ${updatedProj.bay || 'Unassigned'}`,
+                      updatedProj.id,
+                      updatedProj.name
+                    );
+                  }}
+                  onNavigate={navigateTo}
                 />
               )}
 

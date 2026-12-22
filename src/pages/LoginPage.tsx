@@ -69,14 +69,8 @@ export function LoginPage() {
       </div>
 
       <div className="bg-base-surface border border-base-border2 shadow-modal p-7 sm:p-8 rounded-2xl w-full max-w-md flex flex-col space-y-6 animate-in zoom-in-95 ease-out duration-150 relative z-10">
-        {/* Top Accent Structural Bar */}
-        <div className="h-1 w-16 mx-auto rounded bg-base-accent" />
-
         {/* Logo & Identity banner */}
         <BrandLogo variant="login" />
-
-        {/* Thin Divider */}
-        <div className="border-t border-base-border" />
 
         {/* Universal Error display */}
         {loginError && (

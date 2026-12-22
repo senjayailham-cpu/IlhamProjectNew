@@ -42,7 +42,8 @@ import {
   ChevronRight,
   Eye,
   RotateCcw,
-  Droplets
+  Droplets,
+  ClipboardList
 } from 'lucide-react';
 import UserSessionAuditView from './users/UserSessionAuditView';
 
@@ -61,6 +62,7 @@ const TabIconMap: Record<string, React.ComponentType<{ className?: string }>> = 
   bom: ListTree,
   consumable: Droplets,
   dailyreport: FileText,
+  briefing: ClipboardList,
   employees: Users,
   users: ShieldCheck,
   masterdata: Database,
@@ -82,7 +84,7 @@ const defaultSectionGroups = [
   },
   {
     title: 'Admin & Reports',
-    items: ['employees', 'masterdata', 'users', 'orgsettings']
+    items: ['briefing', 'employees', 'masterdata', 'users', 'orgsettings']
   }
 ];
 
