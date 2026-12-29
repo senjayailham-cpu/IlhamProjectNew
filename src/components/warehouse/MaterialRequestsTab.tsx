@@ -72,56 +72,58 @@ export const MaterialRequestsTab: React.FC<MaterialRequestsTabProps> = ({
           <h4 className="font-condensed font-black text-xs text-red-500 uppercase tracking-wide">
             Reject Material Request
           </h4>
-          <div className="flex flex-wrap gap-2 items-center">
+          <div className="flex flex-col sm:flex-row gap-2 sm:items-center">
             <input
               type="text"
               required
               placeholder="Specify reason for rejection..."
               value={rejectReason}
               onChange={(e) => onRejectReasonChange(e.target.value)}
-              className="flex-1 min-w-[220px] bg-base-surface border border-base-border rounded-lg px-3 py-1.5 text-xs outline-none focus:border-red-500 font-medium text-base-text"
+              className="flex-1 min-w-0 min-h-[40px] bg-base-surface border border-base-border rounded-lg px-3 py-2 text-xs outline-none focus:border-red-500 font-medium text-base-text"
             />
-            <button
-              type="button"
-              onClick={onRejectMRSubmit}
-              className="px-3.5 py-1.5 bg-red-600 hover:bg-red-700 text-white font-condensed font-bold text-xs uppercase rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0"
-            >
-              Confirm Reject
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                onSetRejectingMrId(null);
-                onRejectReasonChange('');
-              }}
-              className="px-3.5 py-1.5 bg-base-surface border border-base-border text-xs font-condensed font-bold uppercase rounded-lg cursor-pointer hover:bg-base-surface2 text-base-text whitespace-nowrap shrink-0"
-            >
-              Cancel
-            </button>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={onRejectMRSubmit}
+                className="flex-1 sm:flex-none min-h-[40px] px-3.5 py-2 bg-red-600 hover:bg-red-700 text-white font-condensed font-bold text-xs uppercase rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              >
+                Confirm Reject
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  onSetRejectingMrId(null);
+                  onRejectReasonChange('');
+                }}
+                className="flex-1 sm:flex-none min-h-[40px] px-3.5 py-2 bg-base-surface border border-base-border text-xs font-condensed font-bold uppercase rounded-lg cursor-pointer hover:bg-base-surface2 text-base-text whitespace-nowrap shrink-0"
+              >
+                Cancel
+              </button>
+            </div>
           </div>
         </div>
       )}
 
       {/* FILTER BAR */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 bg-base-surface border border-base-border p-3.5 rounded-xl">
-        <div className="flex flex-wrap items-center gap-2.5 w-full lg:w-auto">
-          <div className="relative w-full sm:w-56">
-            <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-base-muted pointer-events-none" />
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 bg-base-surface border border-base-border p-3 sm:p-3.5 rounded-xl">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:flex lg:flex-wrap items-center gap-2 w-full lg:w-auto">
+          <div className="relative sm:col-span-2 lg:w-56">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-base-muted pointer-events-none" />
             <input
               type="text"
               placeholder="Search MR no, item, requester..."
               value={mrSearch}
               onChange={(e) => onMrSearchChange(e.target.value)}
-              className="w-full bg-base-surface2 border border-base-border rounded-lg pl-8 pr-3 py-2 text-xs focus:border-base-accent outline-none font-medium text-base-text"
+              className="w-full min-h-[40px] bg-base-surface2 border border-base-border rounded-lg pl-8 pr-3 py-2 text-xs focus:border-base-accent outline-none font-medium text-base-text"
             />
           </div>
 
-          <div className="flex items-center gap-1.5">
-            <ListFilter className="h-3.5 w-3.5 text-base-muted shrink-0 hidden sm:inline" />
+          <div className="flex items-center gap-1.5 w-full lg:w-auto">
+            <ListFilter className="h-3.5 w-3.5 text-base-muted shrink-0 hidden lg:inline" />
             <select
               value={mrStatusFilter}
               onChange={(e) => onStatusFilterChange(e.target.value)}
-              className="bg-base-surface2 border border-base-border rounded-lg px-3 py-2 text-xs focus:border-base-accent outline-none font-semibold text-base-text"
+              className="w-full lg:w-auto min-h-[40px] bg-base-surface2 border border-base-border rounded-lg px-3 py-2 text-xs focus:border-base-accent outline-none font-semibold text-base-text"
             >
               <option value="All">All Statuses</option>
               <option value="Draft">Draft</option>
@@ -135,7 +137,7 @@ export const MaterialRequestsTab: React.FC<MaterialRequestsTabProps> = ({
           <select
             value={mrProjectFilter}
             onChange={(e) => onProjectFilterChange(e.target.value)}
-            className="w-full sm:w-52 bg-base-surface2 border border-base-border rounded-lg px-3 py-2 text-xs focus:border-base-accent outline-none font-semibold text-base-text"
+            className="w-full lg:w-52 min-h-[40px] bg-base-surface2 border border-base-border rounded-lg px-3 py-2 text-xs focus:border-base-accent outline-none font-semibold text-base-text"
           >
             <option value="All">All Projects</option>
             {projects.map((p) => (
@@ -153,9 +155,9 @@ export const MaterialRequestsTab: React.FC<MaterialRequestsTabProps> = ({
                 onProjectFilterChange('All');
                 onMrSearchChange('');
               }}
-              className="text-xs font-semibold text-base-accent hover:underline cursor-pointer whitespace-nowrap"
+              className="sm:col-span-2 lg:col-span-1 justify-self-start text-xs font-semibold text-base-accent hover:underline cursor-pointer whitespace-nowrap"
             >
-              Reset
+              Reset Filters
             </button>
           )}
         </div>
@@ -168,7 +170,7 @@ export const MaterialRequestsTab: React.FC<MaterialRequestsTabProps> = ({
             <button
               type="button"
               onClick={onOpenNewRequest}
-              className="px-4 py-2 bg-base-accent text-white hover:bg-base-accent/90 rounded-lg text-xs font-condensed font-bold uppercase tracking-wide flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              className="min-h-[40px] px-4 py-2 bg-base-accent text-white hover:bg-base-accent/90 rounded-lg text-xs font-condensed font-bold uppercase tracking-wide flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
               <Plus className="h-4 w-4" />
               <span>New Request</span>

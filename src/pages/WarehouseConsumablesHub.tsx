@@ -77,19 +77,19 @@ export default function WarehouseConsumablesHub({
   return (
     <div className="space-y-5">
       {/* Unified Warehouse & Consumables Sub-Navigation */}
-      <div className="bg-base-surface border border-base-border rounded-xl p-2 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-1 bg-base-surface2 border border-base-border p-1 rounded-xl">
+      <div className="bg-base-surface border border-base-border rounded-xl p-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+        <div className="flex flex-nowrap items-center gap-1 bg-base-surface2 border border-base-border p-1 rounded-xl overflow-x-auto scrollbar-none w-full sm:w-auto">
           <button
             type="button"
             onClick={() => onSubTabChange('materials')}
-            className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-condensed font-bold uppercase tracking-wider transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+            className={`flex items-center gap-2 px-3.5 py-2 sm:py-1.5 min-h-[38px] sm:min-h-0 rounded-lg text-xs font-condensed font-bold uppercase tracking-wider transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
               subTab === 'materials'
                 ? 'bg-base-accent text-base-accent-fg'
                 : 'text-base-muted hover:text-base-text hover:bg-base-surface/60'
             }`}
           >
             <Package className="h-3.5 w-3.5" />
-            <span>Stock &amp; Material Requests</span>
+            <span>Stock &amp; Requests</span>
             {pendingMrCount > 0 && (
               <span
                 className={`font-mono tabular-nums text-[11px] ${
@@ -103,7 +103,7 @@ export default function WarehouseConsumablesHub({
           <button
             type="button"
             onClick={() => onSubTabChange('consumable')}
-            className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-condensed font-bold uppercase tracking-wider transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+            className={`flex items-center gap-2 px-3.5 py-2 sm:py-1.5 min-h-[38px] sm:min-h-0 rounded-lg text-xs font-condensed font-bold uppercase tracking-wider transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
               subTab === 'consumable'
                 ? 'bg-base-accent text-base-accent-fg'
                 : 'text-base-muted hover:text-base-text hover:bg-base-surface/60'
@@ -115,7 +115,7 @@ export default function WarehouseConsumablesHub({
           <button
             type="button"
             onClick={() => onSubTabChange('kpi')}
-            className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-condensed font-bold uppercase tracking-wider transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+            className={`flex items-center gap-2 px-3.5 py-2 sm:py-1.5 min-h-[38px] sm:min-h-0 rounded-lg text-xs font-condensed font-bold uppercase tracking-wider transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
               subTab === 'kpi'
                 ? 'bg-base-accent text-base-accent-fg'
                 : 'text-base-muted hover:text-base-text hover:bg-base-surface/60'
@@ -126,7 +126,7 @@ export default function WarehouseConsumablesHub({
           </button>
         </div>
 
-        <div className="flex items-center gap-3 ml-auto">
+        <div className="flex items-center sm:ml-auto shrink-0">
           {canRequestMaterial && (
             <button
               type="button"
@@ -135,7 +135,7 @@ export default function WarehouseConsumablesHub({
                   category: subTab === 'consumable' ? 'consumable' : 'all',
                 })
               }
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-base-accent hover:bg-base-accent/90 text-base-accent-fg text-xs font-condensed font-bold uppercase tracking-wider transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="w-full sm:w-auto min-h-[40px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-base-accent hover:bg-base-accent/90 text-base-accent-fg text-xs font-condensed font-bold uppercase tracking-wider transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <ShoppingCart className="h-3.5 w-3.5" />
               <span>Quick Order</span>

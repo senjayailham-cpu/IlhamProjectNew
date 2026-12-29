@@ -41,6 +41,7 @@ export default function DrawingRegisterView({
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'superseded' | 'void'>('active');
   const [disciplineFilter, setDisciplineFilter] = useState<string>('all');
   const [projectFilter, setProjectFilter] = useState<string>('all');
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
 
   // Modal States
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -134,6 +135,8 @@ export default function DrawingRegisterView({
   const stats = useMemo(() => {
     const totalDrawings = safeDrawings.length;
     const activeCount = safeDrawings.filter(d => d.status === 'active').length;
+    const supersededCount = safeDrawings.filter(d => d.status === 'superseded').length;
+    const voidCount = safeDrawings.filter(d => d.status === 'void').length;
     
     // Superseded this month
     const currentMonthPrefix = new Date().toISOString().slice(0, 7);
@@ -149,6 +152,8 @@ export default function DrawingRegisterView({
     return {
       totalDrawings,
       activeCount,
+      supersededCount,
+      voidCount,
       supersededThisMonth,
       activeProjectsCount: activeProjects.size
     };
@@ -365,13 +370,16 @@ export default function DrawingRegisterView({
       .sort((a, b) => new Date(b.uploadedAt || 0).getTime() - new Date(a.uploadedAt || 0).getTime());
   }, [safeDrawings, selectedDrawing]);
 
+  const hasActiveFilters = Boolean(searchQuery || statusFilter !== 'active' || disciplineFilter !== 'all' || projectFilter !== 'all');
+  const activeExtraFilterCount = (disciplineFilter !== 'all' ? 1 : 0) + (projectFilter !== 'all' ? 1 : 0);
+
   return (
-    <div className="flex flex-col lg:flex-row gap-6">
+    <div className="flex flex-col lg:flex-row gap-4 lg:gap-6">
       
       {/* ════════════════════════════════════════════════════════════════════
-          PANEL KIRI — SIDEBAR FILTER & MINI STATS (~260px)
+          PANEL KIRI — DESKTOP SIDEBAR FILTER & MINI STATS (lg+)
          ════════════════════════════════════════════════════════════════════ */}
-      <div className="w-full lg:w-64 shrink-0 flex flex-col gap-5">
+      <div className="hidden lg:flex w-64 shrink-0 flex-col gap-5">
         
         {/* Header Action / Search */}
         <div className="bg-base-surface border border-base-border p-4 rounded-xl shadow-card space-y-4">
@@ -518,21 +526,22 @@ export default function DrawingRegisterView({
       <div className="flex-1 flex flex-col gap-4 min-w-0">
         
         {/* Top Action Bar */}
-        <div className="bg-base-surface border border-base-border p-4 rounded-xl shadow-card flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-          <div>
-            <h1 className="text-lg font-condensed font-extrabold text-base-text uppercase tracking-wide flex items-center gap-2">
-              <FileBadge className="h-5 w-5 text-base-accent" />
-              Engineering Drawing Register
+        <div className="bg-base-surface border border-base-border p-3.5 sm:p-4 rounded-xl shadow-card flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+          <div className="min-w-0">
+            <h1 className="text-base sm:text-lg font-condensed font-extrabold text-base-text uppercase tracking-wide flex items-center gap-2">
+              <FileBadge className="h-5 w-5 text-base-accent shrink-0" />
+              <span className="truncate">Engineering Drawing Register</span>
             </h1>
-            <p className="text-xs text-base-muted">
+            <p className="text-xs text-base-muted mt-0.5">
               Revision control & PDF drawing records for dump truck fabrication
             </p>
           </div>
 
           {canEdit && (
             <button
+              type="button"
               onClick={handleOpenAddModal}
-              className="px-4 py-2 bg-base-accent hover:bg-base-accent-hover text-white font-condensed font-bold uppercase tracking-wider text-xs rounded-lg shadow-sm flex items-center gap-1.5 transition-all cursor-pointer shrink-0"
+              className="w-full sm:w-auto min-h-[44px] px-4 py-2 bg-base-accent hover:bg-base-accent2 text-base-accent-fg font-condensed font-bold uppercase tracking-wider text-xs rounded-lg shadow-sm flex items-center justify-center gap-1.5 transition-all cursor-pointer shrink-0 whitespace-nowrap"
             >
               <Plus className="h-4 w-4" />
               New Drawing
@@ -540,10 +549,180 @@ export default function DrawingRegisterView({
           )}
         </div>
 
+        {/* Mobile & Tablet Compact 2x2 Interactive KPI Strip (< lg) */}
+        <div className="lg:hidden grid grid-cols-2 gap-2.5">
+          <button
+            type="button"
+            onClick={() => setStatusFilter('all')}
+            className={`text-left bg-base-surface border p-3 rounded-xl shadow-card transition-colors cursor-pointer min-h-[68px] ${
+              statusFilter === 'all' ? 'border-base-accent bg-base-accent-dim/15' : 'border-base-border hover:border-base-border2'
+            }`}
+          >
+            <p className="text-[10px] font-condensed font-bold uppercase tracking-wider text-base-muted">Total</p>
+            <p className="text-xl font-mono font-bold tabular-nums text-base-text leading-tight mt-0.5">{stats.totalDrawings}</p>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setStatusFilter('active')}
+            className={`text-left bg-base-surface border p-3 rounded-xl shadow-card transition-colors cursor-pointer min-h-[68px] ${
+              statusFilter === 'active' ? 'border-base-green bg-base-green-dim/15' : 'border-base-border hover:border-base-border2'
+            }`}
+          >
+            <p className="text-[10px] font-condensed font-bold uppercase tracking-wider text-base-muted">Active</p>
+            <p className="text-xl font-mono font-bold tabular-nums text-base-green leading-tight mt-0.5">{stats.activeCount}</p>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setStatusFilter('superseded')}
+            className={`text-left bg-base-surface border p-3 rounded-xl shadow-card transition-colors cursor-pointer min-h-[68px] ${
+              statusFilter === 'superseded' ? 'border-base-border2 bg-base-surface2' : 'border-base-border hover:border-base-border2'
+            }`}
+          >
+            <p className="text-[10px] font-condensed font-bold uppercase tracking-wider text-base-muted">Superseded</p>
+            <p className="text-xl font-mono font-bold tabular-nums text-base-text leading-tight mt-0.5">
+              {stats.supersededCount}
+              <span className="text-[10px] font-sans font-normal text-base-muted ml-1">({stats.supersededThisMonth} mo)</span>
+            </p>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setStatusFilter('void');
+            }}
+            className={`text-left bg-base-surface border p-3 rounded-xl shadow-card transition-colors cursor-pointer min-h-[68px] ${
+              statusFilter === 'void' ? 'border-base-red bg-base-red-dim/15' : 'border-base-border hover:border-base-border2'
+            }`}
+          >
+            <p className="text-[10px] font-condensed font-bold uppercase tracking-wider text-base-muted">Void / Linked</p>
+            <p className="text-xl font-mono font-bold tabular-nums text-base-blue leading-tight mt-0.5">
+              {stats.voidCount}
+              <span className="text-[10px] font-sans font-normal text-base-muted ml-1">· {stats.activeProjectsCount} proj</span>
+            </p>
+          </button>
+        </div>
+
+        {/* Mobile & Tablet Compact Search + Status Strip + Collapsible Filters (< lg) */}
+        <div className="lg:hidden bg-base-surface border border-base-border p-3 rounded-xl shadow-card space-y-2.5">
+          <div className="flex items-center gap-2">
+            <div className="relative flex-1 min-w-0">
+              <Search className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 text-base-muted pointer-events-none" />
+              <input
+                type="text"
+                placeholder="Search drawing no / title..."
+                value={searchQuery}
+                onChange={e => setSearchQuery(e.target.value)}
+                className="w-full min-h-[42px] bg-base-bg border border-base-border pl-9 pr-9 py-2 rounded-lg text-xs text-base-text focus:outline-none focus:border-base-accent"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  aria-label="Clear drawing search"
+                  className="absolute right-1 top-1/2 -translate-y-1/2 min-h-[36px] min-w-[36px] flex items-center justify-center text-base-muted hover:text-base-text cursor-pointer"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setMobileFiltersOpen(v => !v)}
+              aria-expanded={mobileFiltersOpen}
+              className={`min-h-[42px] px-3 rounded-lg border text-xs font-condensed font-bold uppercase tracking-wider flex items-center gap-1.5 shrink-0 cursor-pointer whitespace-nowrap ${
+                mobileFiltersOpen || activeExtraFilterCount > 0
+                  ? 'bg-base-accent-dim/30 border-base-accent text-base-accent'
+                  : 'bg-base-bg border-base-border text-base-text'
+              }`}
+            >
+              <Filter className="h-3.5 w-3.5" />
+              <span>Filter{activeExtraFilterCount > 0 ? ` (${activeExtraFilterCount})` : ''}</span>
+            </button>
+          </div>
+
+          <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto scrollbar-none pb-0.5">
+            {([
+              { id: 'active', label: `Active (${stats.activeCount})` },
+              { id: 'all', label: `All (${stats.totalDrawings})` },
+              { id: 'superseded', label: `Superseded (${stats.supersededCount})` },
+              { id: 'void', label: `Void (${stats.voidCount})` },
+            ] as const).map(opt => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setStatusFilter(opt.id)}
+                className={`min-h-[38px] px-3 rounded-lg text-xs font-condensed font-bold uppercase tracking-wider whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                  statusFilter === opt.id
+                    ? 'bg-base-accent text-base-accent-fg shadow-xs'
+                    : 'bg-base-bg border border-base-border text-base-muted hover:text-base-text'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+
+          {mobileFiltersOpen && (
+            <div className="pt-2.5 border-t border-base-border grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label className="text-[10px] font-condensed font-bold uppercase tracking-wider text-base-muted mb-1 block">
+                  Discipline
+                </label>
+                <select
+                  value={disciplineFilter}
+                  onChange={e => setDisciplineFilter(e.target.value)}
+                  className="w-full min-h-[42px] bg-base-bg border border-base-border px-3 py-2 rounded-lg text-xs text-base-text focus:outline-none focus:border-base-accent cursor-pointer"
+                >
+                  <option value="all">All Disciplines</option>
+                  <option value="structural">Structural</option>
+                  <option value="mechanical">Mechanical</option>
+                  <option value="welding">Welding</option>
+                  <option value="assembly">Assembly</option>
+                  <option value="general">General</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="text-[10px] font-condensed font-bold uppercase tracking-wider text-base-muted mb-1 block">
+                  Project
+                </label>
+                <select
+                  value={projectFilter}
+                  onChange={e => setProjectFilter(e.target.value)}
+                  className="w-full min-h-[42px] bg-base-bg border border-base-border px-3 py-2 rounded-lg text-xs text-base-text focus:outline-none focus:border-base-accent cursor-pointer"
+                >
+                  <option value="all">All Projects</option>
+                  {projects.map(p => (
+                    <option key={p.id} value={p.id}>{p.name}</option>
+                  ))}
+                </select>
+              </div>
+
+              {hasActiveFilters && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchQuery('');
+                    setStatusFilter('active');
+                    setDisciplineFilter('all');
+                    setProjectFilter('all');
+                  }}
+                  className="sm:col-span-2 min-h-[40px] rounded-lg border border-base-border text-xs font-condensed font-bold uppercase tracking-wider text-base-accent hover:bg-base-surface2 cursor-pointer"
+                >
+                  Reset All Filters
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+
         {/* Drawings Cards (< lg) & Desktop Table (>= lg) */}
         <div className="bg-base-surface border border-base-border rounded-xl shadow-card overflow-hidden">
           {/* Tablet & Mobile Shop Floor Card View (< lg) */}
-          <div className="lg:hidden grid grid-cols-1 md:grid-cols-2 gap-3 p-3.5">
+          <div className="lg:hidden grid grid-cols-1 md:grid-cols-2 gap-3 p-3 sm:p-4">
             {filteredDrawings.length === 0 ? (
               <div className="col-span-full text-center py-12 text-base-muted">
                 <FileText className="h-8 w-8 mx-auto mb-2 opacity-40 text-base-muted" />
@@ -561,35 +740,34 @@ export default function DrawingRegisterView({
                       setSelectedDrawing(d);
                       setIsDetailModalOpen(true);
                     }}
-                    className={`rounded-xl border border-base-border p-4 space-y-3 hover:bg-base-surface2/60 transition-colors cursor-pointer flex flex-col justify-between ${
-                      isSupersededOrVoid ? 'opacity-70 bg-base-surface2/40' : 'bg-base-surface2/20'
+                    className={`rounded-xl border border-base-border p-3.5 sm:p-4 space-y-3 hover:bg-base-surface2/60 transition-colors cursor-pointer flex flex-col justify-between ${
+                      isSupersededOrVoid ? 'opacity-75 bg-base-surface2/40' : 'bg-base-bg/60'
                     }`}
                   >
-                    <div className="space-y-2">
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span className="font-mono font-bold text-xs text-base-accent">
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="font-mono font-bold text-xs text-base-accent truncate">
                             {d.drawingNumber}
                           </span>
-                          <span className={`px-2 py-0.5 rounded-md text-[10px] font-condensed font-extrabold border ${getRevisionBadgeStyle(d.revision)}`}>
-                            {d.revision}
+                          <span className="font-mono font-bold text-[11px] text-base-muted shrink-0">
+                            Rev {d.revision}
                           </span>
                         </div>
 
                         {d.status === 'active' && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-base-green-dim text-base-green border border-base-green/20 text-[10px] font-condensed font-bold uppercase shrink-0">
-                            <span className="w-1.5 h-1.5 rounded-full bg-base-green" />
-                            ACTIVE
+                          <span className="text-[11px] font-condensed font-bold uppercase text-base-green shrink-0">
+                            Active
                           </span>
                         )}
                         {d.status === 'superseded' && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-base-surface2 text-base-muted border border-base-border text-[10px] font-condensed font-bold uppercase shrink-0">
-                            SUPERSEDED
+                          <span className="text-[11px] font-condensed font-bold uppercase text-base-muted shrink-0">
+                            Superseded
                           </span>
                         )}
                         {d.status === 'void' && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-base-red-dim text-base-red border border-base-red/20 text-[10px] font-condensed font-bold uppercase shrink-0">
-                            VOID
+                          <span className="text-[11px] font-condensed font-bold uppercase text-base-red shrink-0">
+                            Void
                           </span>
                         )}
                       </div>
@@ -617,15 +795,15 @@ export default function DrawingRegisterView({
                       </div>
                     </div>
 
-                    <div className="flex items-center flex-wrap gap-2 pt-2 border-t border-base-border/50" onClick={e => e.stopPropagation()}>
+                    <div className="flex items-center flex-wrap gap-2 pt-2.5 border-t border-base-border/60" onClick={e => e.stopPropagation()}>
                       {d.fileUrl ? (
                         <a
                           href={d.fileUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="flex-1 min-h-[40px] px-3 rounded-lg bg-base-accent/10 hover:bg-base-accent text-base-accent hover:text-white font-condensed font-bold uppercase text-xs flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
+                          className="flex-1 min-h-[44px] px-3 rounded-lg bg-base-accent/10 hover:bg-base-accent text-base-accent hover:text-base-accent-fg font-condensed font-bold uppercase text-xs flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
                         >
-                          <ExternalLink className="h-3.5 w-3.5" />
+                          <ExternalLink className="h-4 w-4" />
                           <span>Open File</span>
                         </a>
                       ) : (
@@ -635,9 +813,9 @@ export default function DrawingRegisterView({
                             setSelectedDrawing(d);
                             setIsDetailModalOpen(true);
                           }}
-                          className="flex-1 min-h-[40px] px-3 rounded-lg bg-base-surface border border-base-border hover:border-base-accent text-base-text font-condensed font-bold uppercase text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                          className="flex-1 min-h-[44px] px-3 rounded-lg bg-base-surface border border-base-border hover:border-base-accent text-base-text font-condensed font-bold uppercase text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
                         >
-                          <Eye className="h-3.5 w-3.5" />
+                          <Eye className="h-4 w-4" />
                           <span>Details</span>
                         </button>
                       )}
@@ -646,10 +824,10 @@ export default function DrawingRegisterView({
                         <button
                           type="button"
                           onClick={(e) => handleOpenReviseModal(d, e)}
-                          className="min-h-[40px] px-3 rounded-lg bg-base-surface border border-base-border hover:border-base-accent text-base-accent font-condensed font-bold uppercase text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                          className="min-h-[44px] px-3 rounded-lg bg-base-surface border border-base-border hover:border-base-accent text-base-accent font-condensed font-bold uppercase text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
                           title="Create New Revision"
                         >
-                          <CornerUpRight className="h-3.5 w-3.5" />
+                          <CornerUpRight className="h-4 w-4" />
                           <span>Revise</span>
                         </button>
                       )}
@@ -660,7 +838,7 @@ export default function DrawingRegisterView({
                           onClick={() => setVoidConfirmModal({ isOpen: true, drawing: d })}
                           title="Void Drawing"
                           aria-label={`Void ${d.drawingNumber}`}
-                          className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg border border-base-border hover:bg-base-red-dim text-base-red transition-colors cursor-pointer"
+                          className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg border border-base-border hover:bg-base-red-dim text-base-red transition-colors cursor-pointer"
                         >
                           <Ban className="h-4 w-4" />
                         </button>
@@ -672,7 +850,7 @@ export default function DrawingRegisterView({
                           onClick={() => onDeleteDrawing(d.id)}
                           title="Delete Permanently"
                           aria-label={`Delete ${d.drawingNumber}`}
-                          className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg border border-base-border hover:bg-base-red-dim text-base-red transition-colors cursor-pointer"
+                          className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg border border-base-border hover:bg-base-red-dim text-base-red transition-colors cursor-pointer"
                         >
                           <Trash2 className="h-4 w-4" />
                         </button>
@@ -863,25 +1041,30 @@ export default function DrawingRegisterView({
           MODAL 1: ADD / REVISE DRAWING
          ════════════════════════════════════════════════════════════════════ */}
       {isAddModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-          <div className="bg-base-surface border border-base-border rounded-xl shadow-2xl w-full max-w-lg overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-xs">
+          <div className="bg-base-surface border border-base-border rounded-t-2xl sm:rounded-xl shadow-2xl w-full max-w-lg overflow-hidden max-h-[92vh] flex flex-col animate-in fade-in zoom-in-95 duration-150">
             
             {/* Modal Header */}
-            <div className="px-6 py-4 border-b border-base-border flex items-center justify-between bg-base-surface2">
-              <h3 className="font-condensed font-extrabold text-base uppercase tracking-wider text-base-text flex items-center gap-2">
-                <FileBadge className="h-5 w-5 text-base-accent" />
-                {reviseSourceDrawing ? `New Revision for ${reviseSourceDrawing.drawingNumber}` : 'Register New Drawing'}
+            <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-base-border flex items-center justify-between gap-2 bg-base-surface2 shrink-0">
+              <h3 className="font-condensed font-extrabold text-sm sm:text-base uppercase tracking-wider text-base-text flex items-center gap-2 min-w-0">
+                <FileBadge className="h-5 w-5 text-base-accent shrink-0" />
+                <span className="truncate">
+                  {reviseSourceDrawing ? `New Revision for ${reviseSourceDrawing.drawingNumber}` : 'Register New Drawing'}
+                </span>
               </h3>
               <button 
+                type="button"
                 onClick={() => setIsAddModalOpen(false)}
-                className="text-base-muted hover:text-base-text p-1 rounded-md cursor-pointer"
+                aria-label="Close modal"
+                className="min-h-[42px] min-w-[42px] flex items-center justify-center text-base-muted hover:text-base-text hover:bg-base-surface rounded-lg cursor-pointer shrink-0"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
 
             {/* Modal Form */}
-            <form onSubmit={handleFormSubmit} className="p-6 space-y-4">
+            <form onSubmit={handleFormSubmit} className="flex flex-col flex-1 min-h-0">
+              <div className="p-4 sm:p-6 space-y-4 overflow-y-auto flex-1">
               
               {formError && (
                 <div className="p-3 bg-base-red-dim border border-base-red/30 text-base-red rounded-lg text-xs font-medium flex items-center gap-2">
@@ -931,7 +1114,7 @@ export default function DrawingRegisterView({
               </div>
 
               {/* Revision & Discipline */}
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="text-[11px] font-condensed font-bold uppercase tracking-wider text-base-muted mb-1 block">
                     Revision *
@@ -942,7 +1125,7 @@ export default function DrawingRegisterView({
                     placeholder="e.g. A, B, C1"
                     value={formData.revision}
                     onChange={e => setFormData({ ...formData, revision: e.target.value.toUpperCase() })}
-                    className="w-full bg-base-bg border border-base-border px-3 py-2 rounded-lg text-xs font-mono font-extrabold uppercase text-base-text focus:outline-none focus:border-base-accent"
+                    className="w-full min-h-[42px] bg-base-bg border border-base-border px-3 py-2 rounded-lg text-xs font-mono font-extrabold uppercase text-base-text focus:outline-none focus:border-base-accent"
                     required
                   />
                 </div>
@@ -954,7 +1137,7 @@ export default function DrawingRegisterView({
                   <select
                     value={formData.discipline}
                     onChange={e => setFormData({ ...formData, discipline: e.target.value as any })}
-                    className="w-full bg-base-bg border border-base-border px-3 py-2 rounded-lg text-xs text-base-text focus:outline-none focus:border-base-accent cursor-pointer"
+                    className="w-full min-h-[42px] bg-base-bg border border-base-border px-3 py-2 rounded-lg text-xs text-base-text focus:outline-none focus:border-base-accent cursor-pointer"
                   >
                     <option value="structural">Structural</option>
                     <option value="mechanical">Mechanical</option>
@@ -973,7 +1156,7 @@ export default function DrawingRegisterView({
                 <select
                   value={formData.projectId}
                   onChange={e => setFormData({ ...formData, projectId: e.target.value })}
-                  className="w-full bg-base-bg border border-base-border px-3 py-2 rounded-lg text-xs text-base-text focus:outline-none focus:border-base-accent cursor-pointer"
+                  className="w-full min-h-[42px] bg-base-bg border border-base-border px-3 py-2 rounded-lg text-xs text-base-text focus:outline-none focus:border-base-accent cursor-pointer"
                 >
                   <option value="">-- Unlinked / General --</option>
                   {projects.map(p => (
@@ -1027,19 +1210,21 @@ export default function DrawingRegisterView({
                 />
               </div>
 
-              {/* Buttons */}
-              <div className="pt-3 border-t border-base-border flex items-center justify-end gap-2">
+              </div>
+
+              {/* Sticky Buttons Footer */}
+              <div className="px-4 sm:px-6 py-3.5 border-t border-base-border bg-base-surface2 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2 shrink-0">
                 <button
                   type="button"
                   onClick={() => setIsAddModalOpen(false)}
-                  className="px-4 py-2 border border-base-border text-base-muted hover:text-base-text rounded-lg text-xs font-condensed font-bold uppercase tracking-wider cursor-pointer"
+                  className="w-full sm:w-auto min-h-[44px] px-4 py-2 border border-base-border text-base-muted hover:text-base-text bg-base-surface rounded-lg text-xs font-condensed font-bold uppercase tracking-wider cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="px-5 py-2 bg-base-accent hover:bg-base-accent-hover text-white rounded-lg text-xs font-condensed font-bold uppercase tracking-wider shadow-sm disabled:opacity-50 cursor-pointer flex items-center gap-1.5"
+                  className="w-full sm:w-auto min-h-[44px] px-5 py-2 bg-base-accent hover:bg-base-accent2 text-base-accent-fg rounded-lg text-xs font-condensed font-bold uppercase tracking-wider shadow-sm disabled:opacity-50 cursor-pointer flex items-center justify-center gap-1.5"
                 >
                   {isSubmitting ? 'Saving...' : 'Save Drawing'}
                 </button>
@@ -1076,17 +1261,19 @@ export default function DrawingRegisterView({
               Do you want to create this new revision anyway? The existing revision will automatically be marked as <strong className="text-base-muted">SUPERSEDED</strong>.
             </p>
 
-            <div className="flex items-center justify-end gap-2 pt-2 border-t border-base-border">
+            <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2 pt-3 border-t border-base-border">
               <button
+                type="button"
                 onClick={() => setDuplicateWarning({ isOpen: false, existingDrawing: null, pendingData: null })}
-                className="px-4 py-2 border border-base-border text-base-muted hover:text-base-text rounded-lg text-xs font-condensed font-bold uppercase tracking-wider cursor-pointer"
+                className="w-full sm:w-auto min-h-[44px] px-4 py-2 border border-base-border text-base-muted hover:text-base-text rounded-lg text-xs font-condensed font-bold uppercase tracking-wider cursor-pointer"
               >
                 Cancel
               </button>
               <button
+                type="button"
                 onClick={handleConfirmDuplicateRevise}
                 disabled={isSubmitting}
-                className="px-4 py-2 bg-base-accent hover:bg-base-accent-hover text-white rounded-lg text-xs font-condensed font-bold uppercase tracking-wider cursor-pointer"
+                className="w-full sm:w-auto min-h-[44px] px-4 py-2 bg-base-accent hover:bg-base-accent2 text-base-accent-fg rounded-lg text-xs font-condensed font-bold uppercase tracking-wider cursor-pointer"
               >
                 {isSubmitting ? 'Processing...' : 'Confirm New Revision'}
               </button>
@@ -1099,32 +1286,34 @@ export default function DrawingRegisterView({
           MODAL 3: DRAWING DETAIL & REVISION HISTORY
          ════════════════════════════════════════════════════════════════════ */}
       {isDetailModalOpen && selectedDrawing && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-          <div className="bg-base-surface border border-base-border rounded-xl shadow-2xl w-full max-w-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-xs">
+          <div className="bg-base-surface border border-base-border rounded-t-2xl sm:rounded-xl shadow-2xl w-full max-w-2xl overflow-hidden max-h-[92vh] flex flex-col animate-in fade-in zoom-in-95 duration-150">
             
             {/* Detail Header */}
-            <div className="px-6 py-4 border-b border-base-border flex items-center justify-between bg-base-surface2">
-              <div>
-                <span className="font-mono font-bold text-base-accent text-sm">
+            <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-base-border flex items-start justify-between gap-3 bg-base-surface2 shrink-0">
+              <div className="min-w-0">
+                <span className="font-mono font-bold text-base-accent text-xs sm:text-sm">
                   {selectedDrawing.drawingNumber}
                 </span>
-                <h3 className="font-condensed font-extrabold text-base text-base-text mt-0.5">
+                <h3 className="font-condensed font-extrabold text-base text-base-text mt-0.5 leading-snug">
                   {selectedDrawing.title}
                 </h3>
               </div>
               <button 
+                type="button"
                 onClick={() => setIsDetailModalOpen(false)}
-                className="text-base-muted hover:text-base-text p-1 rounded-md cursor-pointer"
+                aria-label="Close detail modal"
+                className="min-h-[42px] min-w-[42px] flex items-center justify-center text-base-muted hover:text-base-text hover:bg-base-surface rounded-lg cursor-pointer shrink-0"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
 
             {/* Detail Content */}
-            <div className="p-6 space-y-6 max-h-[80vh] overflow-y-auto">
+            <div className="p-4 sm:p-6 space-y-5 overflow-y-auto flex-1">
               
               {/* Metadata Grid */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 p-4 bg-base-surface2 border border-base-border rounded-xl text-xs">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 p-3.5 sm:p-4 bg-base-surface2 border border-base-border rounded-xl text-xs">
                 <div>
                   <p className="text-[10px] font-condensed font-bold uppercase text-base-muted">Current Status</p>
                   <p className="font-bold text-base-text mt-0.5 uppercase">{selectedDrawing.status}</p>
@@ -1145,21 +1334,21 @@ export default function DrawingRegisterView({
 
               {/* File Storage View */}
               {selectedDrawing.fileUrl ? (
-                <div className="p-4 bg-base-bg border border-base-border rounded-xl flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <FileText className="h-6 w-6 text-base-accent" />
-                    <div>
-                      <p className="text-xs font-bold text-base-text">{selectedDrawing.fileName || 'Drawing Document PDF'}</p>
-                      <p className="text-[10px] text-base-muted truncate max-w-sm">{selectedDrawing.fileUrl}</p>
+                <div className="p-3.5 sm:p-4 bg-base-bg border border-base-border rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <FileText className="h-6 w-6 text-base-accent shrink-0" />
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-base-text truncate">{selectedDrawing.fileName || 'Drawing Document PDF'}</p>
+                      <p className="text-[11px] text-base-muted truncate">{selectedDrawing.fileUrl}</p>
                     </div>
                   </div>
                   <a
                     href={selectedDrawing.fileUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="px-3 py-1.5 bg-base-accent hover:bg-base-accent-hover text-white font-condensed font-bold text-xs uppercase rounded-lg shadow-sm flex items-center gap-1"
+                    className="w-full sm:w-auto min-h-[44px] px-4 py-2 bg-base-accent hover:bg-base-accent2 text-base-accent-fg font-condensed font-bold text-xs uppercase rounded-lg shadow-sm flex items-center justify-center gap-1.5 shrink-0 whitespace-nowrap"
                   >
-                    <ExternalLink className="h-3.5 w-3.5" />
+                    <ExternalLink className="h-4 w-4" />
                     Open PDF
                   </a>
                 </div>
@@ -1220,13 +1409,28 @@ export default function DrawingRegisterView({
             </div>
 
             {/* Footer */}
-            <div className="px-6 py-3 border-t border-base-border bg-base-surface2 flex justify-end">
+            <div className="px-4 sm:px-6 py-3.5 border-t border-base-border bg-base-surface2 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2 shrink-0">
               <button
+                type="button"
                 onClick={() => setIsDetailModalOpen(false)}
-                className="px-4 py-2 bg-base-surface border border-base-border text-base-text hover:bg-base-surface2 rounded-lg text-xs font-condensed font-bold uppercase tracking-wider cursor-pointer"
+                className="w-full sm:w-auto min-h-[44px] px-4 py-2 bg-base-surface border border-base-border text-base-text hover:bg-base-surface2 rounded-lg text-xs font-condensed font-bold uppercase tracking-wider cursor-pointer"
               >
                 Close
               </button>
+              {canEdit && selectedDrawing.status === 'active' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const dwg = selectedDrawing;
+                    setIsDetailModalOpen(false);
+                    handleOpenReviseModal(dwg);
+                  }}
+                  className="w-full sm:w-auto min-h-[44px] px-4 py-2 bg-base-accent hover:bg-base-accent2 text-base-accent-fg rounded-lg text-xs font-condensed font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <CornerUpRight className="h-4 w-4" />
+                  Create New Revision
+                </button>
+              )}
             </div>
 
           </div>
@@ -1238,7 +1442,7 @@ export default function DrawingRegisterView({
          ════════════════════════════════════════════════════════════════════ */}
       {voidConfirmModal.isOpen && voidConfirmModal.drawing && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-          <div className="bg-base-surface border border-base-border rounded-xl shadow-2xl w-full max-w-sm p-6 space-y-4">
+          <div className="bg-base-surface border border-base-border rounded-xl shadow-2xl w-full max-w-sm p-5 sm:p-6 space-y-4">
             <div className="flex items-center gap-3 text-base-red">
               <Ban className="h-6 w-6 shrink-0" />
               <h3 className="font-condensed font-extrabold text-base uppercase tracking-wider text-base-text">
@@ -1250,16 +1454,18 @@ export default function DrawingRegisterView({
               Are you sure you want to set drawing <strong className="text-base-text">{voidConfirmModal.drawing.drawingNumber}</strong> Rev <strong className="text-base-text">{voidConfirmModal.drawing.revision}</strong> to <span className="text-base-red font-bold">VOID</span>?
             </p>
 
-            <div className="flex items-center justify-end gap-2 pt-2 border-t border-base-border">
+            <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2 pt-3 border-t border-base-border">
               <button
+                type="button"
                 onClick={() => setVoidConfirmModal({ isOpen: false, drawing: null })}
-                className="px-4 py-2 border border-base-border text-base-muted hover:text-base-text rounded-lg text-xs font-condensed font-bold uppercase tracking-wider cursor-pointer"
+                className="w-full sm:w-auto min-h-[44px] px-4 py-2 border border-base-border text-base-muted hover:text-base-text rounded-lg text-xs font-condensed font-bold uppercase tracking-wider cursor-pointer"
               >
                 Cancel
               </button>
               <button
+                type="button"
                 onClick={handleConfirmVoid}
-                className="px-4 py-2 bg-base-red hover:bg-red-700 text-white rounded-lg text-xs font-condensed font-bold uppercase tracking-wider cursor-pointer"
+                className="w-full sm:w-auto min-h-[44px] px-4 py-2 bg-base-red hover:bg-red-700 text-white rounded-lg text-xs font-condensed font-bold uppercase tracking-wider cursor-pointer"
               >
                 Confirm Void
               </button>

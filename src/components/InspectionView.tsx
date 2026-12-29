@@ -292,83 +292,149 @@ export default function InspectionView({
   };
 
   return (
-    <div className="space-y-6 px-1 py-2 sm:px-4">
-      {/* Page Title & Breadcrumb Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-base-border/40 pb-4">
-        <div>
-          <h1 className="text-xl font-condensed font-black uppercase text-base-text tracking-wide flex items-center gap-2.5">
-            <ClipboardCheck className="text-base-accent w-6 h-6" />
-            Request For <span className="text-base-accent">Inspection</span> (RFI)
+    <div className="space-y-4 sm:space-y-5">
+      {/* Page Title & Primary Action */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-base-border/50 pb-3.5">
+        <div className="min-w-0">
+          <h1 className="text-lg sm:text-xl font-condensed font-black uppercase text-base-text tracking-wide flex items-center gap-2">
+            <ClipboardCheck className="text-base-accent w-5 h-5 sm:w-6 sm:h-6 shrink-0" />
+            <span>Request For <span className="text-base-accent">Inspection</span> (RFI)</span>
           </h1>
-          <p className="text-xs text-base-muted mt-1 leading-relaxed">
-            Manage Quality Control milestones, register inspection sign-offs, and clear punchlists for structural sub-assemblies.
+          <p className="text-xs text-base-muted mt-0.5 leading-relaxed">
+            Manage QC milestones, sign-offs, and punchlists for structural sub-assemblies.
           </p>
         </div>
 
         {canRequest && (
           <button
+            type="button"
             onClick={() => setRfiFormOpen(true)}
-            className="flex items-center justify-center gap-2.5 px-4 py-2 bg-base-accent hover:bg-base-accent/95 text-white font-condensed font-bold uppercase text-xs tracking-wider rounded-lg transition-all shadow-md self-start sm:self-center"
+            className="w-full sm:w-auto min-h-[42px] sm:min-h-0 flex items-center justify-center gap-2 px-4 py-2 bg-base-accent hover:bg-base-accent/90 text-base-accent-fg font-condensed font-bold uppercase text-xs tracking-wider rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0"
           >
-            <Plus className="w-4 h-4 text-white" />
-            File New RFI
+            <Plus className="w-4 h-4" />
+            <span>File New RFI</span>
           </button>
         )}
       </div>
 
-      {/* Numerical Metrics Summary Widget */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-base-surface border border-base-border rounded-xl p-4 flex items-center gap-3">
-          <div className="w-10 h-10 rounded-lg bg-base-surface3 border border-base-border flex items-center justify-center text-base-text">
-            <FileText className="w-5 h-5" />
+      {/* Numerical Metrics Summary Widget (interactive 2x2 on mobile/tablet) */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
+        <button
+          type="button"
+          onClick={() => setSelectedStatusFilter('')}
+          className={`text-left bg-base-surface border rounded-xl p-3 sm:p-4 flex items-center gap-2.5 sm:gap-3 transition-colors cursor-pointer ${
+            selectedStatusFilter === '' ? 'border-base-accent/60' : 'border-base-border hover:border-base-border2'
+          }`}
+        >
+          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-lg bg-base-surface3 border border-base-border flex items-center justify-center text-base-text shrink-0">
+            <FileText className="w-4 h-4 sm:w-5 sm:h-5" />
           </div>
-          <div>
-            <div className="text-[10px] font-condensed font-bold uppercase text-base-muted tracking-wider">Total RFIs</div>
-            <div className="text-2xl font-condensed font-black text-base-text leading-none mt-1">{totalCount}</div>
+          <div className="min-w-0">
+            <div className="text-[10px] sm:text-[11px] font-condensed font-bold uppercase text-base-muted tracking-wider truncate">Total RFIs</div>
+            <div className="text-xl sm:text-2xl font-mono font-black tabular-nums text-base-text leading-none mt-1">{totalCount}</div>
           </div>
-        </div>
+        </button>
 
-        <div className="bg-base-surface border border-base-border rounded-xl p-4 flex items-center gap-3">
-          <div className="w-10 h-10 rounded-lg bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-500">
-            <AlertCircle className="w-5 h-5" />
+        <button
+          type="button"
+          onClick={() => setSelectedStatusFilter(prev => (prev === 'Requested' ? '' : 'Requested'))}
+          className={`text-left bg-base-surface border rounded-xl p-3 sm:p-4 flex items-center gap-2.5 sm:gap-3 transition-colors cursor-pointer ${
+            selectedStatusFilter === 'Requested' ? 'border-amber-500' : 'border-base-border hover:border-amber-500/40'
+          }`}
+        >
+          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-lg bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-500 shrink-0">
+            <AlertCircle className="w-4 h-4 sm:w-5 sm:h-5" />
           </div>
-          <div>
-            <div className="text-[10px] font-condensed font-bold uppercase text-base-muted tracking-wider">Pending QC</div>
-            <div className="text-2xl font-condensed font-black text-amber-500 leading-none mt-1">{pendingCount}</div>
+          <div className="min-w-0">
+            <div className="text-[10px] sm:text-[11px] font-condensed font-bold uppercase text-base-muted tracking-wider truncate">Pending QC</div>
+            <div className="text-xl sm:text-2xl font-mono font-black tabular-nums text-amber-500 leading-none mt-1">{pendingCount}</div>
           </div>
-        </div>
+        </button>
 
-        <div className="bg-base-surface border border-base-border rounded-xl p-4 flex items-center gap-3">
-          <div className="w-10 h-10 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-500">
-            <CheckCircle2 className="w-5 h-5" />
+        <button
+          type="button"
+          onClick={() => setSelectedStatusFilter(prev => (prev === 'Approved' ? '' : 'Approved'))}
+          className={`text-left bg-base-surface border rounded-xl p-3 sm:p-4 flex items-center gap-2.5 sm:gap-3 transition-colors cursor-pointer ${
+            selectedStatusFilter === 'Approved' ? 'border-emerald-500' : 'border-base-border hover:border-emerald-500/40'
+          }`}
+        >
+          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-500 shrink-0">
+            <CheckCircle2 className="w-4 h-4 sm:w-5 sm:h-5" />
           </div>
-          <div>
-            <div className="text-[10px] font-condensed font-bold uppercase text-base-muted tracking-wider">Approved / Passed</div>
-            <div className="text-2xl font-condensed font-black text-emerald-500 leading-none mt-1">{approvedCount}</div>
+          <div className="min-w-0">
+            <div className="text-[10px] sm:text-[11px] font-condensed font-bold uppercase text-base-muted tracking-wider truncate">Approved</div>
+            <div className="text-xl sm:text-2xl font-mono font-black tabular-nums text-emerald-500 leading-none mt-1">{approvedCount}</div>
           </div>
-        </div>
+        </button>
 
-        <div className="bg-base-surface border border-base-border rounded-xl p-4 flex items-center gap-3">
-          <div className="w-10 h-10 rounded-lg bg-red-500/10 border border-red-500/20 flex items-center justify-center text-red-600 dark:text-red-400">
-            <XCircle className="w-5 h-5" />
+        <button
+          type="button"
+          onClick={() => setSelectedStatusFilter(prev => (prev === 'Rejected / Punchlist' ? '' : 'Rejected / Punchlist'))}
+          className={`text-left bg-base-surface border rounded-xl p-3 sm:p-4 flex items-center gap-2.5 sm:gap-3 transition-colors cursor-pointer ${
+            selectedStatusFilter === 'Rejected / Punchlist' ? 'border-red-500' : 'border-base-border hover:border-red-500/40'
+          }`}
+        >
+          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-lg bg-red-500/10 border border-red-500/20 flex items-center justify-center text-red-600 dark:text-red-400 shrink-0">
+            <XCircle className="w-4 h-4 sm:w-5 sm:h-5" />
           </div>
-          <div>
-            <div className="text-[10px] font-condensed font-bold uppercase text-base-muted tracking-wider">Punchlist / Rejected</div>
-            <div className="text-2xl font-condensed font-black text-red-600 dark:text-red-400 leading-none mt-1">{rejectedCount}</div>
+          <div className="min-w-0">
+            <div className="text-[10px] sm:text-[11px] font-condensed font-bold uppercase text-base-muted tracking-wider truncate">Punchlist</div>
+            <div className="text-xl sm:text-2xl font-mono font-black tabular-nums text-red-600 dark:text-red-400 leading-none mt-1">{rejectedCount}</div>
           </div>
-        </div>
+        </button>
       </div>
 
       {/* Query Filter and Selection controls */}
-      <div className="bg-base-surface border border-base-border rounded-xl p-4 space-y-3">
-        <div className="flex items-center gap-2 border-b border-base-border/30 pb-2">
-          <Filter className="w-3.5 h-3.5 text-base-muted" />
-          <span className="text-[10px] font-condensed font-bold uppercase text-base-muted tracking-wider">Filter Inspections</span>
+      <div className="bg-base-surface border border-base-border rounded-xl p-3 sm:p-4 space-y-3">
+        <div className="flex items-center justify-between gap-2 border-b border-base-border/40 pb-2">
+          <div className="flex items-center gap-2">
+            <Filter className="w-3.5 h-3.5 text-base-muted" />
+            <span className="text-[11px] font-condensed font-bold uppercase text-base-muted tracking-wider">Filter Inspections</span>
+          </div>
+          {(searchQuery || selectedProjectFilter || selectedTypeFilter || selectedStatusFilter) && (
+            <button
+              type="button"
+              onClick={() => {
+                setSearchQuery('');
+                setSelectedProjectFilter('');
+                setSelectedTypeFilter('');
+                setSelectedStatusFilter('');
+              }}
+              className="text-xs font-condensed font-bold text-base-accent uppercase flex items-center gap-1 hover:opacity-85 cursor-pointer whitespace-nowrap"
+            >
+              <RotateCcw className="w-3 h-3" />
+              <span>Reset</span>
+            </button>
+          )}
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+        {/* One-tap status strip for fast tablet/mobile filtering */}
+        <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none flex-nowrap pb-0.5">
+          {[
+            { value: '', label: 'All' },
+            { value: 'Requested', label: 'Pending QC' },
+            { value: 'Approved', label: 'Approved' },
+            { value: 'Rejected / Punchlist', label: 'Punchlist' },
+            { value: 'Draft', label: 'Draft' },
+          ].map(item => (
+            <button
+              key={item.value || 'all'}
+              type="button"
+              onClick={() => setSelectedStatusFilter(item.value)}
+              className={`px-3 py-1.5 min-h-[36px] sm:min-h-0 rounded-lg text-xs font-condensed font-bold uppercase tracking-wider border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                selectedStatusFilter === item.value
+                  ? 'bg-base-accent text-base-accent-fg border-base-accent'
+                  : 'bg-base-surface2 border-base-border text-base-muted hover:text-base-text'
+              }`}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
           {/* Text Search input */}
-          <div className="relative">
+          <div className="relative sm:col-span-2 lg:col-span-1">
             <span className="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none">
               <Search className="w-3.5 h-3.5 text-base-muted" />
             </span>
@@ -377,7 +443,7 @@ export default function InspectionView({
               placeholder="Search RFI, Project, assembly..."
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
-              className="w-full pl-9 pr-3 py-1.5 bg-base-bg border border-base-border rounded-lg outline-none text-xs text-base-text transition-all focus:border-base-accent"
+              className="w-full min-h-[40px] pl-9 pr-3 py-2 bg-base-bg border border-base-border rounded-lg outline-none text-xs text-base-text transition-all focus:border-base-accent"
             />
           </div>
 
@@ -385,7 +451,7 @@ export default function InspectionView({
           <select
             value={selectedProjectFilter}
             onChange={e => setSelectedProjectFilter(e.target.value)}
-            className="px-3 py-1.5 bg-base-bg border border-base-border rounded-lg outline-none text-xs font-medium text-base-text cursor-pointer"
+            className="w-full min-h-[40px] px-3 py-2 bg-base-bg border border-base-border rounded-lg outline-none text-xs font-medium text-base-text cursor-pointer"
           >
             <option value="">All Projects</option>
             {projects.map(p => (
@@ -397,45 +463,14 @@ export default function InspectionView({
           <select
             value={selectedTypeFilter}
             onChange={e => setSelectedTypeFilter(e.target.value)}
-            className="px-3 py-1.5 bg-base-bg border border-base-border rounded-lg outline-none text-xs font-medium text-base-text cursor-pointer"
+            className="w-full min-h-[40px] px-3 py-2 bg-base-bg border border-base-border rounded-lg outline-none text-xs font-medium text-base-text cursor-pointer"
           >
             <option value="">All Inspection Types</option>
             {inspectionTypeList.map(it => (
               <option key={it.key} value={it.key}>{it.label}</option>
             ))}
           </select>
-
-          {/* Status selection */}
-          <select
-            value={selectedStatusFilter}
-            onChange={e => setSelectedStatusFilter(e.target.value)}
-            className="px-3 py-1.5 bg-base-bg border border-base-border rounded-lg outline-none text-xs font-medium text-base-text cursor-pointer"
-          >
-            <option value="">All Statuses</option>
-            <option value="Requested">Pending Inspection</option>
-            <option value="Approved">Approved / Passed</option>
-            <option value="Rejected / Punchlist">Rejected / Punchlist</option>
-            <option value="Draft">Draft</option>
-          </select>
         </div>
-
-        {/* Clear Filters Helper Row */}
-        {(searchQuery || selectedProjectFilter || selectedTypeFilter || selectedStatusFilter) && (
-          <div className="flex justify-end pt-1">
-            <button
-              onClick={() => {
-                setSearchQuery('');
-                setSelectedProjectFilter('');
-                setSelectedTypeFilter('');
-                setSelectedStatusFilter('');
-              }}
-              className="text-[10px] font-condensed font-extrabold text-base-accent uppercase flex items-center gap-1 hover:opacity-85"
-            >
-              <RotateCcw className="w-3 h-3" />
-              Reset Filters
-            </button>
-          </div>
-        )}
       </div>
 
       {/* RFI List Grid/Table Output */}
@@ -674,24 +709,26 @@ export default function InspectionView({
 
       {/* MODAL 1: Create New Request for Inspection Form */}
       {rfiFormOpen && (
-        <div className="fixed inset-0 z-50 overflow-y-auto bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-base-surface border border-base-border rounded-xl w-full max-w-lg shadow-card overflow-hidden">
+        <div className="fixed inset-0 z-50 overflow-y-auto bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
+          <div className="bg-base-surface border border-base-border rounded-xl w-full max-w-lg max-h-[90vh] flex flex-col shadow-card overflow-hidden">
             {/* Header */}
-            <div className="bg-base-surface2 px-5 py-4 border-b border-base-border flex justify-between items-center">
+            <div className="bg-base-surface2 px-4 sm:px-5 py-3.5 border-b border-base-border flex justify-between items-center shrink-0">
               <h3 className="font-condensed font-black text-sm uppercase text-base-text tracking-wide flex items-center gap-2">
                 <ClipboardCheck className="w-5 h-5 text-base-accent" />
                 Register inspection request
               </h3>
-              <button 
+              <button
+                type="button"
                 onClick={() => setRfiFormOpen(false)}
-                className="text-base-muted hover:text-base-text text-lg font-bold"
+                className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg hover:bg-base-surface3 text-base-muted hover:text-base-text text-xl font-bold cursor-pointer"
+                aria-label="Close modal"
               >
                 &times;
               </button>
             </div>
 
             {/* Form */}
-            <form onSubmit={handleSubmitRfi} className="p-5 space-y-4">
+            <form onSubmit={handleSubmitRfi} className="p-4 sm:p-5 space-y-4 overflow-y-auto flex-1">
               <div className="space-y-1">
                 <label className="text-[10px] font-condensed font-bold uppercase tracking-wider text-base-muted2 block">
                   Select Project <span className="text-base-accent font-sans">*</span>
@@ -777,17 +814,17 @@ export default function InspectionView({
               </div>
 
               {/* Submit / Cancel Actions Row */}
-              <div className="flex gap-2 justify-end pt-2 border-t border-base-border/30">
+              <div className="flex flex-col-reverse sm:flex-row gap-2 sm:justify-end pt-2 border-t border-base-border/30">
                 <button
                   type="button"
                   onClick={() => setRfiFormOpen(false)}
-                  className="px-4 py-1.5 bg-base-surface3 hover:bg-base-surface2 border border-base-border text-base-muted font-condensed font-bold uppercase text-[10px] tracking-wider rounded-md"
+                  className="min-h-[42px] sm:min-h-0 px-4 py-2 bg-base-surface3 hover:bg-base-surface2 border border-base-border text-base-muted font-condensed font-bold uppercase text-xs tracking-wider rounded-lg cursor-pointer"
                 >
                   Discard Form
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-1.5 bg-base-accent hover:opacity-90 text-white font-condensed font-bold uppercase text-[10px] tracking-wider rounded-md shadow"
+                  className="min-h-[42px] sm:min-h-0 px-5 py-2 bg-base-accent hover:opacity-90 text-base-accent-fg font-condensed font-bold uppercase text-xs tracking-wider rounded-lg shadow cursor-pointer"
                 >
                   Submit RFI to QC
                 </button>
@@ -799,29 +836,31 @@ export default function InspectionView({
 
       {/* MODAL 2: Inspection Details, Status, & QC Sign-Off Workboard Area */}
       {selectedRfi && (
-        <div className="fixed inset-0 z-50 overflow-y-auto bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-base-surface border border-base-border rounded-xl w-full max-w-2xl shadow-card overflow-hidden">
+        <div className="fixed inset-0 z-50 overflow-y-auto bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
+          <div className="bg-base-surface border border-base-border rounded-xl w-full max-w-2xl max-h-[90vh] flex flex-col shadow-card overflow-hidden">
             {/* Header block */}
-            <div className="bg-base-surface2 px-5 py-4 border-b border-base-border flex justify-between items-center">
+            <div className="bg-base-surface2 px-4 sm:px-5 py-3.5 border-b border-base-border flex justify-between items-center shrink-0">
               <div>
-                <span className="font-mono text-[10px] uppercase font-bold text-base-muted">INSPECTION DOCUMENT PREVIEW</span>
+                <span className="font-mono text-[10px] uppercase font-bold text-base-muted">Inspection Document Preview</span>
                 <h3 className="font-condensed font-black text-sm uppercase text-base-text tracking-wide flex items-center gap-1.5 mt-0.5">
                   Request Ref: <span className="text-base-accent select-all">{selectedRfi.rfiNo}</span>
                 </h3>
               </div>
-              <button 
+              <button
+                type="button"
                 onClick={() => {
                   setSelectedRfi(null);
                   setShowQcApprovalForm(false);
                   setShowQcRejectForm(false);
                 }}
-                className="text-base-muted hover:text-base-text text-lg font-bold"
+                className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg hover:bg-base-surface3 text-base-muted hover:text-base-text text-xl font-bold cursor-pointer"
+                aria-label="Close preview"
               >
                 &times;
               </button>
             </div>
 
-            <div className="p-6 space-y-6 max-h-[80vh] overflow-y-auto">
+            <div className="p-4 sm:p-6 space-y-5 overflow-y-auto flex-1">
               {/* Status Banner */}
               <div className="rounded-xl p-4 flex items-center justify-between gap-4 border border-base-border/50">
                 <div className="space-y-0.5">
@@ -910,9 +949,9 @@ export default function InspectionView({
                       <p className="text-base-text font-medium mt-1 font-sans">{selectedRfi.comments || 'No evaluation remarks saved.'}</p>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-emerald-500/10 text-[10px] text-base-muted">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-4 pt-2 border-t border-emerald-500/10 text-[11px] text-base-muted">
                       <div>Signed by: <b className="text-base-text font-sans font-bold">{selectedRfi.inspectedBy || selectedRfi.assignedInspector}</b></div>
-                      <div className="text-right">Inspection Date: <b className="text-base-text font-mono">{selectedRfi.inspectedDate}</b></div>
+                      <div className="sm:text-right">Inspection Date: <b className="text-base-text font-mono tabular-nums">{selectedRfi.inspectedDate}</b></div>
                     </div>
                   </div>
                 </div>
@@ -941,9 +980,9 @@ export default function InspectionView({
                       </div>
                     )}
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1 text-[10px] text-base-muted border-t border-red-500/10">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-4 pt-1 text-[11px] text-base-muted border-t border-red-500/10">
                       <div>Rejected by: <b className="text-base-text">{selectedRfi.inspectedBy || selectedRfi.assignedInspector}</b></div>
-                      <div className="text-right">Failed Date: <b className="text-base-text font-mono">{selectedRfi.inspectedDate}</b></div>
+                      <div className="sm:text-right">Failed Date: <b className="text-base-text font-mono tabular-nums">{selectedRfi.inspectedDate}</b></div>
                     </div>
                   </div>
                 </div>
@@ -1043,17 +1082,19 @@ export default function InspectionView({
                       />
                     </div>
 
-                    <div className="flex gap-2 justify-end pt-1">
+                    <div className="flex flex-col-reverse sm:flex-row gap-2 sm:justify-end pt-1">
                       <button
+                        type="button"
                         onClick={() => setShowQcApprovalForm(false)}
-                        className="px-3.5 py-1 text-[10px] font-condensed font-bold uppercase tracking-wider text-base-muted hover:text-base-text bg-base-surface border border-base-border rounded"
+                        className="min-h-[42px] sm:min-h-0 px-4 py-2 text-xs font-condensed font-bold uppercase tracking-wider text-base-muted hover:text-base-text bg-base-surface border border-base-border rounded-lg cursor-pointer"
                       >
                         Back
                       </button>
                       <button
+                        type="button"
                         disabled={!qcComments.trim()}
                         onClick={() => handleApplyQcApproval(selectedRfi.id)}
-                        className="px-4 py-1.5 text-[10px] font-condensed font-black uppercase tracking-wider bg-emerald-600 hover:bg-emerald-700 text-white rounded-md disabled:opacity-50 disabled:cursor-not-allowed shadow"
+                        className="min-h-[42px] sm:min-h-0 px-4 py-2 text-xs font-condensed font-black uppercase tracking-wider bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg disabled:opacity-50 disabled:cursor-not-allowed shadow cursor-pointer"
                       >
                         Confirm Approved Sign-Off
                       </button>
@@ -1119,17 +1160,19 @@ export default function InspectionView({
                       />
                     </div>
 
-                    <div className="flex gap-2 justify-end pt-1">
+                    <div className="flex flex-col-reverse sm:flex-row gap-2 sm:justify-end pt-1">
                       <button
+                        type="button"
                         onClick={() => setShowQcRejectForm(false)}
-                        className="px-3.5 py-1 text-[10px] font-condensed font-bold uppercase tracking-wider text-base-muted hover:text-base-text bg-base-surface border border-base-border rounded"
+                        className="min-h-[42px] sm:min-h-0 px-4 py-2 text-xs font-condensed font-bold uppercase tracking-wider text-base-muted hover:text-base-text bg-base-surface border border-base-border rounded-lg cursor-pointer"
                       >
                         Back
                       </button>
                       <button
+                        type="button"
                         disabled={!qcComments.trim() || !qcPunchlist.trim()}
                         onClick={() => handleApplyQcReject(selectedRfi.id)}
-                        className="px-4 py-1.5 text-[10px] font-condensed font-black uppercase tracking-wider bg-red-600 hover:bg-red-700 text-white rounded-md disabled:opacity-50 disabled:cursor-not-allowed shadow"
+                        className="min-h-[42px] sm:min-h-0 px-4 py-2 text-xs font-condensed font-black uppercase tracking-wider bg-red-600 hover:bg-red-700 text-white rounded-lg disabled:opacity-50 disabled:cursor-not-allowed shadow cursor-pointer"
                       >
                         Issue Punch Check
                       </button>
@@ -1140,10 +1183,11 @@ export default function InspectionView({
             </div>
 
             {/* Footer block */}
-            <div className="bg-base-surface2 border-t border-base-border px-5 py-3.5 flex justify-between items-center">
+            <div className="bg-base-surface2 border-t border-base-border px-4 sm:px-5 py-3 flex justify-between items-center shrink-0 gap-2">
               <div>
                 {onDeleteInspection && can(currentUser, 'deleteInspection') && (
                   <button
+                    type="button"
                     onClick={() => {
                       setDeleteConfirm({
                         isOpen: true,
@@ -1156,19 +1200,20 @@ export default function InspectionView({
                         }
                       });
                     }}
-                    className="text-[10px] font-condensed font-bold uppercase tracking-wider text-red-600 dark:text-red-400 hover:underline"
+                    className="min-h-[40px] sm:min-h-0 px-2 text-xs font-condensed font-bold uppercase tracking-wider text-red-600 dark:text-red-400 hover:underline cursor-pointer"
                   >
                     Delete Record
                   </button>
                 )}
               </div>
               <button
+                type="button"
                 onClick={() => {
                   setSelectedRfi(null);
                   setShowQcApprovalForm(false);
                   setShowQcRejectForm(false);
                 }}
-                className="px-4 py-1.5 bg-base-surface3 border border-base-border hover:bg-base-surface2 text-base-text font-condensed font-bold uppercase text-[10px] tracking-wider rounded-md"
+                className="min-h-[40px] sm:min-h-0 px-4 py-2 bg-base-surface3 border border-base-border hover:bg-base-surface2 text-base-text font-condensed font-bold uppercase text-xs tracking-wider rounded-lg cursor-pointer"
               >
                 Close Preview
               </button>

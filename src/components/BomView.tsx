@@ -1650,6 +1650,224 @@ export default function BomView({
     );
   };
 
+  // Compact Mobile & Tablet Card Renderer (< lg) for Shop Floor Supervisors
+  const renderItemCard = (item: BomItem, displayIdx: number, visibleIds: string[]) => {
+    const activeMult = showProjectTotals ? activeProjectUnits : 1;
+    const stockRes = calculateStockStatus(item, activeMult);
+    const isShortage = stockRes.status === 'no_stock' || stockRes.status === 'low_stock';
+    const baseItemWeight = item.totalWeight || (item.quantity || 0) * (item.weightPerUnit || 0);
+    const displayWeight = baseItemWeight * activeMult;
+    const displayQty = (item.quantity || 0) * activeMult;
+    const procInfo = parseBomProcess(item);
+    const visPos = visibleIds.indexOf(item.id);
+
+    const processColorClass =
+      procInfo.tone === 'purple'
+        ? 'text-purple-600 dark:text-purple-300'
+        : procInfo.tone === 'blue'
+        ? 'text-base-blue'
+        : procInfo.tone === 'amber'
+        ? 'text-base-accent'
+        : procInfo.tone === 'teal'
+        ? 'text-teal-600 dark:text-teal-300'
+        : 'text-base-muted';
+
+    return (
+      <div
+        key={`card_${item.id || displayIdx}`}
+        className={`rounded-xl border p-3.5 space-y-2.5 flex flex-col justify-between transition-colors ${
+          isShortage
+            ? 'border-base-red/40 bg-base-red-dim/10'
+            : 'border-base-border bg-base-bg/60'
+        }`}
+      >
+        {/* Top Metadata Line */}
+        <div className="space-y-1.5">
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0 flex items-center gap-2 flex-wrap">
+              <span className="text-[11px] font-mono tabular-nums text-base-muted">#{displayIdx + 1}</span>
+              <span className="font-mono font-bold text-xs text-base-accent">
+                {item.partNumber}
+              </span>
+              {item.rev && (
+                <span className="font-mono text-[11px] text-base-muted">Rev {item.rev}</span>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={() =>
+                navigateDeepLink({
+                  tab: 'materials',
+                  subTab: 'materials',
+                  materialTab: 'stock',
+                  searchQuery: stockRes.matchedMaterial?.name || item.partNumber || item.material,
+                })
+              }
+              className={`text-[11px] font-condensed font-bold uppercase tracking-wide shrink-0 cursor-pointer hover:underline ${stockRes.toneClass}`}
+            >
+              {stockRes.label}
+            </button>
+          </div>
+
+          {/* Primary Title */}
+          <div className="text-sm font-bold text-base-text leading-snug">
+            {item.description}
+          </div>
+
+          {/* Clean Unboxed Specs */}
+          <div className="flex items-center flex-wrap gap-x-1.5 gap-y-0.5 text-[11px] text-base-muted">
+            <span className="font-medium text-base-text">{item.material}</span>
+            {item.grade && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span className="font-mono">Gr. {item.grade}</span>
+              </>
+            )}
+            <span aria-hidden="true">·</span>
+            <span>{item.subAssembly || item.category || 'Main Body'}</span>
+            {item.dimensions && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span className="font-mono">{item.dimensions}</span>
+              </>
+            )}
+          </div>
+          {stockRes.subLabel && (
+            <div className="text-[11px] font-mono tabular-nums text-base-muted">
+              Stock: {stockRes.subLabel}
+            </div>
+          )}
+        </div>
+
+        {/* Compact 3-Metric Strip */}
+        <div className="grid grid-cols-3 gap-2 pt-2 border-t border-base-border/60 text-xs font-mono tabular-nums">
+          <div>
+            <span className="block text-[10px] font-condensed font-bold uppercase text-base-muted">
+              {showProjectTotals ? `Qty (${activeProjectUnits}×)` : 'Qty'}
+            </span>
+            <span className="font-bold text-base-text">
+              {displayQty} <span className="font-sans font-normal text-[11px] text-base-muted">{item.unit}</span>
+            </span>
+          </div>
+          <div>
+            <span className="block text-[10px] font-condensed font-bold uppercase text-base-muted">Wt / pcs</span>
+            <span className="font-semibold text-base-text">{item.weightPerUnit || 0} kg</span>
+          </div>
+          <div className="text-right">
+            <span className="block text-[10px] font-condensed font-bold uppercase text-base-muted">Total Wt</span>
+            <span className="font-bold text-base-accent">{displayWeight.toLocaleString()} kg</span>
+          </div>
+        </div>
+
+        {/* Touch-Friendly Action Footer */}
+        <div className="flex items-center flex-wrap gap-1.5 pt-2 border-t border-base-border/60">
+          <button
+            type="button"
+            onClick={() =>
+              navigateDeepLink({
+                tab: 'matprocessing',
+                projectId: activeLinkedProject?.id,
+                searchQuery: item.partNumber,
+                subTab: 'stages',
+              })
+            }
+            className={`flex-1 min-h-[40px] px-2.5 rounded-lg bg-base-surface border border-base-border hover:border-base-accent text-xs font-mono font-semibold flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap ${processColorClass}`}
+          >
+            <span className="truncate">{procInfo.processLabel}</span>
+          </button>
+
+          {item.drawingRef && (
+            <button
+              type="button"
+              onClick={() =>
+                navigateDeepLink({
+                  tab: 'drawings',
+                  drawingNumber: item.drawingRef,
+                  projectId: activeLinkedProject?.id,
+                  openDetail: true,
+                })
+              }
+              className="min-h-[40px] px-2.5 rounded-lg bg-base-surface border border-base-border hover:border-base-accent text-xs font-mono text-base-text flex items-center justify-center cursor-pointer whitespace-nowrap"
+            >
+              Dwg {item.drawingRef}
+            </button>
+          )}
+
+          {isShortage && canRequestMaterial && (
+            <button
+              type="button"
+              onClick={() =>
+                navigateDeepLink({
+                  tab: 'materials',
+                  subTab: 'materials',
+                  materialTab: 'requests',
+                  openRequestFor: {
+                    projectId: activeLinkedProject?.id,
+                    materialId: stockRes.matchedMaterial?.id,
+                    materialName: stockRes.matchedMaterial?.name || item.material,
+                    qty: stockRes.deficit,
+                  },
+                })
+              }
+              className="min-h-[40px] px-3 rounded-lg bg-base-accent text-base-accent-fg text-xs font-condensed font-bold uppercase tracking-wider flex items-center justify-center cursor-pointer whitespace-nowrap"
+            >
+              Req MR
+            </button>
+          )}
+
+          {canEdit && (
+            <div className="flex items-center gap-1 ml-auto">
+              <button
+                type="button"
+                onClick={() => handleReorderItem(item.id, 'up', visibleIds)}
+                disabled={visPos <= 0}
+                aria-label={`Move ${item.partNumber} up`}
+                className="min-h-[40px] min-w-[38px] flex items-center justify-center rounded-lg border border-base-border bg-base-surface text-base-muted hover:text-base-text disabled:opacity-30 cursor-pointer"
+              >
+                <ArrowUp className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => handleReorderItem(item.id, 'down', visibleIds)}
+                disabled={visPos === -1 || visPos >= visibleIds.length - 1}
+                aria-label={`Move ${item.partNumber} down`}
+                className="min-h-[40px] min-w-[38px] flex items-center justify-center rounded-lg border border-base-border bg-base-surface text-base-muted hover:text-base-text disabled:opacity-30 cursor-pointer"
+              >
+                <ArrowDown className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => handleOpenItemModal(item)}
+                aria-label={`Edit ${item.partNumber}`}
+                className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg border border-base-border bg-base-surface text-base-text hover:border-base-accent cursor-pointer"
+              >
+                <Edit3 className="h-4 w-4" />
+              </button>
+              {canDelete && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setDeleteDialog({
+                      isOpen: true,
+                      mode: 'item',
+                      targetId: item.id,
+                      label: item.partNumber,
+                    })
+                  }
+                  aria-label={`Remove ${item.partNumber}`}
+                  className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg border border-base-border bg-base-surface text-base-red hover:bg-base-red-dim cursor-pointer"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  };
+
   const scopeMultiplier = showProjectTotals ? activeProjectUnits : 1;
   const totalVisibleWeight = (selectedTemplate?.totalEstWeight || 0) * scopeMultiplier;
   const canGenerateMatProcessing = Boolean(selectedTemplate?.items && selectedTemplate.items.length > 0);
@@ -1708,9 +1926,9 @@ export default function BomView({
         ) : (
           <>
             {/* 1. UNIFIED HEADER + METRICS + SCOPE STRIP */}
-            <section className="bg-base-surface border border-base-border rounded-xl p-5 space-y-4">
+            <section className="bg-base-surface border border-base-border rounded-xl p-3.5 sm:p-5 space-y-3.5 sm:space-y-4">
               {/* Top Row: Title + Clean Primary Controls */}
-              <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+              <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 sm:gap-4">
                 <div className="min-w-0 space-y-1">
                   <div className="flex items-center flex-wrap gap-x-2 gap-y-1 text-xs text-base-muted">
                     <span className="font-semibold text-base-text">{selectedTemplate.model}</span>
@@ -1761,7 +1979,7 @@ export default function BomView({
                 </div>
 
                 {/* Focused Action Cluster: max 2 primary buttons + 1 Tools dropdown */}
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto sm:shrink-0">
                   {canEdit && (
                     <>
                       <button
@@ -1773,19 +1991,19 @@ export default function BomView({
                             ? 'Send parts to Material Processing queue'
                             : 'Add BOM items first'
                         }
-                        className="px-3.5 py-2 bg-base-accent hover:bg-base-accent-hover disabled:opacity-50 text-white font-condensed font-bold uppercase tracking-wider text-xs rounded-lg flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+                        className="flex-1 sm:flex-none min-h-[42px] px-3.5 py-2 bg-base-accent hover:bg-base-accent2 disabled:opacity-50 text-base-accent-fg font-condensed font-bold uppercase tracking-wider text-xs rounded-lg flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
                       >
                         <Layers className="h-3.5 w-3.5" />
-                        Generate Processing
+                        <span>Generate Processing</span>
                       </button>
 
                       <button
                         type="button"
                         onClick={() => handleOpenItemModal()}
-                        className="px-3.5 py-2 border border-base-border hover:bg-base-surface2 text-base-text font-condensed font-bold uppercase tracking-wider text-xs rounded-lg flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+                        className="min-h-[42px] px-3.5 py-2 border border-base-border hover:bg-base-surface2 text-base-text font-condensed font-bold uppercase tracking-wider text-xs rounded-lg flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
                       >
                         <Plus className="h-3.5 w-3.5 text-base-accent" />
-                        Add Part
+                        <span>Add Part</span>
                       </button>
                     </>
                   )}
@@ -1796,15 +2014,15 @@ export default function BomView({
                       type="button"
                       onClick={() => setToolsMenuOpen((v) => !v)}
                       aria-expanded={toolsMenuOpen}
-                      className="px-3 py-2 border border-base-border hover:bg-base-surface2 text-base-text font-condensed font-bold uppercase tracking-wider text-xs rounded-lg flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+                      className="min-h-[42px] px-3 py-2 border border-base-border hover:bg-base-surface2 text-base-text font-condensed font-bold uppercase tracking-wider text-xs rounded-lg flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
                     >
                       <MoreHorizontal className="h-4 w-4" />
-                      Tools
+                      <span>Tools</span>
                       <ChevronDown className="h-3.5 w-3.5 text-base-muted" />
                     </button>
 
                     {toolsMenuOpen && (
-                      <div className="absolute right-0 mt-1.5 w-56 bg-base-surface border border-base-border rounded-xl shadow-lg py-1.5 z-30 text-xs">
+                      <div className="absolute right-0 mt-1.5 w-56 max-w-[85vw] bg-base-surface border border-base-border rounded-xl shadow-lg py-1.5 z-30 text-xs">
                         <button
                           type="button"
                           onClick={() => {
@@ -1982,14 +2200,14 @@ export default function BomView({
               </div>
 
               {/* Compact Scope Control + Pipeline Sync Strip */}
-              <div className="pt-3 border-t border-base-border flex flex-wrap items-center justify-between gap-3 text-xs">
-                <div className="flex flex-wrap items-center gap-2.5">
+              <div className="pt-3 border-t border-base-border flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 text-xs">
+                <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto">
                   {/* Single Unified Scope Toggle */}
-                  <div className="inline-flex items-center bg-base-bg p-0.5 rounded-lg border border-base-border">
+                  <div className="inline-flex items-center bg-base-bg p-0.5 rounded-lg border border-base-border w-full sm:w-auto">
                     <button
                       type="button"
                       onClick={() => setShowProjectTotals(false)}
-                      className={`px-2.5 py-1 rounded-md text-[11px] font-condensed font-bold uppercase cursor-pointer whitespace-nowrap ${
+                      className={`flex-1 sm:flex-none min-h-[38px] px-3 py-1 rounded-md text-[11px] font-condensed font-bold uppercase cursor-pointer whitespace-nowrap ${
                         !showProjectTotals
                           ? 'bg-base-surface2 text-base-text shadow-xs'
                           : 'text-base-muted hover:text-base-text'
@@ -2000,9 +2218,9 @@ export default function BomView({
                     <button
                       type="button"
                       onClick={() => setShowProjectTotals(true)}
-                      className={`px-2.5 py-1 rounded-md text-[11px] font-condensed font-bold uppercase cursor-pointer whitespace-nowrap ${
+                      className={`flex-1 sm:flex-none min-h-[38px] px-3 py-1 rounded-md text-[11px] font-condensed font-bold uppercase cursor-pointer whitespace-nowrap ${
                         showProjectTotals
-                          ? 'bg-base-accent text-white shadow-xs'
+                          ? 'bg-base-accent text-base-accent-fg shadow-xs'
                           : 'text-base-muted hover:text-base-text'
                       }`}
                     >
@@ -2011,54 +2229,56 @@ export default function BomView({
                   </div>
 
                   {/* Linked Project & Multiplier */}
-                  <select
-                    aria-label="Target project for BOM calculation"
-                    value={selectedProjectId || matchingProject?.id || ''}
-                    onChange={(e) => {
-                      setSelectedProjectId(e.target.value || null);
-                      setCustomProjectUnits(null);
-                    }}
-                    className="bg-base-bg border border-base-border px-2.5 py-1 rounded-lg text-xs text-base-text max-w-[230px] truncate cursor-pointer"
-                  >
-                    <option value="">
-                      {matchingProject
-                        ? `Auto: GA ${matchingProject.gaNumber} (${matchingProject.client || matchingProject.name})`
-                        : 'Select project for unit count...'}
-                    </option>
-                    {projects.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.gaNumber ? `GA ${p.gaNumber}: ` : ''}
-                        {p.client || p.name} ({p.assemblies?.length || 1} units)
+                  <div className="flex items-center gap-2 w-full sm:w-auto">
+                    <select
+                      aria-label="Target project for BOM calculation"
+                      value={selectedProjectId || matchingProject?.id || ''}
+                      onChange={(e) => {
+                        setSelectedProjectId(e.target.value || null);
+                        setCustomProjectUnits(null);
+                      }}
+                      className="flex-1 sm:flex-none min-h-[40px] bg-base-bg border border-base-border px-2.5 py-1.5 rounded-lg text-xs text-base-text w-full sm:max-w-[230px] truncate cursor-pointer"
+                    >
+                      <option value="">
+                        {matchingProject
+                          ? `Auto: GA ${matchingProject.gaNumber} (${matchingProject.client || matchingProject.name})`
+                          : 'Select project for unit count...'}
                       </option>
-                    ))}
-                  </select>
+                      {projects.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.gaNumber ? `GA ${p.gaNumber}: ` : ''}
+                          {p.client || p.name} ({p.assemblies?.length || 1} units)
+                        </option>
+                      ))}
+                    </select>
 
-                  <div className="flex items-center gap-1.5">
-                    <input
-                      type="number"
-                      min={1}
-                      max={500}
-                      aria-label="Unit multiplier"
-                      value={activeProjectUnits}
-                      onChange={(e) => setCustomProjectUnits(Math.max(1, parseInt(e.target.value, 10) || 1))}
-                      className="w-14 bg-base-bg border border-base-border px-2 py-1 rounded-lg text-right font-mono tabular-nums font-bold text-xs text-base-accent"
-                    />
-                    <span className="text-[11px] text-base-muted">units</span>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <input
+                        type="number"
+                        min={1}
+                        max={500}
+                        aria-label="Unit multiplier"
+                        value={activeProjectUnits}
+                        onChange={(e) => setCustomProjectUnits(Math.max(1, parseInt(e.target.value, 10) || 1))}
+                        className="w-16 min-h-[40px] bg-base-bg border border-base-border px-2 py-1 rounded-lg text-right font-mono tabular-nums font-bold text-xs text-base-accent"
+                      />
+                      <span className="text-[11px] text-base-muted">units</span>
+                    </div>
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2 flex-wrap">
+                <div className="flex items-center gap-2 flex-wrap w-full lg:w-auto">
                   {activeLinkedProject && bomSyncDiff && bomSyncDiff.hasChanges && canEdit && onSyncBomToProject && (
                     <button
                       type="button"
                       onClick={handleSyncActiveProject}
                       disabled={isSyncingBom}
-                      className="px-2.5 py-1 bg-base-accent hover:bg-base-accent-hover text-white font-condensed font-bold uppercase text-[11px] rounded-lg flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                      className="flex-1 sm:flex-none min-h-[40px] px-3 py-1.5 bg-base-accent hover:bg-base-accent2 text-base-accent-fg font-condensed font-bold uppercase text-[11px] rounded-lg flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
                     >
-                      <RefreshCw className={`h-3 w-3 ${isSyncingBom ? 'animate-spin' : ''}`} />
+                      <RefreshCw className={`h-3.5 w-3.5 ${isSyncingBom ? 'animate-spin' : ''}`} />
                       {isSyncingBom
                         ? 'Syncing...'
-                        : `Sync Project (+${bomSyncDiff.missingItems.length} / ${bomSyncDiff.qtyMismatchItems.length} qty)`}
+                        : `Sync (+${bomSyncDiff.missingItems.length} / ${bomSyncDiff.qtyMismatchItems.length} qty)`}
                     </button>
                   )}
 
@@ -2072,10 +2292,10 @@ export default function BomView({
                           subTab: 'stages',
                         })
                       }
-                      className="px-2.5 py-1 border border-base-border hover:bg-base-surface2 text-base-text font-condensed font-bold uppercase text-[11px] rounded-lg flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                      className="flex-1 sm:flex-none min-h-[40px] px-3 py-1.5 border border-base-border hover:bg-base-surface2 text-base-text font-condensed font-bold uppercase text-[11px] rounded-lg flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
                       title={`Open Material Processing for ${activeLinkedProject.name}`}
                     >
-                      <CheckCircle2 className="h-3 w-3 text-base-green" />
+                      <CheckCircle2 className="h-3.5 w-3.5 text-base-green" />
                       Processing ({bomSyncDiff?.matchedCount ?? 0}/{bomSyncDiff?.totalBomItems ?? 0})
                     </button>
                   )}
@@ -2091,7 +2311,7 @@ export default function BomView({
                         onlyShortage: stockFilter === 'shortage' && stockSummary.shortageCount > 0,
                       })
                     }
-                    className="px-2.5 py-1 border border-base-border hover:bg-base-surface2 text-base-text font-condensed font-bold uppercase text-[11px] rounded-lg cursor-pointer whitespace-nowrap"
+                    className="flex-1 sm:flex-none min-h-[40px] px-3 py-1.5 border border-base-border hover:bg-base-surface2 text-base-text font-condensed font-bold uppercase text-[11px] rounded-lg cursor-pointer whitespace-nowrap flex items-center justify-center"
                     title="Open Warehouse Stock"
                   >
                     Warehouse Stock
@@ -2118,13 +2338,13 @@ export default function BomView({
             <section className="bg-base-surface border border-base-border rounded-xl overflow-hidden">
               {/* Stage Filter Tabs (only shown if > 1 stage exists) */}
               {availableStages.length > 1 && (
-                <div className="px-4 py-2.5 border-b border-base-border bg-base-surface2/60 flex items-center gap-1.5 overflow-x-auto scrollbar-thin">
+                <div className="px-3 sm:px-4 py-2.5 border-b border-base-border bg-base-surface2/60 flex flex-nowrap items-center gap-1.5 overflow-x-auto scrollbar-none">
                   <button
                     type="button"
                     onClick={() => setSelectedStageTab('all')}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-condensed font-bold uppercase tracking-wider transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    className={`min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-condensed font-bold uppercase tracking-wider transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                       selectedStageTab === 'all'
-                        ? 'bg-base-accent text-white'
+                        ? 'bg-base-accent text-base-accent-fg'
                         : 'text-base-muted hover:text-base-text hover:bg-base-surface'
                     }`}
                   >
@@ -2139,14 +2359,14 @@ export default function BomView({
                         key={stage.name}
                         type="button"
                         onClick={() => setSelectedStageTab(stage.name)}
-                        className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer flex items-center gap-1.5 ${
+                        className={`min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer flex items-center gap-1.5 ${
                           isSelected
-                            ? 'bg-base-accent text-white font-semibold'
+                            ? 'bg-base-accent text-base-accent-fg font-semibold'
                             : 'text-base-muted hover:text-base-text hover:bg-base-surface'
                         }`}
                       >
                         <span>{stage.name}</span>
-                        <span className={`font-mono tabular-nums text-[11px] ${isSelected ? 'text-white/90' : 'text-base-muted'}`}>
+                        <span className={`font-mono tabular-nums text-[11px] ${isSelected ? 'text-base-accent-fg/90' : 'text-base-muted'}`}>
                           {stage.count} · {pct}%
                         </span>
                       </button>
@@ -2156,31 +2376,31 @@ export default function BomView({
               )}
 
               {/* In-Table Search, Stock Filter & Grouping Controls */}
-              <div className="px-4 py-3 border-b border-base-border flex flex-wrap items-center justify-between gap-3">
-                <div className="flex flex-wrap items-center gap-2.5 flex-1 min-w-[240px]">
-                  <div className="relative flex-1 max-w-sm min-w-[200px]">
-                    <Search className="h-3.5 w-3.5 absolute left-3 top-2.5 text-base-muted pointer-events-none" />
+              <div className="px-3 sm:px-4 py-3 border-b border-base-border flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+                <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 flex-1 min-w-0">
+                  <div className="relative flex-1 w-full sm:max-w-sm min-w-0">
+                    <Search className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 text-base-muted pointer-events-none" />
                     <input
                       type="text"
                       placeholder="Filter parts, material, PROS, drawing..."
                       value={partSearchQuery}
                       onChange={(e) => setPartSearchQuery(e.target.value)}
-                      className="w-full bg-base-bg border border-base-border pl-8 pr-8 py-1.5 rounded-lg text-xs text-base-text placeholder:text-base-muted focus:outline-none focus:border-base-accent"
+                      className="w-full min-h-[40px] bg-base-bg border border-base-border pl-9 pr-9 py-2 rounded-lg text-xs text-base-text placeholder:text-base-muted focus:outline-none focus:border-base-accent"
                     />
                     {partSearchQuery && (
                       <button
                         type="button"
                         onClick={() => setPartSearchQuery('')}
                         aria-label="Clear part search"
-                        className="absolute right-2.5 top-2 text-base-muted hover:text-base-text cursor-pointer"
+                        className="absolute right-1 top-1/2 -translate-y-1/2 min-h-[36px] min-w-[36px] flex items-center justify-center text-base-muted hover:text-base-text cursor-pointer"
                       >
-                        <X className="h-3.5 w-3.5" />
+                        <X className="h-4 w-4" />
                       </button>
                     )}
                   </div>
 
                   {/* Stock Filter */}
-                  <div className="inline-flex items-center bg-base-bg p-0.5 rounded-lg border border-base-border text-[11px] font-condensed font-bold uppercase">
+                  <div className="flex flex-nowrap items-center gap-1 overflow-x-auto scrollbar-none bg-base-bg p-1 rounded-lg border border-base-border text-[11px] font-condensed font-bold uppercase shrink-0">
                     {(
                       [
                         { id: 'all', label: 'All Stock' },
@@ -2192,7 +2412,7 @@ export default function BomView({
                         key={opt.id}
                         type="button"
                         onClick={() => setStockFilter(opt.id)}
-                        className={`px-2.5 py-1 rounded-md cursor-pointer whitespace-nowrap ${
+                        className={`min-h-[34px] px-2.5 py-1 rounded-md cursor-pointer whitespace-nowrap shrink-0 ${
                           stockFilter === opt.id
                             ? 'bg-base-surface2 text-base-text shadow-xs'
                             : 'text-base-muted hover:text-base-text'
@@ -2207,24 +2427,24 @@ export default function BomView({
                     <button
                       type="button"
                       onClick={() => setZoneFilter(null)}
-                      className="px-2.5 py-1 bg-base-accent-dim text-base-accent rounded-lg text-[11px] font-semibold flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                      className="min-h-[36px] px-2.5 py-1 bg-base-accent-dim text-base-accent rounded-lg text-[11px] font-semibold flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap self-start sm:self-auto"
                     >
                       Zone: {zoneFilter}
-                      <X className="h-3 w-3" />
+                      <X className="h-3.5 w-3.5" />
                     </button>
                   )}
                 </div>
 
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex items-center justify-between lg:justify-end gap-2 shrink-0">
                   <span className="text-[11px] font-mono tabular-nums text-base-muted">
                     Showing {displayItems.length} of {selectedTemplate.items?.length || 0}
                   </span>
                   <button
                     type="button"
                     onClick={() => setIsGroupedByStage((v) => !v)}
-                    className={`px-2.5 py-1.5 rounded-lg text-[11px] font-condensed font-bold uppercase border transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
+                    className={`min-h-[40px] px-3 py-1.5 rounded-lg text-[11px] font-condensed font-bold uppercase border transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
                       isGroupedByStage
-                        ? 'bg-base-accent text-white border-base-accent'
+                        ? 'bg-base-accent text-base-accent-fg border-base-accent'
                         : 'bg-base-bg text-base-muted border-base-border hover:text-base-text'
                     }`}
                   >
@@ -2234,8 +2454,124 @@ export default function BomView({
                 </div>
               </div>
 
-              {/* Table */}
-              <div className="overflow-x-auto">
+              {/* Mobile & Tablet Shop Floor Cards View (< lg) */}
+              <div className="lg:hidden p-3 sm:p-4 space-y-3">
+                {displayItems.length === 0 ? (
+                  <div className="text-center py-10 text-base-muted">
+                    <Box className="h-8 w-8 mx-auto mb-2 opacity-40" />
+                    <p className="font-semibold text-sm text-base-text">
+                      {(selectedTemplate.items?.length || 0) === 0
+                        ? 'No components in this BOM template'
+                        : 'No components match your current filter'}
+                    </p>
+                    <div className="mt-3 flex items-center justify-center gap-3 flex-wrap">
+                      {(partSearchQuery || selectedStageTab !== 'all' || stockFilter !== 'all' || zoneFilter) && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setPartSearchQuery('');
+                            setSelectedStageTab('all');
+                            setStockFilter('all');
+                            setZoneFilter(null);
+                          }}
+                          className="min-h-[40px] px-4 rounded-lg border border-base-border text-xs text-base-accent font-semibold cursor-pointer"
+                        >
+                          Reset Filters
+                        </button>
+                      )}
+                      {canEdit && (selectedTemplate.items?.length || 0) === 0 && (
+                        <button
+                          type="button"
+                          onClick={() => handleOpenItemModal()}
+                          className="min-h-[40px] px-4 rounded-lg bg-base-accent text-base-accent-fg text-xs font-semibold cursor-pointer"
+                        >
+                          + Add first part
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ) : isGroupedByStage && groupedItems ? (
+                  <div className="space-y-3">
+                    {Object.entries(groupedItems).map(([groupKey, groupList]) => {
+                      const isCollapsed = Boolean(collapsedGroups[groupKey]);
+                      const groupWeight = groupList.reduce(
+                        (acc, it) => acc + (it.totalWeight || (it.quantity || 0) * (it.weightPerUnit || 0)),
+                        0
+                      );
+                      const scaledGroupWeight = groupWeight * scopeMultiplier;
+                      const groupVisibleIds = groupList.map((g) => g.id);
+
+                      return (
+                        <div key={`mgrp_${groupKey}`} className="border border-base-border rounded-xl overflow-hidden bg-base-surface">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setCollapsedGroups((prev) => ({ ...prev, [groupKey]: !isCollapsed }))
+                            }
+                            className="w-full min-h-[46px] px-3.5 py-2.5 bg-base-surface2 flex items-center justify-between gap-2 text-left cursor-pointer"
+                          >
+                            <div className="flex items-center gap-2 min-w-0">
+                              {isCollapsed ? (
+                                <ChevronRight className="h-4 w-4 text-base-muted shrink-0" />
+                              ) : (
+                                <ChevronDown className="h-4 w-4 text-base-accent shrink-0" />
+                              )}
+                              <span className="font-condensed font-bold text-xs uppercase tracking-wider text-base-text truncate">
+                                {groupKey.replace('_', ' ')}
+                              </span>
+                              <span className="font-mono text-[11px] text-base-muted shrink-0">
+                                ({groupList.length})
+                              </span>
+                            </div>
+                            <span className="font-mono tabular-nums font-bold text-xs text-base-accent shrink-0">
+                              {scaledGroupWeight.toLocaleString()} kg
+                            </span>
+                          </button>
+                          {!isCollapsed && (
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 p-3">
+                              {groupList.map((item, idx) => renderItemCard(item, idx, groupVisibleIds))}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    {displayItems.map((item, idx) =>
+                      renderItemCard(
+                        item,
+                        idx,
+                        displayItems.map((d) => d.id)
+                      )
+                    )}
+                  </div>
+                )}
+
+                {displayItems.length > 0 && (
+                  <div className="mt-2 p-3 rounded-xl bg-base-surface2 border border-base-border flex flex-wrap items-center justify-between gap-2 text-xs font-mono tabular-nums">
+                    <span className="font-condensed font-bold uppercase text-base-text">
+                      {showProjectTotals ? `Total (${activeProjectUnits}×)` : 'Base Total'} · {displayItems.length} parts
+                    </span>
+                    <div className="flex items-center gap-3 font-bold text-base-accent">
+                      <span>{displayItems.reduce((acc, it) => acc + (it.quantity || 0) * scopeMultiplier, 0)} qty</span>
+                      <span>
+                        {displayItems
+                          .reduce(
+                            (acc, it) =>
+                              acc + (it.totalWeight || (it.quantity || 0) * (it.weightPerUnit || 0)) * scopeMultiplier,
+                            0
+                          )
+                          .toLocaleString()}{' '}
+                        kg
+                      </span>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Desktop Table (>= lg) */}
+              <div className="hidden lg:block overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                   <thead>
                     <tr className="bg-base-surface2 border-b border-base-border text-[11px] font-condensed font-bold uppercase tracking-wider text-base-muted">

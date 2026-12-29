@@ -242,14 +242,14 @@ export default function ConsumableView({
     consumableStockSummary.out > 0 || consumableStockSummary.low > 0;
 
   return (
-    <div className="space-y-5 max-w-7xl mx-auto px-4 md:px-0 relative">
+    <div className="space-y-4 sm:space-y-5 max-w-7xl mx-auto relative">
       {/* SUB-NAVIGATION BAR */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-base-border pb-3.5">
-        <div className="inline-flex bg-base-surface2 border border-base-border p-1 rounded-xl self-start">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 border-b border-base-border pb-3">
+        <div className="flex flex-nowrap bg-base-surface2 border border-base-border p-1 rounded-xl overflow-x-auto scrollbar-none w-full sm:w-auto self-start">
           <button
             type="button"
             onClick={() => setMainTab('checkout')}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-condensed font-bold uppercase tracking-wider transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+            className={`px-3.5 py-2 sm:py-1.5 min-h-[38px] sm:min-h-0 rounded-lg text-xs font-condensed font-bold uppercase tracking-wider transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               mainTab === 'checkout'
                 ? 'bg-amber-500 text-slate-950 font-black'
                 : 'text-base-muted hover:text-base-text'
@@ -260,7 +260,7 @@ export default function ConsumableView({
           <button
             type="button"
             onClick={() => setMainTab('stock')}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-condensed font-bold uppercase tracking-wider transition-colors whitespace-nowrap shrink-0 cursor-pointer flex items-center gap-1.5 ${
+            className={`px-3.5 py-2 sm:py-1.5 min-h-[38px] sm:min-h-0 rounded-lg text-xs font-condensed font-bold uppercase tracking-wider transition-colors whitespace-nowrap shrink-0 cursor-pointer flex items-center gap-1.5 ${
               mainTab === 'stock'
                 ? 'bg-amber-500 text-slate-950 font-black'
                 : 'text-base-muted hover:text-base-text'
@@ -312,16 +312,16 @@ export default function ConsumableView({
                 </div>
               </div>
 
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex flex-wrap items-center gap-2 shrink-0 w-full sm:w-auto">
                 <button
                   type="button"
                   onClick={() => {
                     setStockHealthFilter('shortage');
                     setMainTab('stock');
                   }}
-                  className="px-3 py-1.5 bg-base-surface border border-base-border hover:bg-base-surface2 text-base-text rounded-lg text-xs font-condensed font-bold uppercase tracking-wider transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                  className="flex-1 sm:flex-none min-h-[40px] sm:min-h-0 px-3 py-2 sm:py-1.5 bg-base-surface border border-base-border hover:bg-base-surface2 text-base-text rounded-lg text-xs font-condensed font-bold uppercase tracking-wider transition-colors cursor-pointer whitespace-nowrap shrink-0 text-center"
                 >
-                  Review Stock Shortages
+                  Review Shortages
                 </button>
                 {canRequestMaterial && (
                   <button
@@ -342,7 +342,7 @@ export default function ConsumableView({
                         })),
                       })
                     }
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-slate-950 rounded-lg text-xs font-condensed font-bold uppercase tracking-wider transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                    className="flex-1 sm:flex-none min-h-[40px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 bg-amber-500 hover:bg-amber-600 text-slate-950 rounded-lg text-xs font-condensed font-bold uppercase tracking-wider transition-colors cursor-pointer whitespace-nowrap shrink-0"
                   >
                     <ShoppingCart className="w-3.5 h-3.5" />
                     <span>Restock Order</span>
@@ -353,8 +353,8 @@ export default function ConsumableView({
           )}
 
           {/* STATS OVERVIEW CARDS */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-            <div className="bg-base-surface border border-base-border p-4 rounded-xl">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
+            <div className="bg-base-surface border border-base-border p-3 sm:p-4 rounded-xl">
               <span className="block text-[11px] font-condensed font-bold text-base-muted uppercase tracking-wider">
                 Total Wire Consumed
               </span>
@@ -365,7 +365,7 @@ export default function ConsumableView({
                 </span>
               </span>
             </div>
-            <div className="bg-base-surface border border-base-border p-4 rounded-xl">
+            <div className="bg-base-surface border border-base-border p-3 sm:p-4 rounded-xl">
               <span className="block text-[11px] font-condensed font-bold text-base-muted uppercase tracking-wider">
                 PPE Kits Issued
               </span>
@@ -376,7 +376,7 @@ export default function ConsumableView({
                 </span>
               </span>
             </div>
-            <div className="bg-base-surface border border-base-border p-4 rounded-xl">
+            <div className="bg-base-surface border border-base-border p-3 sm:p-4 rounded-xl">
               <span className="block text-[11px] font-condensed font-bold text-base-muted uppercase tracking-wider">
                 Accessories Issued
               </span>
@@ -387,7 +387,7 @@ export default function ConsumableView({
                 </span>
               </span>
             </div>
-            <div className="bg-base-surface border border-base-border p-4 rounded-xl">
+            <div className="bg-base-surface border border-base-border p-3 sm:p-4 rounded-xl">
               <span className="block text-[11px] font-condensed font-bold text-base-muted uppercase tracking-wider">
                 Active Personnel
               </span>

@@ -84,19 +84,25 @@ export function BomTemplateModal({
     : null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-      <div className="bg-base-surface border border-base-border rounded-xl shadow-2xl w-full max-w-lg overflow-hidden">
-        <div className="px-6 py-4 border-b border-base-border flex items-center justify-between bg-base-surface2">
-          <h3 className="font-condensed font-extrabold text-base uppercase tracking-wider text-base-text flex items-center gap-2">
-            <ListTree className="h-5 w-5 text-base-accent" />
-            {editingTemplate ? 'Edit BOM Template' : 'New BOM Template'}
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-xs">
+      <div className="bg-base-surface border border-base-border rounded-t-2xl sm:rounded-xl shadow-2xl w-full max-w-lg overflow-hidden max-h-[92vh] flex flex-col">
+        <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-base-border flex items-center justify-between gap-2 bg-base-surface2 shrink-0">
+          <h3 className="font-condensed font-extrabold text-sm sm:text-base uppercase tracking-wider text-base-text flex items-center gap-2 min-w-0">
+            <ListTree className="h-5 w-5 text-base-accent shrink-0" />
+            <span className="truncate">{editingTemplate ? 'Edit BOM Template' : 'New BOM Template'}</span>
           </h3>
-          <button type="button" onClick={onClose} className="text-base-muted hover:text-base-text p-1 rounded-md cursor-pointer">
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close modal"
+            className="min-h-[42px] min-w-[42px] flex items-center justify-center text-base-muted hover:text-base-text hover:bg-base-surface rounded-lg cursor-pointer shrink-0"
+          >
             <X className="h-5 w-5" />
           </button>
         </div>
 
-        <form onSubmit={onSubmit} className="p-6 space-y-4">
+        <form onSubmit={onSubmit} className="flex flex-col flex-1 min-h-0">
+          <div className="p-4 sm:p-6 space-y-4 overflow-y-auto flex-1">
           {formError && (
             <div className="p-3 bg-base-red-dim border border-base-red/30 text-base-red rounded-lg text-xs font-medium flex items-center gap-2">
               <AlertTriangle className="h-4 w-4 shrink-0" />
@@ -118,7 +124,7 @@ export function BomTemplateModal({
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="text-[11px] font-condensed font-bold uppercase tracking-wider text-base-muted mb-1 block">
                 Dump Body Model *
@@ -150,7 +156,7 @@ export function BomTemplateModal({
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="text-[11px] font-condensed font-bold uppercase tracking-wider text-base-muted mb-1 block">
                 Version *
@@ -224,18 +230,20 @@ export function BomTemplateModal({
             />
           </div>
 
-          <div className="pt-3 border-t border-base-border flex items-center justify-end gap-2">
+          </div>
+
+          <div className="px-4 sm:px-6 py-3.5 border-t border-base-border bg-base-surface2 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2 shrink-0">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 border border-base-border text-base-muted hover:text-base-text rounded-lg text-xs font-condensed font-bold uppercase cursor-pointer"
+              className="w-full sm:w-auto min-h-[44px] px-4 py-2 border border-base-border bg-base-surface text-base-muted hover:text-base-text rounded-lg text-xs font-condensed font-bold uppercase cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={isSubmitting}
-              className="px-5 py-2 bg-base-accent hover:bg-base-accent-hover text-white rounded-lg text-xs font-condensed font-bold uppercase cursor-pointer"
+              className="w-full sm:w-auto min-h-[44px] px-5 py-2 bg-base-accent hover:bg-base-accent2 text-base-accent-fg rounded-lg text-xs font-condensed font-bold uppercase cursor-pointer"
             >
               {isSubmitting ? 'Saving...' : 'Save Template'}
             </button>
@@ -281,19 +289,25 @@ export function BomItemModal({
   const totalCalcWeight = Number(formData.quantity || 0) * Number(formData.weightPerUnit || 0);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-      <div className="bg-base-surface border border-base-border rounded-xl shadow-2xl w-full max-w-2xl overflow-hidden flex flex-col max-h-[92vh]">
-        <div className="px-6 py-4 border-b border-base-border flex items-center justify-between bg-base-surface2 shrink-0">
-          <h3 className="font-condensed font-extrabold text-base uppercase tracking-wider text-base-text flex items-center gap-2">
-            <Box className="h-5 w-5 text-base-accent" />
-            {editingItem ? 'Edit BOM Component' : 'Add BOM Component'}
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-xs">
+      <div className="bg-base-surface border border-base-border rounded-t-2xl sm:rounded-xl shadow-2xl w-full max-w-2xl overflow-hidden flex flex-col max-h-[92vh]">
+        <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-base-border flex items-center justify-between gap-2 bg-base-surface2 shrink-0">
+          <h3 className="font-condensed font-extrabold text-sm sm:text-base uppercase tracking-wider text-base-text flex items-center gap-2 min-w-0">
+            <Box className="h-5 w-5 text-base-accent shrink-0" />
+            <span className="truncate">{editingItem ? 'Edit BOM Component' : 'Add BOM Component'}</span>
           </h3>
-          <button type="button" onClick={onClose} className="text-base-muted hover:text-base-text p-1 rounded-md cursor-pointer">
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close modal"
+            className="min-h-[42px] min-w-[42px] flex items-center justify-center text-base-muted hover:text-base-text hover:bg-base-surface rounded-lg cursor-pointer shrink-0"
+          >
             <X className="h-5 w-5" />
           </button>
         </div>
 
-        <form onSubmit={onSubmit} className="p-6 overflow-y-auto space-y-4">
+        <form onSubmit={onSubmit} className="flex flex-col flex-1 min-h-0">
+          <div className="p-4 sm:p-6 overflow-y-auto flex-1 space-y-4">
           {formError && (
             <div className="p-3 bg-base-red-dim border border-base-red/30 text-base-red rounded-lg text-xs font-medium flex items-center gap-2">
               <AlertTriangle className="h-4 w-4 shrink-0" />
@@ -431,15 +445,15 @@ export function BomItemModal({
                 onChange={(e) => onChange({ ...formData, pros: e.target.value.toUpperCase() })}
                 className="w-full bg-base-bg border border-base-border px-3 py-2 rounded-lg text-xs font-mono text-base-text focus:outline-none focus:border-base-accent"
               />
-              <div className="flex items-center gap-1 mt-1.5 flex-wrap">
+              <div className="flex items-center gap-1.5 mt-2 flex-wrap">
                 {prosPresets.map((preset) => (
                   <button
                     key={preset || 'direct'}
                     type="button"
                     onClick={() => onChange({ ...formData, pros: preset })}
-                    className={`px-1.5 py-0.5 rounded text-[10px] font-mono border cursor-pointer ${
+                    className={`min-h-[34px] px-2.5 py-1 rounded-md text-[11px] font-mono border cursor-pointer ${
                       formData.pros.trim().toUpperCase() === preset
-                        ? 'bg-base-accent text-white border-base-accent'
+                        ? 'bg-base-accent text-base-accent-fg border-base-accent'
                         : 'bg-base-surface2 text-base-muted border-base-border hover:text-base-text'
                     }`}
                   >
@@ -613,18 +627,20 @@ export function BomItemModal({
             </div>
           </div>
 
-          <div className="pt-3 border-t border-base-border flex items-center justify-end gap-2">
+          </div>
+
+          <div className="px-4 sm:px-6 py-3.5 border-t border-base-border bg-base-surface2 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2 shrink-0">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 border border-base-border text-base-muted hover:text-base-text rounded-lg text-xs font-condensed font-bold uppercase cursor-pointer"
+              className="w-full sm:w-auto min-h-[44px] px-4 py-2 border border-base-border bg-base-surface text-base-muted hover:text-base-text rounded-lg text-xs font-condensed font-bold uppercase cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={isSubmitting}
-              className="px-5 py-2 bg-base-accent hover:bg-base-accent-hover text-white rounded-lg text-xs font-condensed font-bold uppercase cursor-pointer"
+              className="w-full sm:w-auto min-h-[44px] px-5 py-2 bg-base-accent hover:bg-base-accent2 text-base-accent-fg rounded-lg text-xs font-condensed font-bold uppercase cursor-pointer"
             >
               {isSubmitting ? 'Saving...' : 'Save Item'}
             </button>
@@ -674,20 +690,25 @@ export function BomPlateCalcModal({
   const plateAreaM2 = (data.lengthMm / 1000) * (data.widthMm / 1000);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-      <div className="bg-base-surface border border-base-border rounded-xl shadow-2xl w-full max-w-lg overflow-hidden">
-        <div className="px-6 py-4 border-b border-base-border flex items-center justify-between bg-base-surface2">
-          <h3 className="font-condensed font-extrabold text-base uppercase tracking-wider text-base-text flex items-center gap-2">
-            <Calculator className="h-5 w-5 text-base-accent" />
-            Steel Plate Mass Calculator
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-xs">
+      <div className="bg-base-surface border border-base-border rounded-t-2xl sm:rounded-xl shadow-2xl w-full max-w-lg overflow-hidden max-h-[92vh] flex flex-col">
+        <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-base-border flex items-center justify-between gap-2 bg-base-surface2 shrink-0">
+          <h3 className="font-condensed font-extrabold text-sm sm:text-base uppercase tracking-wider text-base-text flex items-center gap-2 min-w-0">
+            <Calculator className="h-5 w-5 text-base-accent shrink-0" />
+            <span className="truncate">Steel Plate Mass Calculator</span>
           </h3>
-          <button type="button" onClick={onClose} className="text-base-muted hover:text-base-text p-1 rounded-md cursor-pointer">
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close modal"
+            className="min-h-[42px] min-w-[42px] flex items-center justify-center text-base-muted hover:text-base-text hover:bg-base-surface rounded-lg cursor-pointer shrink-0"
+          >
             <X className="h-5 w-5" />
           </button>
         </div>
 
-        <div className="p-6 space-y-4">
-          <div className="grid grid-cols-3 gap-3">
+        <div className="p-4 sm:p-6 space-y-4 overflow-y-auto flex-1">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label className="text-[11px] font-condensed font-bold uppercase tracking-wider text-base-muted mb-1 block">
                 Length (mm)
@@ -723,7 +744,7 @@ export function BomPlateCalcModal({
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="text-[11px] font-condensed font-bold uppercase tracking-wider text-base-muted mb-1 block">
                 Material Density
@@ -783,7 +804,7 @@ export function BomPlateCalcModal({
                     spec.materialHint
                   )
                 }
-                className="w-full mt-2 py-2 bg-base-accent hover:bg-base-accent-hover text-white rounded-lg text-xs font-condensed font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                className="w-full mt-2 min-h-[44px] py-2 bg-base-accent hover:bg-base-accent2 text-base-accent-fg rounded-lg text-xs font-condensed font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
               >
                 <Plus className="h-4 w-4" />
                 Apply to New BOM Item
@@ -838,24 +859,29 @@ export function BomImportModal({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="bg-base-surface border border-base-border rounded-xl shadow-2xl max-w-4xl w-full overflow-hidden flex flex-col max-h-[92vh]">
-        <div className="px-6 py-4 border-b border-base-border flex items-center justify-between bg-base-surface2">
-          <div>
-            <h3 className="font-condensed font-extrabold text-base uppercase text-base-text flex items-center gap-2">
-              <Upload className="h-4 w-4 text-base-accent" />
-              Import BOM (CSV / TSV / Pasted Excel Table)
+    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+      <div className="bg-base-surface border border-base-border rounded-t-2xl sm:rounded-xl shadow-2xl max-w-4xl w-full overflow-hidden flex flex-col max-h-[92vh]">
+        <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-base-border flex items-start sm:items-center justify-between gap-2 bg-base-surface2 shrink-0">
+          <div className="min-w-0">
+            <h3 className="font-condensed font-extrabold text-sm sm:text-base uppercase text-base-text flex items-center gap-2">
+              <Upload className="h-4 w-4 text-base-accent shrink-0" />
+              <span className="truncate">Import BOM (CSV / TSV / Excel)</span>
             </h3>
             <p className="text-xs text-base-muted mt-0.5">
               Upload a CSV/TSV file or paste rows directly copied from Excel
             </p>
           </div>
-          <button type="button" onClick={onClose} className="p-1.5 hover:bg-base-surface rounded-lg text-base-muted hover:text-base-text cursor-pointer">
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close modal"
+            className="min-h-[42px] min-w-[42px] flex items-center justify-center hover:bg-base-surface rounded-lg text-base-muted hover:text-base-text cursor-pointer shrink-0"
+          >
             <X className="h-5 w-5" />
           </button>
         </div>
 
-        <div className="p-6 overflow-y-auto space-y-5">
+        <div className="p-4 sm:p-6 overflow-y-auto flex-1 space-y-4 sm:space-y-5">
           {importError && (
             <div className="p-3 bg-base-red-dim border border-base-red/30 text-base-red rounded-lg text-xs flex items-center gap-2">
               <AlertCircle className="h-4 w-4 shrink-0" />
@@ -1044,15 +1070,15 @@ export function BomImportModal({
           )}
         </div>
 
-        <div className="px-6 py-3.5 border-t border-base-border bg-base-surface2 flex items-center justify-between">
-          <span className="text-xs text-base-muted">
+        <div className="px-4 sm:px-6 py-3.5 border-t border-base-border bg-base-surface2 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 shrink-0">
+          <span className="text-xs text-base-muted text-center sm:text-left">
             {parsedItems.length > 0 ? `${parsedItems.length} item(s) parsed` : 'Upload CSV/TSV or paste text to preview'}
           </span>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center gap-2">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 border border-base-border text-base-text hover:bg-base-surface rounded-lg font-condensed font-bold text-xs uppercase cursor-pointer"
+              className="min-h-[44px] px-4 py-2 border border-base-border bg-base-surface text-base-text hover:bg-base-surface2 rounded-lg font-condensed font-bold text-xs uppercase cursor-pointer"
             >
               Cancel
             </button>
@@ -1060,9 +1086,9 @@ export function BomImportModal({
               type="button"
               onClick={onSaveImport}
               disabled={parsedItems.length === 0 || isImporting}
-              className="px-5 py-2 bg-base-accent hover:bg-base-accent-hover disabled:opacity-50 text-white font-condensed font-bold text-xs uppercase tracking-wider rounded-lg flex items-center gap-1.5 cursor-pointer"
+              className="min-h-[44px] px-5 py-2 bg-base-accent hover:bg-base-accent2 disabled:opacity-50 text-base-accent-fg font-condensed font-bold text-xs uppercase tracking-wider rounded-lg flex items-center justify-center gap-1.5 cursor-pointer"
             >
-              <Upload className="h-3.5 w-3.5" />
+              <Upload className="h-4 w-4" />
               {isImporting ? 'Importing...' : `Import ${parsedItems.length} Item(s)`}
             </button>
           </div>
@@ -1124,27 +1150,32 @@ export function BomGenerateMpModal({
   if (!isOpen || !template) return null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="bg-base-surface border border-base-border rounded-xl shadow-2xl max-w-3xl w-full overflow-hidden flex flex-col max-h-[92vh]">
-        <div className="px-5 py-4 border-b border-base-border flex items-center justify-between bg-base-surface2">
-          <div className="flex items-center gap-2.5">
-            <Layers className="h-5 w-5 text-base-accent" />
-            <div>
-              <h3 className="font-condensed font-extrabold text-base uppercase text-base-text">
+    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+      <div className="bg-base-surface border border-base-border rounded-t-2xl sm:rounded-xl shadow-2xl max-w-3xl w-full overflow-hidden flex flex-col max-h-[92vh]">
+        <div className="px-4 sm:px-5 py-3.5 sm:py-4 border-b border-base-border flex items-start sm:items-center justify-between gap-2 bg-base-surface2 shrink-0">
+          <div className="flex items-start sm:items-center gap-2.5 min-w-0">
+            <Layers className="h-5 w-5 text-base-accent shrink-0 mt-0.5 sm:mt-0" />
+            <div className="min-w-0">
+              <h3 className="font-condensed font-extrabold text-sm sm:text-base uppercase text-base-text">
                 Generate to Material Processing
               </h3>
-              <p className="text-xs text-base-muted font-mono">
+              <p className="text-xs text-base-muted font-mono truncate">
                 {template.gaNumber ? `GA ${template.gaNumber} · ` : ''}
                 {template.name}
               </p>
             </div>
           </div>
-          <button type="button" onClick={onClose} className="p-1 hover:bg-base-surface rounded text-base-muted hover:text-base-text cursor-pointer">
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close modal"
+            className="min-h-[42px] min-w-[42px] flex items-center justify-center hover:bg-base-surface rounded-lg text-base-muted hover:text-base-text cursor-pointer shrink-0"
+          >
             <X className="h-5 w-5" />
           </button>
         </div>
 
-        <div className="p-5 overflow-y-auto space-y-4">
+        <div className="p-4 sm:p-5 overflow-y-auto flex-1 space-y-4">
           {errorMsg && (
             <div className="p-3 bg-base-red-dim border border-base-red/30 text-base-red rounded-lg text-xs flex items-center gap-2">
               <AlertTriangle className="h-4 w-4 shrink-0" />
@@ -1212,9 +1243,9 @@ export function BomGenerateMpModal({
                   key={u}
                   type="button"
                   onClick={() => onUnitMultiplierChange(u)}
-                  className={`px-2 py-0.5 rounded text-[11px] font-mono tabular-nums border cursor-pointer ${
+                  className={`min-h-[36px] px-3 py-1 rounded-md text-xs font-mono tabular-nums border cursor-pointer ${
                     unitMultiplier === u
-                      ? 'bg-base-accent text-white border-base-accent font-bold'
+                      ? 'bg-base-accent text-base-accent-fg border-base-accent font-bold'
                       : 'bg-base-surface text-base-muted border-base-border hover:text-base-text'
                   }`}
                 >
@@ -1230,24 +1261,24 @@ export function BomGenerateMpModal({
               <span className="font-condensed font-bold uppercase text-base-muted block text-[11px]">
                 Scope Filter ({dfxCounts.withProcess} processed / {dfxCounts.total} total)
               </span>
-              <div className="grid grid-cols-3 gap-1">
+              <div className="grid grid-cols-3 gap-1.5">
                 <button
                   type="button"
                   onClick={() => onCategoryScopeChange('process_only')}
-                  className={`py-1.5 px-1 rounded text-[10px] font-condensed font-bold uppercase border cursor-pointer ${
+                  className={`min-h-[40px] py-1.5 px-1.5 rounded-lg text-[10px] font-condensed font-bold uppercase border cursor-pointer ${
                     categoryScope === 'process_only'
-                      ? 'bg-base-accent text-white border-base-accent'
+                      ? 'bg-base-accent text-base-accent-fg border-base-accent'
                       : 'bg-base-surface text-base-muted border-base-border'
                   }`}
                 >
-                  DFX / F DFX ({dfxCounts.withProcess})
+                  DFX ({dfxCounts.withProcess})
                 </button>
                 <button
                   type="button"
                   onClick={() => onCategoryScopeChange('plates_structural')}
-                  className={`py-1.5 px-1 rounded text-[10px] font-condensed font-bold uppercase border cursor-pointer ${
+                  className={`min-h-[40px] py-1.5 px-1.5 rounded-lg text-[10px] font-condensed font-bold uppercase border cursor-pointer ${
                     categoryScope === 'plates_structural'
-                      ? 'bg-base-accent text-white border-base-accent'
+                      ? 'bg-base-accent text-base-accent-fg border-base-accent'
                       : 'bg-base-surface text-base-muted border-base-border'
                   }`}
                 >
@@ -1256,9 +1287,9 @@ export function BomGenerateMpModal({
                 <button
                   type="button"
                   onClick={() => onCategoryScopeChange('all')}
-                  className={`py-1.5 px-1 rounded text-[10px] font-condensed font-bold uppercase border cursor-pointer ${
+                  className={`min-h-[40px] py-1.5 px-1.5 rounded-lg text-[10px] font-condensed font-bold uppercase border cursor-pointer ${
                     categoryScope === 'all'
-                      ? 'bg-base-accent text-white border-base-accent'
+                      ? 'bg-base-accent text-base-accent-fg border-base-accent'
                       : 'bg-base-surface text-base-muted border-base-border'
                   }`}
                 >
@@ -1271,11 +1302,11 @@ export function BomGenerateMpModal({
               <span className="font-condensed font-bold uppercase text-base-muted block text-[11px]">
                 Completion Stock Destination
               </span>
-              <div className="grid grid-cols-2 gap-1">
+              <div className="grid grid-cols-2 gap-1.5">
                 <button
                   type="button"
                   onClick={() => onStockingModeChange('warehouse')}
-                  className={`py-1.5 px-2 rounded text-[10px] font-condensed font-bold uppercase border cursor-pointer ${
+                  className={`min-h-[40px] py-1.5 px-2 rounded-lg text-[10px] font-condensed font-bold uppercase border cursor-pointer ${
                     stockingMode === 'warehouse'
                       ? 'bg-base-green text-white border-base-green'
                       : 'bg-base-surface text-base-muted border-base-border'
@@ -1286,9 +1317,9 @@ export function BomGenerateMpModal({
                 <button
                   type="button"
                   onClick={() => onStockingModeChange('wip_only')}
-                  className={`py-1.5 px-2 rounded text-[10px] font-condensed font-bold uppercase border cursor-pointer ${
+                  className={`min-h-[40px] py-1.5 px-2 rounded-lg text-[10px] font-condensed font-bold uppercase border cursor-pointer ${
                     stockingMode === 'wip_only'
-                      ? 'bg-base-accent text-white border-base-accent'
+                      ? 'bg-base-accent text-base-accent-fg border-base-accent'
                       : 'bg-base-surface text-base-muted border-base-border'
                   }`}
                 >
@@ -1311,9 +1342,42 @@ export function BomGenerateMpModal({
             </span>
           </label>
 
-          {/* Preview */}
-          <div className="border border-base-border rounded-xl overflow-hidden max-h-52 overflow-y-auto text-xs">
-            <table className="w-full text-left border-collapse">
+          {/* Preview — Compact Cards on Phone (< sm) & Table on >= sm */}
+          <div className="border border-base-border rounded-xl overflow-hidden max-h-56 overflow-y-auto text-xs">
+            <div className="sm:hidden divide-y divide-base-border/60">
+              {eligibleItems.length === 0 ? (
+                <div className="p-6 text-center text-base-muted">
+                  No items match the current scope filter.
+                </div>
+              ) : (
+                eligibleItems.map((item, idx) => {
+                  const procInfo = parseBomProcess(item);
+                  const isDupe =
+                    Boolean(item?.partNumber) &&
+                    existingMpPartNos.has(String(item.partNumber || '').trim().toLowerCase());
+                  const isSkipped = skipDuplicates && isDupe;
+
+                  return (
+                    <div key={`mp_card_${item.id || idx}`} className={`p-3 space-y-1 ${isSkipped ? 'opacity-45' : ''}`}>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono font-bold text-base-text truncate">{item.partNumber || '-'}</span>
+                        <span className={isSkipped ? 'text-base-accent font-semibold text-[11px]' : 'text-base-green font-semibold text-[11px]'}>
+                          {isSkipped ? 'Skipped' : 'Ready'}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between gap-2 text-[11px] text-base-muted">
+                        <span className="truncate">{procInfo.processLabel} · {item.material || item.description || '-'}</span>
+                        <span className="font-mono tabular-nums font-bold text-base-accent shrink-0">
+                          {item.quantity * Math.max(1, unitMultiplier)} {item.unit || 'pcs'}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+
+            <table className="hidden sm:table w-full text-left border-collapse">
               <thead className="bg-base-surface2 border-b border-base-border text-[10px] font-condensed font-bold uppercase text-base-muted sticky top-0">
                 <tr>
                   <th className="p-2">Part No</th>
@@ -1360,16 +1424,16 @@ export function BomGenerateMpModal({
           </div>
         </div>
 
-        <div className="px-5 py-3.5 border-t border-base-border bg-base-surface2 flex items-center justify-between gap-2">
-          <span className="text-xs text-base-muted font-mono tabular-nums">
+        <div className="px-4 sm:px-5 py-3.5 border-t border-base-border bg-base-surface2 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 shrink-0">
+          <span className="text-xs text-base-muted font-mono tabular-nums text-center sm:text-left">
             {itemsToGenerate.length} part(s) ·{' '}
             {itemsToGenerate.reduce((acc, it) => acc + it.quantity * Math.max(1, unitMultiplier), 0)} total pcs
           </span>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center gap-2">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 border border-base-border text-base-text hover:bg-base-surface rounded-lg font-condensed font-bold text-xs uppercase cursor-pointer"
+              className="min-h-[44px] px-4 py-2 border border-base-border bg-base-surface text-base-text hover:bg-base-surface2 rounded-lg font-condensed font-bold text-xs uppercase cursor-pointer"
             >
               Cancel
             </button>
@@ -1377,9 +1441,9 @@ export function BomGenerateMpModal({
               type="button"
               onClick={onGenerate}
               disabled={itemsToGenerate.length === 0 || isGenerating}
-              className="px-4 py-2 bg-base-accent hover:bg-base-accent-hover disabled:opacity-50 text-white font-condensed font-bold text-xs uppercase tracking-wider rounded-lg flex items-center gap-1.5 cursor-pointer"
+              className="min-h-[44px] px-4 py-2 bg-base-accent hover:bg-base-accent2 disabled:opacity-50 text-base-accent-fg font-condensed font-bold text-xs uppercase tracking-wider rounded-lg flex items-center justify-center gap-1.5 cursor-pointer"
             >
-              <Sparkles className="h-3.5 w-3.5" />
+              <Sparkles className="h-4 w-4" />
               {isGenerating ? 'Generating...' : `Generate ${itemsToGenerate.length} Part(s)`}
             </button>
           </div>
@@ -1410,7 +1474,7 @@ export function BomDeleteConfirmModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-      <div className="bg-base-surface border border-base-border rounded-xl shadow-2xl w-full max-w-md p-6 space-y-4">
+      <div className="bg-base-surface border border-base-border rounded-xl shadow-2xl w-full max-w-md p-5 sm:p-6 space-y-4">
         <div className="flex items-center gap-3 text-base-red">
           <AlertTriangle className="h-5 w-5 shrink-0" />
           <h3 className="font-condensed font-extrabold text-base uppercase tracking-wider text-base-text">
@@ -1418,18 +1482,18 @@ export function BomDeleteConfirmModal({
           </h3>
         </div>
         <p className="text-xs text-base-muted leading-relaxed">{message}</p>
-        <div className="flex items-center justify-end gap-2 pt-2 border-t border-base-border">
+        <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2 pt-3 border-t border-base-border">
           <button
             type="button"
             onClick={onCancel}
-            className="px-4 py-2 border border-base-border text-base-muted hover:text-base-text rounded-lg text-xs font-condensed font-bold uppercase cursor-pointer"
+            className="w-full sm:w-auto min-h-[44px] px-4 py-2 border border-base-border text-base-muted hover:text-base-text rounded-lg text-xs font-condensed font-bold uppercase cursor-pointer"
           >
             Cancel
           </button>
           <button
             type="button"
             onClick={onConfirm}
-            className="px-4 py-2 bg-base-red hover:bg-base-red/85 text-white rounded-lg text-xs font-condensed font-bold uppercase cursor-pointer"
+            className="w-full sm:w-auto min-h-[44px] px-4 py-2 bg-base-red hover:bg-base-red/85 text-white rounded-lg text-xs font-condensed font-bold uppercase cursor-pointer"
           >
             {confirmLabel}
           </button>

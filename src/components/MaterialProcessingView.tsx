@@ -1010,12 +1010,12 @@ export default function MaterialProcessingView({
   return (
     <div className="space-y-5">
       {/* MODULE SUB-NAVIGATION & CONTEXTUAL ACTIONS BAR */}
-      <div className="bg-base-surface border border-base-border rounded-xl p-2 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-1 bg-base-surface2 border border-base-border p-1 rounded-xl">
+      <div className="bg-base-surface border border-base-border rounded-xl p-2 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+        <div className="flex flex-nowrap items-center gap-1 bg-base-surface2 border border-base-border p-1 rounded-xl overflow-x-auto scrollbar-none w-full lg:w-auto">
           <button
             type="button"
             onClick={() => setActiveSubTab('stages')}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-condensed font-bold uppercase tracking-wider transition-colors flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer ${
+            className={`px-3.5 py-2 sm:py-1.5 min-h-[38px] sm:min-h-0 rounded-lg text-xs font-condensed font-bold uppercase tracking-wider transition-colors flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer ${
               activeSubTab === 'stages'
                 ? 'bg-base-accent text-base-accent-fg'
                 : 'text-base-muted hover:text-base-text hover:bg-base-surface/60'
@@ -1028,7 +1028,7 @@ export default function MaterialProcessingView({
           <button
             type="button"
             onClick={() => setActiveSubTab('kiosk')}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-condensed font-bold uppercase tracking-wider transition-colors flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer ${
+            className={`px-3.5 py-2 sm:py-1.5 min-h-[38px] sm:min-h-0 rounded-lg text-xs font-condensed font-bold uppercase tracking-wider transition-colors flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer ${
               activeSubTab === 'kiosk'
                 ? 'bg-base-accent text-base-accent-fg'
                 : 'text-base-muted hover:text-base-text hover:bg-base-surface/60'
@@ -1041,7 +1041,7 @@ export default function MaterialProcessingView({
           <button
             type="button"
             onClick={() => setActiveSubTab('variance')}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-condensed font-bold uppercase tracking-wider transition-colors flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer ${
+            className={`px-3.5 py-2 sm:py-1.5 min-h-[38px] sm:min-h-0 rounded-lg text-xs font-condensed font-bold uppercase tracking-wider transition-colors flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer ${
               activeSubTab === 'variance'
                 ? 'bg-base-accent text-base-accent-fg'
                 : 'text-base-muted hover:text-base-text hover:bg-base-surface/60'
@@ -1053,36 +1053,36 @@ export default function MaterialProcessingView({
         </div>
 
         {activeSubTab === 'stages' && (
-          <div className="flex flex-wrap items-center gap-2 ml-auto">
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full lg:w-auto lg:ml-auto">
             {!isReadOnly && (
               <>
                 <button
                   type="button"
                   onClick={handleOpenAddModal}
-                  className="px-3.5 py-2 bg-base-accent hover:bg-base-accent/90 text-base-accent-fg font-condensed font-bold uppercase tracking-wider rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer text-xs whitespace-nowrap shrink-0"
+                  className="px-3.5 py-2 min-h-[40px] sm:min-h-0 bg-base-accent hover:bg-base-accent/90 text-base-accent-fg font-condensed font-bold uppercase tracking-wider rounded-lg transition-colors flex items-center justify-center gap-1.5 cursor-pointer text-xs whitespace-nowrap shrink-0"
                 >
                   <Plus className="h-3.5 w-3.5 stroke-[2.5]" /> Add Material
                 </button>
                 <button
                   type="button"
                   onClick={() => setPasteImportOpen(true)}
-                  className="px-3.5 py-2 bg-base-surface2 hover:bg-base-surface3 text-base-text font-condensed font-bold uppercase tracking-wider rounded-lg border border-base-border transition-colors flex items-center gap-1.5 cursor-pointer text-xs whitespace-nowrap shrink-0"
+                  className="px-3.5 py-2 min-h-[40px] sm:min-h-0 bg-base-surface2 hover:bg-base-surface3 text-base-text font-condensed font-bold uppercase tracking-wider rounded-lg border border-base-border transition-colors flex items-center justify-center gap-1.5 cursor-pointer text-xs whitespace-nowrap shrink-0"
                   title="Paste Cutting List from Excel or PDF"
                 >
-                  <Clipboard className="h-3.5 w-3.5 text-base-accent" /> Paste Cutting List
+                  <Clipboard className="h-3.5 w-3.5 text-base-accent" /> Paste List
                 </button>
                 {currentUser?.role === 'admin' && filteredProcessings.length > 0 && (
                   <button
                     type="button"
                     onClick={handleDeleteAll}
-                    className="px-3.5 py-2 bg-red-500/10 hover:bg-red-500/20 text-red-500 hover:text-red-400 font-condensed font-bold uppercase tracking-wider rounded-lg border border-red-500/30 transition-colors flex items-center gap-1.5 cursor-pointer text-xs whitespace-nowrap shrink-0"
+                    className="px-3.5 py-2 min-h-[40px] sm:min-h-0 bg-red-500/10 hover:bg-red-500/20 text-red-500 hover:text-red-400 font-condensed font-bold uppercase tracking-wider rounded-lg border border-red-500/30 transition-colors flex items-center justify-center gap-1.5 cursor-pointer text-xs whitespace-nowrap shrink-0"
                     title={selectedItemIds.length > 0 ? `Delete ${selectedItemIds.length} selected item(s)` : "Delete all material processing"}
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                     {selectedItemIds.length > 0
-                      ? `Delete Selected (${selectedItemIds.length})`
+                      ? `Delete (${selectedItemIds.length})`
                       : selectedProjectId
-                        ? 'Delete Project Items'
+                        ? 'Delete Project'
                         : `Delete All (${filteredProcessings.length})`}
                   </button>
                 )}
@@ -1091,7 +1091,7 @@ export default function MaterialProcessingView({
             <button
               type="button"
               onClick={handleExportExcel}
-              className="px-3.5 py-2 bg-base-surface2 hover:bg-base-surface3 text-base-text font-condensed font-bold uppercase tracking-wider rounded-lg border border-base-border transition-colors flex items-center gap-1.5 cursor-pointer text-xs whitespace-nowrap shrink-0"
+              className="px-3.5 py-2 min-h-[40px] sm:min-h-0 bg-base-surface2 hover:bg-base-surface3 text-base-text font-condensed font-bold uppercase tracking-wider rounded-lg border border-base-border transition-colors flex items-center justify-center gap-1.5 cursor-pointer text-xs whitespace-nowrap shrink-0"
             >
               <FileSpreadsheet className="h-3.5 w-3.5" /> Export Excel
             </button>
@@ -1121,67 +1121,69 @@ export default function MaterialProcessingView({
       {activeSubTab === 'stages' && (
         <>
           {/* KPI GRID */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
         {/* KPI 1 */}
-        <div className="p-4 bg-base-surface border border-base-border rounded-xl flex items-center justify-between">
-          <div>
-            <span className="text-xs text-base-muted font-condensed uppercase tracking-wider block">
-              Total Tracked Materials
+        <div className="p-3 sm:p-4 bg-base-surface border border-base-border rounded-xl flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <span className="text-[11px] sm:text-xs text-base-muted font-condensed uppercase tracking-wider block truncate">
+              Tracked Materials
             </span>
-            <span className="text-2xl font-bold font-sans text-base-text">
+            <span className="text-xl sm:text-2xl font-bold font-mono tabular-nums text-base-text">
               {kpis.total}
             </span>
           </div>
-          <div className="p-2.5 bg-base-surface2 rounded-lg text-base-accent">
-            <Layers className="h-5 w-5" />
+          <div className="p-2 sm:p-2.5 bg-base-surface2 rounded-lg text-base-accent shrink-0">
+            <Layers className="h-4 w-4 sm:h-5 sm:w-5" />
           </div>
         </div>
 
         {/* KPI 2 */}
-        <div className="p-4 bg-base-surface border border-base-border rounded-xl flex items-center justify-between">
-          <div>
-            <span className="text-xs text-base-muted font-condensed uppercase tracking-wider block">
-              In Progress Stages
+        <div className="p-3 sm:p-4 bg-base-surface border border-base-border rounded-xl flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <span className="text-[11px] sm:text-xs text-base-muted font-condensed uppercase tracking-wider block truncate">
+              In Progress
             </span>
-            <span className="text-2xl font-bold font-sans text-amber-500">
+            <span className="text-xl sm:text-2xl font-bold font-mono tabular-nums text-amber-500">
               {kpis.inProgress}
             </span>
           </div>
-          <div className="p-2.5 bg-amber-500/10 rounded-lg text-amber-500">
-            <Sliders className="h-5 w-5" />
+          <div className="p-2 sm:p-2.5 bg-amber-500/10 rounded-lg text-amber-500 shrink-0">
+            <Sliders className="h-4 w-4 sm:h-5 sm:w-5" />
           </div>
         </div>
 
         {/* KPI 3 */}
-        <div className="p-4 bg-base-surface border border-base-border rounded-xl flex items-center justify-between">
-          <div>
-            <span className="text-xs text-base-muted font-condensed uppercase tracking-wider block">
+        <div className="p-3 sm:p-4 bg-base-surface border border-base-border rounded-xl flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <span className="text-[11px] sm:text-xs text-base-muted font-condensed uppercase tracking-wider block truncate">
               Completed / Stocked
             </span>
-            <span className="text-2xl font-bold font-sans text-emerald-500 tabular-nums">
-              {kpis.completed}
-              <span className="text-xs font-mono text-base-muted font-normal ml-1.5">
-                ({kpis.stocked} Warehouse)
+            <div className="flex items-baseline flex-wrap gap-x-1.5">
+              <span className="text-xl sm:text-2xl font-bold font-mono tabular-nums text-emerald-500">
+                {kpis.completed}
               </span>
-            </span>
+              <span className="text-[11px] font-mono text-base-muted tabular-nums">
+                ({kpis.stocked} Whs)
+              </span>
+            </div>
           </div>
-          <div className="p-2.5 bg-emerald-500/10 rounded-lg text-emerald-500">
-            <CheckCircle className="h-5 w-5" />
+          <div className="p-2 sm:p-2.5 bg-emerald-500/10 rounded-lg text-emerald-500 shrink-0">
+            <CheckCircle className="h-4 w-4 sm:h-5 sm:w-5" />
           </div>
         </div>
 
         {/* KPI 4 */}
-        <div className="p-4 bg-base-surface border border-base-border rounded-xl flex items-center justify-between">
-          <div>
-            <span className="text-xs text-base-muted font-condensed uppercase tracking-wider block">
-              Average Progress
+        <div className="p-3 sm:p-4 bg-base-surface border border-base-border rounded-xl flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <span className="text-[11px] sm:text-xs text-base-muted font-condensed uppercase tracking-wider block truncate">
+              Avg Progress
             </span>
-            <span className="text-2xl font-bold font-sans text-base-accent tabular-nums">
+            <span className="text-xl sm:text-2xl font-bold font-mono tabular-nums text-base-accent">
               {kpis.avgProgress}%
             </span>
           </div>
-          <div className="p-2.5 bg-base-accent/10 rounded-lg text-base-accent">
-            <span className="text-xl font-black font-sans leading-none">%</span>
+          <div className="p-2 sm:p-2.5 bg-base-accent/10 rounded-lg text-base-accent shrink-0">
+            <span className="text-lg sm:text-xl font-black font-sans leading-none">%</span>
           </div>
         </div>
       </div>
@@ -1238,9 +1240,9 @@ export default function MaterialProcessingView({
           <div className="flex items-center gap-2 shrink-0">
             <button
               onClick={() => setShowCopyBomModal(true)}
-              className="px-3 py-1.5 bg-base-accent hover:bg-base-accent/80 text-black text-xs font-bold font-sans uppercase rounded-lg shadow transition duration-200 cursor-pointer"
+              className="px-3.5 py-2 min-h-[40px] bg-base-accent hover:bg-base-accent/90 text-base-accent-fg text-xs font-condensed font-bold uppercase rounded-lg shadow transition duration-200 cursor-pointer whitespace-nowrap"
             >
-              View & Copy
+              View &amp; Copy
             </button>
             <button
               onClick={() => setDismissedProjects(prev => ({ ...prev, [selectedProjectId]: true }))}
@@ -1254,12 +1256,9 @@ export default function MaterialProcessingView({
       )}
 
       {/* FILTER & TABS SECTION */}
-      <div className="bg-base-surface border border-base-border rounded-xl p-4 space-y-4">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-base-text font-bold font-sans text-sm uppercase tracking-wider mr-2">
-              Active Trackings
-            </span>
+      <div className="bg-base-surface border border-base-border rounded-xl p-3.5 sm:p-4 space-y-3">
+        <div className="flex flex-col gap-3">
+          <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none flex-nowrap pb-0.5">
             {(
               [
                 { id: 'all', label: 'All' },
@@ -1273,9 +1272,9 @@ export default function MaterialProcessingView({
                 key={tab.id}
                 type="button"
                 onClick={() => setStatusFilter(tab.id)}
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-condensed font-bold uppercase tracking-wider border transition cursor-pointer ${
+                className={`px-3 py-1.5 min-h-[36px] sm:min-h-0 rounded-lg text-xs font-condensed font-bold uppercase tracking-wider border transition cursor-pointer whitespace-nowrap shrink-0 ${
                   statusFilter === tab.id
-                    ? 'bg-base-accent text-white border-base-accent'
+                    ? 'bg-base-accent text-base-accent-fg border-base-accent'
                     : 'bg-base-surface2 text-base-muted border-base-border hover:text-base-text'
                 }`}
               >
@@ -1284,35 +1283,35 @@ export default function MaterialProcessingView({
             ))}
           </div>
 
-          {/* Search, Target Month and Project Filters */}
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="relative flex-1 min-w-[180px]">
-              <Search className="absolute left-3 top-2.5 h-4 w-4 text-base-muted" />
+          {/* Search, Target Month, Sub-Assy and Project Filters */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:flex lg:flex-wrap items-center gap-2.5">
+            <div className="relative sm:col-span-2 lg:flex-1 lg:min-w-[200px]">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-base-muted pointer-events-none" />
               <input
                 type="text"
-                placeholder="Search material or drawing..."
+                placeholder="Search material, PN, or drawing..."
                 value={searchQuery}
                 onChange={e => setSearchQuery(e.target.value)}
-                className="w-full pl-9 pr-4 py-2 bg-base-surface2 border border-base-border text-base-text text-sm rounded-lg focus:outline-none focus:ring-1 focus:ring-base-accent"
+                className="w-full min-h-[40px] pl-9 pr-4 py-2 bg-base-surface2 border border-base-border text-base-text text-xs sm:text-sm rounded-lg focus:outline-none focus:ring-1 focus:ring-base-accent"
               />
             </div>
 
             {/* Compact Project Search Dropdown */}
-            <div className="flex items-center gap-1.5 bg-base-surface2 border border-base-border rounded-lg px-2.5 py-1 text-sm text-base-text font-condensed">
-              <Folder className="h-4 w-4 text-base-muted" />
+            <div className="flex items-center gap-1.5 bg-base-surface2 border border-base-border rounded-lg px-2.5 py-1 min-h-[40px] text-sm text-base-text font-condensed w-full lg:w-auto">
+              <Folder className="h-4 w-4 text-base-muted shrink-0" />
               <ProjectSearchSelector
                 projects={filteredProjectsForDropdown}
                 selectedId={selectedProjectId}
                 onChange={setSelectedProjectId}
                 placeholder="All Projects (Global View)"
                 showAllProjectsOption={true}
-                className="w-48 sm:w-64"
+                className="w-full lg:w-56"
               />
             </div>
 
             {/* Target Month Selector */}
-            <div className="flex items-center gap-1.5 bg-base-surface2 border border-base-border rounded-lg px-3 py-1.5 text-sm text-base-text font-condensed">
-              <Calendar className="h-4 w-4 text-base-muted" />
+            <div className="flex items-center gap-1.5 bg-base-surface2 border border-base-border rounded-lg px-3 py-1.5 min-h-[40px] text-xs sm:text-sm text-base-text font-condensed w-full lg:w-auto">
+              <Calendar className="h-4 w-4 text-base-muted shrink-0" />
               <select
                 value={selectedMonthFilter}
                 onChange={e => {
@@ -1333,7 +1332,7 @@ export default function MaterialProcessingView({
                     }
                   }
                 }}
-                className="bg-transparent border-none text-base-text focus:outline-none cursor-pointer pr-1"
+                className="w-full bg-transparent border-none text-base-text focus:outline-none cursor-pointer pr-1"
               >
                 <option value="" className="bg-base-surface text-base-text">All Months</option>
                 {uniqueTargetMonths.map(m => {
@@ -1353,12 +1352,12 @@ export default function MaterialProcessingView({
             </div>
 
             {/* Sub-Assembly Filter Dropdown */}
-            <div className="flex items-center gap-1.5 bg-base-surface2 border border-base-border rounded-lg px-2.5 py-1 text-sm text-base-text font-condensed">
-              <Layers className="h-4 w-4 text-base-accent" />
+            <div className="flex items-center gap-1.5 bg-base-surface2 border border-base-border rounded-lg px-2.5 py-1.5 min-h-[40px] text-xs sm:text-sm text-base-text font-condensed w-full lg:w-auto">
+              <Layers className="h-4 w-4 text-base-accent shrink-0" />
               <select
                 value={selectedSubAssyFilter}
                 onChange={e => setSelectedSubAssyFilter(e.target.value)}
-                className="bg-transparent border-none text-base-text focus:outline-none cursor-pointer pr-1 text-xs font-bold uppercase max-w-[150px] sm:max-w-[200px] truncate"
+                className="w-full bg-transparent border-none text-base-text focus:outline-none cursor-pointer pr-1 text-xs font-bold uppercase lg:max-w-[180px] truncate"
               >
                 <option value="" className="bg-base-surface text-base-text">All Sub-Assemblies</option>
                 {availableSubAssemblies.map(subName => (
@@ -1371,8 +1370,9 @@ export default function MaterialProcessingView({
 
             {/* Group by Sub-Assy Toggle */}
             <button
+              type="button"
               onClick={() => setGroupBySubAssy(prev => !prev)}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-condensed font-bold uppercase transition cursor-pointer ${
+              className={`w-full lg:w-auto min-h-[40px] flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-condensed font-bold uppercase transition cursor-pointer whitespace-nowrap shrink-0 ${
                 groupBySubAssy
                   ? 'bg-base-accent/20 border-base-accent text-base-accent shadow-sm'
                   : 'bg-base-surface2 border-base-border text-base-muted hover:text-base-text'
@@ -1609,7 +1609,11 @@ export default function MaterialProcessingView({
             };
 
             if (!groupBySubAssy) {
-              return filteredProcessings.map(renderCard);
+              return (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  {filteredProcessings.map(renderCard)}
+                </div>
+              );
             }
 
             return Object.entries(groupedProcessings).map(([subAssyName, subItems]) => {
@@ -1622,21 +1626,21 @@ export default function MaterialProcessingView({
                   <button
                     type="button"
                     onClick={() => toggleCollapseSubAssy(subAssyName)}
-                    className="w-full flex flex-wrap items-center justify-between gap-2 px-3.5 py-3 rounded-xl bg-base-surface2 border border-base-border text-left cursor-pointer"
+                    className="w-full min-h-[44px] flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-base-surface2 border border-base-border text-left cursor-pointer"
                   >
                     <span className="flex items-center gap-2 font-condensed font-extrabold uppercase text-xs text-base-accent">
                       {isCollapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-                      <span>SUB-ASSY: {subAssyName}</span>
-                      <span className="px-2 py-0.5 rounded-md bg-base-surface border border-base-border text-[10px] font-mono text-base-text">
+                      <span>Sub-Assy: {subAssyName}</span>
+                      <span className="px-1.5 py-0.5 rounded bg-base-surface border border-base-border text-[10px] font-mono tabular-nums text-base-text">
                         {subItems.length}
                       </span>
                     </span>
-                    <span className="text-[11px] font-mono text-base-muted">
+                    <span className="text-[11px] font-mono tabular-nums text-base-muted">
                       {totalQty} pcs{totalMass > 0 ? ` · ${totalMass.toFixed(1)} kg` : ''}
                     </span>
                   </button>
                   {!isCollapsed && (
-                    <div className="space-y-2.5">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                       {subItems.map(renderCard)}
                     </div>
                   )}
@@ -1981,24 +1985,26 @@ export default function MaterialProcessingView({
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
           <div className="w-full max-w-lg bg-base-surface border border-base-border rounded-xl shadow-xl overflow-hidden flex flex-col max-h-[90vh]">
             {/* Modal Header */}
-            <div className="flex items-center justify-between px-6 py-4 border-b border-base-border bg-base-surface2">
-              <h2 className="text-lg font-bold font-sans text-base-text flex items-center gap-2">
+            <div className="flex items-center justify-between px-4 sm:px-6 py-3.5 border-b border-base-border bg-base-surface2 shrink-0">
+              <h2 className="text-base sm:text-lg font-bold font-sans text-base-text flex items-center gap-2">
                 <Plus className="h-5 w-5 text-base-accent" />
                 Track Material Processing
               </h2>
               <button
+                type="button"
                 onClick={() => setIsAddModalOpen(false)}
-                className="p-1 hover:bg-base-surface3 rounded-lg transition text-base-muted hover:text-base-text"
+                className="min-h-[40px] min-w-[40px] flex items-center justify-center hover:bg-base-surface3 rounded-lg transition text-base-muted hover:text-base-text cursor-pointer"
+                aria-label="Close modal"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
 
             {/* Modal Body */}
-            <form onSubmit={handleSubmitAdd} className="p-6 space-y-4 overflow-y-auto flex-1">
-              <div className="grid grid-cols-2 gap-4">
+            <form onSubmit={handleSubmitAdd} className="p-4 sm:p-6 space-y-4 overflow-y-auto flex-1">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4">
                 {/* Project selector */}
-                <div className="col-span-2 space-y-1">
+                <div className="sm:col-span-2 space-y-1">
                   <label className="text-xs text-base-muted font-condensed font-bold uppercase tracking-wider">
                     Project *
                   </label>
@@ -2013,7 +2019,7 @@ export default function MaterialProcessingView({
                 </div>
 
                 {/* Assembly Link */}
-                <div className="col-span-2 space-y-1">
+                <div className="sm:col-span-2 space-y-1">
                   <label className="text-xs text-base-muted font-condensed font-bold uppercase tracking-wider">
                     Assembly Link (Optional)
                   </label>
@@ -2032,7 +2038,7 @@ export default function MaterialProcessingView({
                 </div>
 
                 {/* Part Description / Name */}
-                <div className="col-span-2 space-y-1">
+                <div className="sm:col-span-2 space-y-1">
                   <div className="flex items-center justify-between">
                     <label className="text-xs text-base-muted font-condensed font-bold uppercase tracking-wider">
                       Part Description / Name *
@@ -2147,11 +2153,11 @@ export default function MaterialProcessingView({
                 </div>
 
                 {/* Cutting List drawing fields */}
-                <div className="col-span-2 space-y-3 border-t border-base-border pt-3 mt-1">
+                <div className="sm:col-span-2 space-y-3 border-t border-base-border pt-3 mt-1">
                   <span className="text-xs font-condensed font-bold uppercase tracking-wider text-base-accent block">
                     Cutting List Properties
                   </span>
-                  <div className="grid grid-cols-2 gap-3 bg-base-surface2 p-3 rounded-lg border border-base-border">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-base-surface2 p-3 rounded-lg border border-base-border">
                     <div className="space-y-1">
                       <label className="text-[10px] text-base-muted font-condensed font-bold uppercase tracking-wider">
                         Length (mm)
@@ -2211,7 +2217,7 @@ export default function MaterialProcessingView({
                 </div>
 
                 {/* Warehouse Raw Material & Stock Destination */}
-                <div className="col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-3 border-t border-base-border pt-3 mt-1">
+                <div className="sm:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-3 border-t border-base-border pt-3 mt-1">
                   <div className="space-y-1">
                     <label className="text-xs text-base-muted font-condensed font-bold uppercase tracking-wider block">
                       Linked Raw Material (Auto-Deduct on Start)
@@ -2246,11 +2252,11 @@ export default function MaterialProcessingView({
                 </div>
 
                 {/* Active Stages Checkboxes */}
-                <div className="col-span-2 space-y-2 border-t border-base-border pt-3 mt-1">
+                <div className="sm:col-span-2 space-y-2 border-t border-base-border pt-3 mt-1">
                   <label className="text-xs text-base-muted font-condensed font-bold uppercase tracking-wider block">
                     Active Shop-Floor Stages *
                   </label>
-                  <div className="grid grid-cols-2 gap-3 bg-base-surface2 p-3 rounded-lg border border-base-border">
+                  <div className="grid grid-cols-2 gap-2.5 bg-base-surface2 p-3 rounded-lg border border-base-border">
                     {stageKeys.map(key => {
                       const info = getStageDisplay(key);
                       const isChecked = formActiveStages.includes(key);
@@ -2288,9 +2294,9 @@ export default function MaterialProcessingView({
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 bg-base-accent hover:bg-base-accent/80 text-black font-condensed font-bold uppercase text-xs rounded-lg shadow cursor-pointer transition"
+                  className="px-5 py-2.5 sm:py-2 min-h-[42px] sm:min-h-0 bg-base-accent hover:bg-base-accent/90 text-base-accent-fg font-condensed font-bold uppercase text-xs rounded-lg shadow cursor-pointer transition"
                 >
-                  Confirm & Track
+                  Confirm &amp; Track
                 </button>
               </div>
             </form>
@@ -2301,23 +2307,25 @@ export default function MaterialProcessingView({
       {/* ================= STAGE UPDATE MODAL ================= */}
       {updatingStageInfo && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-          <div className="w-full max-w-md bg-base-surface border border-base-border rounded-xl shadow-xl overflow-hidden flex flex-col">
+          <div className="w-full max-w-md max-h-[90vh] bg-base-surface border border-base-border rounded-xl shadow-xl overflow-hidden flex flex-col">
             {/* Header */}
-            <div className="flex items-center justify-between px-6 py-4 border-b border-base-border bg-base-surface2">
+            <div className="flex items-center justify-between px-4 sm:px-6 py-3.5 border-b border-base-border bg-base-surface2 shrink-0">
               <h2 className="text-base font-bold font-sans text-base-text flex items-center gap-2">
                 <span>{getStageDisplay(updatingStageInfo.stageKey).icon}</span>
                 Update {getStageDisplay(updatingStageInfo.stageKey).label} Stage
               </h2>
               <button
+                type="button"
                 onClick={() => setUpdatingStageInfo(null)}
-                className="p-1 hover:bg-base-surface3 rounded-lg transition text-base-muted hover:text-base-text"
+                className="min-h-[40px] min-w-[40px] flex items-center justify-center hover:bg-base-surface3 rounded-lg transition text-base-muted hover:text-base-text cursor-pointer"
+                aria-label="Close stage modal"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
 
             {/* Form */}
-            <form onSubmit={handleSubmitStageUpdate} className="p-6 space-y-4">
+            <form onSubmit={handleSubmitStageUpdate} className="p-4 sm:p-6 space-y-4 overflow-y-auto flex-1">
               <div className="text-xs text-base-muted bg-base-surface2 border border-base-border rounded-lg p-2.5">
                 <span className="font-bold uppercase font-condensed tracking-wider text-base-accent block">
                   Material Details
@@ -2373,7 +2381,7 @@ export default function MaterialProcessingView({
               )}
 
               {/* Dates Row */}
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1">
                   <label className="text-xs text-base-muted font-condensed font-bold uppercase tracking-wider flex items-center gap-1">
                     <Calendar className="h-3 w-3" /> Start Date

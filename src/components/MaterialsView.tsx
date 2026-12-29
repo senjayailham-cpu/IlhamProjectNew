@@ -776,14 +776,14 @@ export default function MaterialsView({
     stockHealthFilter !== 'all';
 
   return (
-    <div className="space-y-5 max-w-7xl mx-auto px-4 md:px-0">
+    <div className="space-y-4 sm:space-y-5 max-w-7xl mx-auto">
       {/* WORKSPACE SUB-NAVIGATION & CONTEXT */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-base-border pb-3.5">
-        <div className="inline-flex bg-base-surface2 border border-base-border p-1 rounded-xl self-start overflow-x-auto max-w-full">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5 border-b border-base-border pb-3">
+        <div className="flex flex-nowrap bg-base-surface2 border border-base-border p-1 rounded-xl overflow-x-auto scrollbar-none w-full sm:w-auto self-start">
           <button
             type="button"
             onClick={() => setActiveTab('stock')}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-condensed font-bold uppercase tracking-wider transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+            className={`px-3.5 py-2 sm:py-1.5 min-h-[38px] sm:min-h-0 rounded-lg text-xs font-condensed font-bold uppercase tracking-wider transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               activeTab === 'stock'
                 ? 'bg-base-accent text-white shadow-2xs'
                 : 'text-base-muted hover:text-base-text'
@@ -794,7 +794,7 @@ export default function MaterialsView({
           <button
             type="button"
             onClick={() => setActiveTab('requests')}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-condensed font-bold uppercase tracking-wider transition-colors whitespace-nowrap shrink-0 cursor-pointer flex items-center gap-1.5 ${
+            className={`px-3.5 py-2 sm:py-1.5 min-h-[38px] sm:min-h-0 rounded-lg text-xs font-condensed font-bold uppercase tracking-wider transition-colors whitespace-nowrap shrink-0 cursor-pointer flex items-center gap-1.5 ${
               activeTab === 'requests'
                 ? 'bg-base-accent text-white shadow-2xs'
                 : 'text-base-muted hover:text-base-text'
@@ -816,7 +816,7 @@ export default function MaterialsView({
           <button
             type="button"
             onClick={() => setActiveTab('logs')}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-condensed font-bold uppercase tracking-wider transition-colors whitespace-nowrap shrink-0 cursor-pointer flex items-center gap-1.5 ${
+            className={`px-3.5 py-2 sm:py-1.5 min-h-[38px] sm:min-h-0 rounded-lg text-xs font-condensed font-bold uppercase tracking-wider transition-colors whitespace-nowrap shrink-0 cursor-pointer flex items-center gap-1.5 ${
               activeTab === 'logs'
                 ? 'bg-base-accent text-white shadow-2xs'
                 : 'text-base-muted hover:text-base-text'
@@ -835,7 +835,7 @@ export default function MaterialsView({
           </button>
         </div>
 
-        <p className="text-xs text-base-muted">
+        <p className="text-xs text-base-muted hidden md:block">
           Tracks BOM raw materials and auto-stocked processed parts from completed fabrication runs.
         </p>
       </div>
@@ -844,7 +844,7 @@ export default function MaterialsView({
       {activeTab === 'stock' && (
         <div className="space-y-5">
           {/* INTERACTIVE KPI SUMMARY CARDS */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
             <button
               type="button"
               onClick={() => {
@@ -1108,90 +1108,92 @@ export default function MaterialsView({
           )}
 
           {/* STOCK FILTER & ACTION BAR */}
-          <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 bg-base-surface border border-base-border p-3.5 rounded-xl">
-            <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 bg-base-surface border border-base-border p-3 sm:p-3.5 rounded-xl">
+            <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2">
               <div className="relative w-full sm:w-64">
-                <Search className="absolute left-3 top-2.5 h-4 w-4 text-base-muted pointer-events-none" />
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-base-muted pointer-events-none" />
                 <input
                   type="text"
                   placeholder="Search name, part no, project, rack..."
                   value={stockSearch}
                   onChange={(e) => setStockSearch(e.target.value)}
-                  className="w-full bg-base-surface2 border border-base-border rounded-lg pl-9 pr-3 py-2 text-xs focus:border-base-accent outline-none font-medium text-base-text"
+                  className="w-full min-h-[40px] bg-base-surface2 border border-base-border rounded-lg pl-9 pr-3 py-2 text-xs focus:border-base-accent outline-none font-medium text-base-text"
                 />
               </div>
 
-              <div className="inline-flex bg-base-surface2 border border-base-border rounded-lg p-0.5 text-[11px] font-condensed font-bold uppercase tabular-nums shrink-0">
+              <div className="flex items-center gap-2 overflow-x-auto scrollbar-none flex-nowrap pb-0.5 sm:pb-0">
+                <div className="inline-flex bg-base-surface2 border border-base-border rounded-lg p-0.5 text-[11px] font-condensed font-bold uppercase tabular-nums shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setStockTypeFilter('all')}
+                    className={`px-2.5 py-1.5 min-h-[34px] sm:min-h-0 rounded-md transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                      stockTypeFilter === 'all'
+                        ? 'bg-base-accent text-white'
+                        : 'text-base-muted hover:text-base-text'
+                    }`}
+                  >
+                    All ({stockSummary.total})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setStockTypeFilter('raw_material')}
+                    className={`px-2.5 py-1.5 min-h-[34px] sm:min-h-0 rounded-md transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                      stockTypeFilter === 'raw_material'
+                        ? 'bg-base-accent text-white'
+                        : 'text-base-muted hover:text-base-text'
+                    }`}
+                  >
+                    Raw ({stockSummary.rawCount})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setStockTypeFilter('processed_part')}
+                    className={`px-2.5 py-1.5 min-h-[34px] sm:min-h-0 rounded-md transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                      stockTypeFilter === 'processed_part'
+                        ? 'bg-emerald-600 text-white'
+                        : 'text-base-muted hover:text-base-text'
+                    }`}
+                  >
+                    Processed ({stockSummary.processedCount})
+                  </button>
+                </div>
+
                 <button
                   type="button"
-                  onClick={() => setStockTypeFilter('all')}
-                  className={`px-2.5 py-1.5 rounded-md transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                    stockTypeFilter === 'all'
-                      ? 'bg-base-accent text-white'
-                      : 'text-base-muted hover:text-base-text'
+                  onClick={() =>
+                    setStockHealthFilter((prev) =>
+                      prev === 'shortage' ? 'all' : 'shortage'
+                    )
+                  }
+                  className={`px-3 py-1.5 min-h-[36px] sm:min-h-0 rounded-lg text-[11px] font-condensed font-bold uppercase tabular-nums border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                    stockHealthFilter === 'shortage' ||
+                    stockHealthFilter === 'out' ||
+                    stockHealthFilter === 'low'
+                      ? 'bg-red-600 text-white border-red-600'
+                      : 'bg-base-surface2 border-base-border text-base-muted hover:text-base-text'
                   }`}
                 >
-                  All ({stockSummary.total})
+                  Low / Out ({stockSummary.low + stockSummary.out})
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setStockTypeFilter('raw_material')}
-                  className={`px-2.5 py-1.5 rounded-md transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                    stockTypeFilter === 'raw_material'
-                      ? 'bg-base-accent text-white'
-                      : 'text-base-muted hover:text-base-text'
-                  }`}
-                >
-                  Raw ({stockSummary.rawCount})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setStockTypeFilter('processed_part')}
-                  className={`px-2.5 py-1.5 rounded-md transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                    stockTypeFilter === 'processed_part'
-                      ? 'bg-emerald-600 text-white'
-                      : 'text-base-muted hover:text-base-text'
-                  }`}
-                >
-                  Processed ({stockSummary.processedCount})
-                </button>
+
+                {hasStockFilter && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStockSearch('');
+                      setStockTypeFilter('all');
+                      setStockHealthFilter('all');
+                    }}
+                    className="text-xs font-semibold text-base-accent hover:underline cursor-pointer whitespace-nowrap shrink-0 px-1"
+                  >
+                    Reset
+                  </button>
+                )}
               </div>
-
-              <button
-                type="button"
-                onClick={() =>
-                  setStockHealthFilter((prev) =>
-                    prev === 'shortage' ? 'all' : 'shortage'
-                  )
-                }
-                className={`px-3 py-1.5 rounded-lg text-[11px] font-condensed font-bold uppercase tabular-nums border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                  stockHealthFilter === 'shortage' ||
-                  stockHealthFilter === 'out' ||
-                  stockHealthFilter === 'low'
-                    ? 'bg-red-600 text-white border-red-600'
-                    : 'bg-base-surface2 border-base-border text-base-muted hover:text-base-text'
-                }`}
-              >
-                Low / Out ({stockSummary.low + stockSummary.out})
-              </button>
-
-              {hasStockFilter && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setStockSearch('');
-                    setStockTypeFilter('all');
-                    setStockHealthFilter('all');
-                  }}
-                  className="text-xs font-semibold text-base-accent hover:underline cursor-pointer whitespace-nowrap shrink-0"
-                >
-                  Reset
-                </button>
-              )}
             </div>
 
             <div className="flex flex-wrap items-center justify-between xl:justify-end gap-2">
-              <span className="text-[11px] font-mono tabular-nums text-base-muted mr-1 whitespace-nowrap">
+              <span className="text-[11px] font-mono tabular-nums text-base-muted mr-1 whitespace-nowrap w-full sm:w-auto">
                 Showing {filteredMaterials.length} of {stockSummary.total}
               </span>
 
@@ -1206,7 +1208,7 @@ export default function MaterialsView({
               <button
                 type="button"
                 onClick={handleDownloadTemplate}
-                className="px-3 py-2 bg-base-surface2 border border-base-border text-base-text hover:bg-base-surface3 rounded-lg text-xs font-condensed font-bold uppercase tracking-wide flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                className="flex-1 sm:flex-none min-h-[40px] sm:min-h-0 px-3 py-2 bg-base-surface2 border border-base-border text-base-text hover:bg-base-surface3 rounded-lg text-xs font-condensed font-bold uppercase tracking-wide flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
                 <Download className="h-3.5 w-3.5" />
                 <span>Template</span>
@@ -1217,7 +1219,7 @@ export default function MaterialsView({
                   <button
                     type="button"
                     onClick={triggerExcelUpload}
-                    className="px-3 py-2 bg-base-surface2 border border-base-border text-base-text hover:bg-base-surface3 rounded-lg text-xs font-condensed font-bold uppercase tracking-wide flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                    className="flex-1 sm:flex-none min-h-[40px] sm:min-h-0 px-3 py-2 bg-base-surface2 border border-base-border text-base-text hover:bg-base-surface3 rounded-lg text-xs font-condensed font-bold uppercase tracking-wide flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
                   >
                     <Upload className="h-3.5 w-3.5" />
                     <span>Import</span>
@@ -1226,7 +1228,7 @@ export default function MaterialsView({
                   <button
                     type="button"
                     onClick={() => setIsAddingMaterial(true)}
-                    className="px-3.5 py-2 bg-base-accent text-white hover:bg-base-accent/90 rounded-lg text-xs font-condensed font-bold uppercase tracking-wide flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                    className="w-full sm:w-auto min-h-[40px] sm:min-h-0 px-3.5 py-2 bg-base-accent text-white hover:bg-base-accent/90 rounded-lg text-xs font-condensed font-bold uppercase tracking-wide flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
                   >
                     <Plus className="h-4 w-4" />
                     <span>Add Material</span>
@@ -1364,7 +1366,7 @@ export default function MaterialsView({
                                 ],
                               })
                             }
-                            className="px-2 py-1 rounded-md bg-base-accent/10 text-base-accent hover:bg-base-accent hover:text-white text-[11px] font-condensed font-bold uppercase cursor-pointer"
+                            className="min-h-[38px] px-2.5 py-1.5 rounded-lg bg-base-accent/10 text-base-accent hover:bg-base-accent hover:text-white text-xs font-condensed font-bold uppercase cursor-pointer"
                           >
                             Order
                           </button>
@@ -1379,8 +1381,9 @@ export default function MaterialsView({
                                 () => onDeleteMaterial(m.id)
                               )
                             }
-                            className="p-1.5 text-base-muted hover:text-red-500 rounded-md hover:bg-red-500/10 cursor-pointer"
+                            className="min-h-[38px] min-w-[38px] flex items-center justify-center text-base-muted hover:text-red-500 rounded-lg hover:bg-red-500/10 cursor-pointer"
                             title="Delete Item"
+                            aria-label={`Delete ${m.name}`}
                           >
                             <Trash2 className="h-4 w-4" />
                           </button>
@@ -1388,12 +1391,12 @@ export default function MaterialsView({
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-2.5 bg-base-surface2/70 p-2.5 rounded-lg border border-base-border">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-base-surface2/70 p-3 rounded-lg border border-base-border">
                       <div>
-                        <span className="text-[11px] font-condensed font-bold uppercase tracking-wider text-base-muted block mb-1">
+                        <span className="text-[11px] font-condensed font-bold uppercase tracking-wider text-base-muted block mb-1.5">
                           Current Stock ({m.unit})
                         </span>
-                        <div className="flex items-center gap-1">
+                        <div className="flex items-center gap-1.5">
                           <button
                             type="button"
                             onClick={() =>
@@ -1402,7 +1405,7 @@ export default function MaterialsView({
                                 Math.max(0, m.currentStock - 1)
                               )
                             }
-                            className="w-8 h-8 rounded-md bg-base-surface border border-base-border text-base-text font-bold hover:bg-base-surface3 cursor-pointer shrink-0"
+                            className="w-10 h-10 rounded-lg bg-base-surface border border-base-border text-base-text text-base font-bold hover:bg-base-surface3 cursor-pointer shrink-0"
                             aria-label="Decrease stock"
                           >
                             −
@@ -1417,7 +1420,7 @@ export default function MaterialsView({
                                 e.target.value
                               )
                             }
-                            className={`w-full h-8 text-center bg-base-surface border border-base-border rounded-md font-mono font-bold tabular-nums text-xs outline-none focus:border-base-accent ${
+                            className={`w-full h-10 text-center bg-base-surface border border-base-border rounded-lg font-mono font-bold tabular-nums text-sm outline-none focus:border-base-accent ${
                               health === 'out'
                                 ? 'text-red-500'
                                 : health === 'low'
@@ -1433,7 +1436,7 @@ export default function MaterialsView({
                                 m.currentStock + 1
                               )
                             }
-                            className="w-8 h-8 rounded-md bg-base-surface border border-base-border text-base-text font-bold hover:bg-base-surface3 cursor-pointer shrink-0"
+                            className="w-10 h-10 rounded-lg bg-base-surface border border-base-border text-base-text text-base font-bold hover:bg-base-surface3 cursor-pointer shrink-0"
                             aria-label="Increase stock"
                           >
                             +
@@ -1442,10 +1445,10 @@ export default function MaterialsView({
                       </div>
 
                       <div>
-                        <span className="text-[11px] font-condensed font-bold uppercase tracking-wider text-base-muted block mb-1">
+                        <span className="text-[11px] font-condensed font-bold uppercase tracking-wider text-base-muted block mb-1.5">
                           Min &amp; Location
                         </span>
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex items-center gap-2">
                           <input
                             type="number"
                             min="0"
@@ -1453,8 +1456,9 @@ export default function MaterialsView({
                             onChange={(e) =>
                               handleMobileFieldChange('minStock', e.target.value)
                             }
-                            className="w-16 h-8 px-2 text-center bg-base-surface border border-base-border rounded-md font-mono tabular-nums text-xs text-base-muted outline-none focus:border-base-accent"
+                            className="w-20 h-10 px-2.5 text-center bg-base-surface border border-base-border rounded-lg font-mono tabular-nums text-sm text-base-muted outline-none focus:border-base-accent shrink-0"
                             title="Min Stock"
+                            aria-label="Minimum stock"
                           />
                           <input
                             type="text"
@@ -1462,8 +1466,9 @@ export default function MaterialsView({
                             onChange={(e) =>
                               handleMobileFieldChange('location', e.target.value)
                             }
-                            placeholder="Location..."
-                            className="flex-1 min-w-0 h-8 px-2 bg-base-surface border border-base-border rounded-md text-xs text-base-text outline-none focus:border-base-accent"
+                            placeholder="Rack / location..."
+                            className="flex-1 min-w-0 h-10 px-3 bg-base-surface border border-base-border rounded-lg text-sm text-base-text outline-none focus:border-base-accent"
+                            aria-label="Rack location"
                           />
                         </div>
                       </div>
