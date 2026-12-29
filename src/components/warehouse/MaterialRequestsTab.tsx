@@ -12,6 +12,7 @@ import {
   MaterialRequest,
   Project,
 } from '../../types';
+import { LoadOlderBar } from '../common/LoadOlderBar';
 
 interface MaterialRequestsTabProps {
   requests: MaterialRequest[];
@@ -26,6 +27,10 @@ interface MaterialRequestsTabProps {
   onProjectFilterChange: (val: string) => void;
   mrSearch: string;
   onMrSearchChange: (val: string) => void;
+  mrDateFrom?: string;
+  mrDateTo?: string;
+  onApplyDateRange?: (from: string, to: string) => void;
+  onClearDateRange?: () => void;
   onOpenNewRequest: () => void;
   rejectingMrId: string | null;
   onSetRejectingMrId: (id: string | null) => void;
@@ -50,6 +55,10 @@ export const MaterialRequestsTab: React.FC<MaterialRequestsTabProps> = ({
   onProjectFilterChange,
   mrSearch,
   onMrSearchChange,
+  mrDateFrom = '',
+  mrDateTo = '',
+  onApplyDateRange,
+  onClearDateRange,
   onOpenNewRequest,
   rejectingMrId,
   onSetRejectingMrId,
@@ -61,7 +70,10 @@ export const MaterialRequestsTab: React.FC<MaterialRequestsTabProps> = ({
   onDeleteRequest,
 }) => {
   const hasActiveFilters =
-    mrStatusFilter !== 'All' || mrProjectFilter !== 'All' || mrSearch.trim() !== '';
+    mrStatusFilter !== 'All' ||
+    mrProjectFilter !== 'All' ||
+    mrSearch.trim() !== '' ||
+    Boolean(mrDateFrom || mrDateTo);
 
   return (
     <div className="space-y-4">
@@ -154,6 +166,7 @@ export const MaterialRequestsTab: React.FC<MaterialRequestsTabProps> = ({
                 onStatusFilterChange('All');
                 onProjectFilterChange('All');
                 onMrSearchChange('');
+                onClearDateRange?.();
               }}
               className="sm:col-span-2 lg:col-span-1 justify-self-start text-xs font-semibold text-base-accent hover:underline cursor-pointer whitespace-nowrap"
             >
@@ -461,6 +474,14 @@ export const MaterialRequestsTab: React.FC<MaterialRequestsTabProps> = ({
           </div>
         </>
       )}
+
+      <LoadOlderBar
+        collection="materialRequests"
+        dateFrom={mrDateFrom}
+        dateTo={mrDateTo}
+        onApplyDateRange={onApplyDateRange}
+        onClearDateRange={onClearDateRange}
+      />
     </div>
   );
 };

@@ -6,38 +6,14 @@ import { useFirestore } from './useFirestore';
 import { useAppStore } from '../store';
 import { reconcileTimesheetBatch } from '../utils/timesheetHelpers';
 import { showToast } from '../components/Toast';
+import { removeOlderCachedDoc } from '../services/collectionPagination';
 
 export function useTimesheets(
   verifyMarkChanged: () => void,
   setDeleteConfirm: (confirm: any) => void
 ) {
-  const [timesheets, setTimesheetsState] = useState<TimesheetEntry[]>(() => {
-    try {
-      if (typeof window !== 'undefined') {
-        const cached = localStorage.getItem('epc_timesheets_cache_v1') || localStorage.getItem('austin_timesheets_cache_v1');
-        if (cached) {
-          const parsed = JSON.parse(cached);
-          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-        }
-      }
-    } catch (e) {}
-    return [];
-  });
-
-  const setTimesheets = (action: React.SetStateAction<TimesheetEntry[]>) => {
-    setTimesheetsState((prev) => {
-      const next = typeof action === 'function' ? (action as (ts: TimesheetEntry[]) => TimesheetEntry[])(prev) : action;
-      try {
-        if (typeof window !== 'undefined') {
-          localStorage.setItem('epc_timesheets_cache_v1', JSON.stringify(next));
-        }
-      } catch (e) {}
-      queueMicrotask(() => {
-        useAppStore.getState().setTimesheets(next);
-      });
-      return next;
-    });
-  };
+  const timesheets = useAppStore((s) => s.timesheets);
+  const setTimesheets = useAppStore((s) => s.setTimesheets);
   const [timesheetDate, setTimesheetDate] = useState<string>(() => {
     return getLocalDateStr();
   });
@@ -78,6 +54,7 @@ export function useTimesheets(
     setTimesheets(result.nextTimesheets);
 
     if (result.removedIds.length > 0) {
+      result.removedIds.forEach((id) => removeOlderCachedDoc('timesheets', id));
       removeBatch('timesheets', result.removedIds);
     }
     if (result.writtenItems.length > 0) {
@@ -119,6 +96,7 @@ export function useTimesheets(
       message: `Are you sure you want to permanently delete the logs entry for "${(entry as any).employee || entry.empName}" working on project "${(entry as any).projectName || entry.workOrder || ''}"?`,
       onConfirm: () => {
         setTimesheets(prev => prev.filter(x => x.id !== id));
+        removeOlderCachedDoc('timesheets', id);
         removeItem('timesheets', id);
         verifyMarkChanged();
         setDeleteConfirm((prev: any) => ({ ...prev, isOpen: false }));

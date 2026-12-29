@@ -18,6 +18,30 @@ service cloud.firestore {
       return incoming().get(field, null) == existing().get(field, null);
     }
 
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidMasterData(data) {
+      return data.keys().hasAll(['category', 'value']) &&
+        data.category is string && data.category.size() > 0 && data.category.size() <= 50 &&
+        data.value is string && data.value.size() > 0 && data.value.size() <= 200;
+    }
+
+    function isValidActivity(data) {
+      return data.get('action', '') is string && data.get('action', '').size() <= 500;
+    }
+
+    function isValidProblemReport(data) {
+      return data.get('status', 'Open') in ['Open', 'Resolved'] &&
+        data.get('description', '') is string && data.get('description', '').size() <= 2000;
+    }
+
+    function isValidNotification(data) {
+      return data.get('message', '') is string && data.get('message', '').size() <= 1000 &&
+        data.get('title', '') is string && data.get('title', '').size() <= 200;
+    }
+
     function isOwnPortalEmail(userId) {
       return isSignedIn() &&
         request.auth.token.email != null &&
@@ -126,16 +150,19 @@ service cloud.firestore {
     }
 
     match /activities/{activityId} {
-      allow read: if isAdmin() || isSignedIn();
-      allow create: if isAdmin() || isSignedIn();
-      allow update, delete: if isAdmin() || (isSignedIn() && incoming() == existing());
+      allow list: if isAdmin() || isSignedIn();
+      allow get: if (isAdmin() || isSignedIn()) && isValidId(activityId);
+      allow create: if (isAdmin() || isSignedIn()) && isValidId(activityId) && isValidActivity(incoming());
+      allow update: if isAdmin() && isValidId(activityId) && isValidActivity(incoming());
+      allow delete: if isAdmin() && isValidId(activityId);
     }
 
     match /userSessions/{sessionId} {
-      allow read: if isAdmin() || isSignedIn();
-      allow create: if isAdmin() || (isSignedIn() && incoming().get('userId', '') != '' && isOwnPortalId(incoming().get('userId', '')));
-      allow update: if isAdmin() || (isSignedIn() && existing().get('userId', '') != '' && isOwnPortalId(existing().get('userId', '')) && isUnchanged('userId'));
-      allow delete: if isAdmin();
+      allow get: if isValidId(sessionId) && (isAdmin() || isOwnPortalId(existing().get('userId', '')));
+      allow list: if isAdmin();
+      allow create: if isValidId(sessionId) && (isAdmin() || (isSignedIn() && incoming().get('userId', '') != '' && isOwnPortalId(incoming().get('userId', ''))));
+      allow update: if isValidId(sessionId) && (isAdmin() || (isSignedIn() && existing().get('userId', '') != '' && isOwnPortalId(existing().get('userId', '')) && isUnchanged('userId')));
+      allow delete: if isAdmin() && isValidId(sessionId);
     }
 
     match /users/{userId} {
@@ -191,9 +218,15 @@ service cloud.firestore {
     }
 
     match /problemReports/{reportId} {
-      allow read: if isAdmin() || isSignedIn();
-      allow create, update: if isAdmin() || isSignedIn();
-      allow delete: if isAdmin() || hasRole(['manager']);
+      allow list: if isAdmin() || isSignedIn();
+      allow get: if (isAdmin() || isSignedIn()) && isValidId(reportId);
+      allow create: if (isAdmin() || isSignedIn()) && isValidId(reportId) && isValidProblemReport(incoming());
+      allow update: if isValidId(reportId) && isValidProblemReport(incoming()) && (
+        isAdmin() ||
+        hasRole(['manager', 'coordinator', 'project control', 'quality control', 'safety', 'facility maintanance']) ||
+        (isSignedIn() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'resolutionNote', 'resolvedAt', 'resolvedBy', 'updatedAt']))
+      );
+      allow delete: if isValidId(reportId) && (isAdmin() || hasRole(['manager']));
     }
 
     match /inspections/{inspectionId} {
@@ -228,27 +261,52 @@ service cloud.firestore {
     }
 
     match /masterData/{entryId} {
-      allow read: if isSignedIn();
-      allow create, update: if isSignedIn();
-      allow delete: if isAdmin() || hasRole(['manager']);
+      allow list: if isSignedIn();
+      allow get: if isSignedIn() && isValidId(entryId);
+      allow create: if isSignedIn() && isValidId(entryId) && isValidMasterData(incoming());
+      allow update: if isSignedIn() && isValidId(entryId) && (
+        isAdmin() ||
+        hasRole(['manager', 'coordinator', 'project control']) ||
+        incoming().diff(existing()).affectedKeys().hasOnly(['usageCount', 'lastUsedAt', 'gaNumber'])
+      );
+      allow delete: if isValidId(entryId) && (isAdmin() || hasRole(['manager']));
     }
 
     match /drawings/{drawingId} {
       allow read: if isSignedIn();
-      allow create: if isAdmin() || hasRole(['manager', 'coordinator', 'project control']);
-      allow update: if isAdmin() || hasRole(['manager', 'coordinator', 'project control']);
-      allow delete: if isAdmin() || hasRole(['manager']);
+      allow create: if isValidId(drawingId) && (isAdmin() || hasRole(['manager', 'coordinator', 'project control']));
+      allow update: if isValidId(drawingId) && (isAdmin() || hasRole(['manager', 'coordinator', 'project control']));
+      allow delete: if isValidId(drawingId) && (isAdmin() || hasRole(['manager']));
     }
 
     match /bomTemplates/{bomId} {
       allow read: if isSignedIn();
-      allow write: if isAdmin() || hasRole(['manager', 'coordinator', 'project control']);
+      allow write: if isValidId(bomId) && (isAdmin() || hasRole(['manager', 'coordinator', 'project control']));
     }
 
     match /notifications/{notificationId} {
-      allow read: if isSignedIn();
-      allow create, update: if isSignedIn();
-      allow delete: if isAdmin() || hasRole(['manager']);
+      allow list: if isSignedIn();
+      allow get: if isSignedIn() && isValidId(notificationId);
+      allow create: if isSignedIn() && isValidId(notificationId) && isValidNotification(incoming());
+      allow update: if isSignedIn() && isValidId(notificationId) && (
+        isAdmin() ||
+        hasRole(['manager']) ||
+        incoming().diff(existing()).affectedKeys().hasOnly(['read', 'readBy', 'readAt'])
+      );
+      allow delete: if isValidId(notificationId) && (isAdmin() || hasRole(['manager']));
+    }
+
+    // Backend-only MES collections (accessed strictly via server Admin SDK /api/materials/*)
+    match /offcut_inventory/{offcutId} {
+      allow read, write: if false;
+    }
+
+    match /processing_logs/{logId} {
+      allow read, write: if false;
+    }
+
+    match /material_reservations/{reservationId} {
+      allow read, write: if false;
     }
 
     match /system_config/orgSettings {

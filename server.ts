@@ -47,8 +47,18 @@ const geminiLimiter = rateLimit({
   limit: 20,
   standardHeaders: "draft-8",
   legacyHeaders: false,
-  message: { error: "Too many requests, please try again later." },
-  validate: { xForwardedForHeader: false },
+  message: { error: "Too many AI requests from your account. Please wait a few minutes and try again." },
+  keyGenerator: (req) => {
+    const uid = (req as any).user?.uid;
+    if (typeof uid === "string" && uid.length > 0) {
+      return `uid:${uid}`;
+    }
+    return req.ip || "anonymous";
+  },
+  validate: {
+    xForwardedForHeader: false,
+    keyGeneratorIpFallback: false,
+  },
 });
 
 app.use(express.json({ limit: "2mb" }));
@@ -91,7 +101,7 @@ app.get("/api/health", (_req, res) => {
 app.use("/api/materials", requireAuth, materialRouter);
 
 // Endpoint: AI Center Chat Q&A
-app.post("/api/gemini/chat", geminiLimiter, requireAuth, async (req, res) => {
+app.post("/api/gemini/chat", requireAuth, geminiLimiter, async (req, res) => {
   try {
     const { prompt, context } = req.body || {};
 
@@ -139,7 +149,7 @@ Instructions: Analyze the system context above and give a direct, highly accurat
 });
 
 // Endpoint: AI Project Risk & Timeline Analysis
-app.post("/api/gemini/analyze-project", geminiLimiter, requireAuth, async (req, res) => {
+app.post("/api/gemini/analyze-project", requireAuth, geminiLimiter, async (req, res) => {
   try {
     const { project, timesheets, problemReports, materials } = req.body || {};
 
@@ -181,7 +191,7 @@ Perform an AI Audit covering:
 });
 
 // Endpoint: Executive Site Daily Report AI Generator
-app.post("/api/gemini/generate-report", geminiLimiter, requireAuth, async (req, res) => {
+app.post("/api/gemini/generate-report", requireAuth, geminiLimiter, async (req, res) => {
   try {
     const { date, summaryData } = req.body || {};
     if (date !== undefined && (typeof date !== "string" || date.length > 40)) {

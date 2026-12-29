@@ -4,6 +4,7 @@ import TimesheetModal from './TimesheetModal';
 import DepModal from './DepModal';
 import { can as canUtil } from '../utils/permissions';
 import { calcPct } from '../utils/projectUtils';
+import { computeAtomicProjectPatch } from '../utils/projectAtomicPatch';
 import { useFirestore } from '../hooks';
 import { ErrorBoundary } from './ErrorBoundary';
 import { Project, MaterialConsumptionLog, MaterialProcessing, ProcessingStageKey, ProcessingStage, MasterDataEntry, OrgSettings, BomTemplate } from '../types';
@@ -64,7 +65,7 @@ export function FormsAndModals({
 }: FormsAndModalsProps) {
   const { currentUser } = authHook;
   const can = (perm: any) => canUtil(currentUser, perm);
-  const { saveItem } = useFirestore();
+  const { updateProjectAtomic } = useFirestore();
 
   const selectedBom = bomTemplates.find(b => b.id === projectsHook.pSelectedBomId);
   const selectedBomSummary = selectedBom ? (() => {
@@ -1008,12 +1009,14 @@ export function FormsAndModals({
           onEdit={(pid) => { projectsHook.setSpotlightOpen(false); projectsHook.openEditProjectForm(pid); }}
           onEditAssembly={(pid, aid) => { projectsHook.setSpotlightOpen(false); projectsHook.openAssemblyEditForm(pid, aid); }}
           onUpdateProject={(updatedProj, logParams) => {
+            const prevProj = projects?.find(p => p.id === updatedProj.id);
+            const todayIso = new Date().toISOString().slice(0, 10);
             let nextProj = updatedProj;
             if (updatedProj.status !== 'completed' && calcPct(updatedProj) === 100) {
               nextProj = {
                 ...updatedProj,
                 status: 'completed' as any,
-                completedDate: new Date().toISOString().slice(0, 10)
+                completedDate: todayIso
               };
             } else if (updatedProj.status === 'completed' && calcPct(updatedProj) < 100) {
               nextProj = {
@@ -1023,7 +1026,24 @@ export function FormsAndModals({
               };
             }
             setProjects(prev => prev.map(p => p.id === nextProj.id ? nextProj : p));
-            saveItem('projects', nextProj);
+            void updateProjectAtomic(
+              nextProj.id,
+              (latest) => {
+                const patch = computeAtomicProjectPatch(prevProj, updatedProj, latest);
+                if (!patch) return null;
+                const mergedForPct = { ...latest, ...patch } as Project;
+                const mergedPct = calcPct(mergedForPct);
+                if (mergedForPct.status !== 'completed' && mergedPct === 100) {
+                  patch.status = 'completed';
+                  patch.completedDate = todayIso;
+                } else if (mergedForPct.status === 'completed' && mergedPct < 100) {
+                  patch.status = 'active';
+                  patch.completedDate = null;
+                }
+                return patch;
+              },
+              prevProj
+            );
             verifyMarkChanged();
             if (logParams) {
               logActivity(

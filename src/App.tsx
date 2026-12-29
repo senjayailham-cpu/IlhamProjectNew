@@ -10,10 +10,19 @@ import {
   resolveStockRollbackOnProcessingDelete,
   resolveStockTransitionOnProcessingUpdate,
 } from './utils/materialPipelineUtils';
+import {
+  computeAtomicProjectPatch,
+  buildAppendAssembliesPatch,
+} from './utils/projectAtomicPatch';
 
 // Firebase imports
 import { db, auth } from './services/firebase';
 import { collection, doc, setDoc, getDoc, onSnapshot, runTransaction, query, orderBy, limit, CollectionReference, Query } from 'firebase/firestore';
+import {
+  applyLiveHeadSnapshot,
+  removeOlderCachedDoc,
+  resetAllPagination,
+} from './services/collectionPagination';
 
 // Custom Hooks & Subcomponents
 import { AuthProvider, useAuth, useProjects, useEmployees, useTimesheets, useFirestore, useMasterData, useOrgSettings } from './hooks';
@@ -146,16 +155,25 @@ function AppContent() {
   const { currentUser, fbUser, users, setUsers, isAuthLoading, setCurrentUser } = authHook;
   const { prefs, setPref } = useUserPreferences(currentUser);
 
-  // Local sync and list states
-  const [activities, setRealActivities] = useState<ActivityLog[]>([]);
-  const [problemReports, setRealProblemReports] = useState<ProblemReport[]>([]);
-  const [inspections, setRealInspections] = useState<InspectionRequest[]>([]);
-  const [wireLogs, setRealWireLogs] = useState<WireLog[]>([]);
-  const [materials, setRealMaterials] = useState<MaterialItem[]>([]);
-  const [materialRequests, setRealMaterialRequests] = useState<MaterialRequest[]>([]);
-  const [consumptionLogs, setRealConsumptionLogs] = useState<MaterialConsumptionLog[]>([]);
-  const [drawings, setRealDrawings] = useState<DrawingRevision[]>([]);
-  const [bomTemplates, setRealBomTemplates] = useState<BomTemplate[]>([]);
+  // Single source of truth: read collections directly from Zustand store
+  const activities = useAppStore((s) => s.activities);
+  const setActivities = useAppStore((s) => s.setActivities);
+  const problemReports = useAppStore((s) => s.problemReports);
+  const setProblemReports = useAppStore((s) => s.setProblemReports);
+  const inspections = useAppStore((s) => s.inspections);
+  const setInspections = useAppStore((s) => s.setInspections);
+  const wireLogs = useAppStore((s) => s.wireLogs);
+  const setWireLogs = useAppStore((s) => s.setWireLogs);
+  const materials = useAppStore((s) => s.materials);
+  const setMaterials = useAppStore((s) => s.setMaterials);
+  const materialRequests = useAppStore((s) => s.materialRequests);
+  const setMaterialRequests = useAppStore((s) => s.setMaterialRequests);
+  const consumptionLogs = useAppStore((s) => s.consumptionLogs);
+  const setConsumptionLogs = useAppStore((s) => s.setConsumptionLogs);
+  const drawings = useAppStore((s) => s.drawings);
+  const setDrawings = useAppStore((s) => s.setDrawings);
+  const bomTemplates = useAppStore((s) => s.bomTemplates);
+  const setBomTemplates = useAppStore((s) => s.setBomTemplates);
 
   // Toggle states for sidebar and navigation
   const sidebarCollapsed = prefs.sidebarCollapsed ?? false;
@@ -168,89 +186,6 @@ function AppContent() {
     setPref('sidebarCollapsed', !sidebarCollapsed);
   };
   const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
-
-  // Wrap state setters for direct local updates to both local state and useAppStore
-  const setActivities = (action: React.SetStateAction<ActivityLog[]>) => {
-    setRealActivities((prev) => {
-      const next = typeof action === 'function' ? (action as (a: ActivityLog[]) => ActivityLog[])(prev) : action;
-      queueMicrotask(() => {
-        useAppStore.getState().setActivities(next);
-      });
-      return next;
-    });
-  };
-  const setProblemReports = (action: React.SetStateAction<ProblemReport[]>) => {
-    setRealProblemReports((prev) => {
-      const next = typeof action === 'function' ? (action as (p: ProblemReport[]) => ProblemReport[])(prev) : action;
-      queueMicrotask(() => {
-        useAppStore.getState().setProblemReports(next);
-      });
-      return next;
-    });
-  };
-  const setInspections = (action: React.SetStateAction<InspectionRequest[]>) => {
-    setRealInspections((prev) => {
-      const next = typeof action === 'function' ? (action as (i: InspectionRequest[]) => InspectionRequest[])(prev) : action;
-      queueMicrotask(() => {
-        useAppStore.getState().setInspections(next);
-      });
-      return next;
-    });
-  };
-  const setWireLogs = (action: React.SetStateAction<WireLog[]>) => {
-    setRealWireLogs((prev) => {
-      const next = typeof action === 'function' ? (action as (w: WireLog[]) => WireLog[])(prev) : action;
-      queueMicrotask(() => {
-        useAppStore.getState().setWireLogs(next);
-      });
-      return next;
-    });
-  };
-  const setMaterials = (action: React.SetStateAction<MaterialItem[]>) => {
-    setRealMaterials((prev) => {
-      const next = typeof action === 'function' ? (action as (m: MaterialItem[]) => MaterialItem[])(prev) : action;
-      queueMicrotask(() => {
-        useAppStore.getState().setMaterials(next);
-      });
-      return next;
-    });
-  };
-  const setMaterialRequests = (action: React.SetStateAction<MaterialRequest[]>) => {
-    setRealMaterialRequests((prev) => {
-      const next = typeof action === 'function' ? (action as (mr: MaterialRequest[]) => MaterialRequest[])(prev) : action;
-      queueMicrotask(() => {
-        useAppStore.getState().setMaterialRequests(next);
-      });
-      return next;
-    });
-  };
-  const setConsumptionLogs = (action: React.SetStateAction<MaterialConsumptionLog[]>) => {
-    setRealConsumptionLogs((prev) => {
-      const next = typeof action === 'function' ? (action as (c: MaterialConsumptionLog[]) => MaterialConsumptionLog[])(prev) : action;
-      queueMicrotask(() => {
-        useAppStore.getState().setConsumptionLogs(next);
-      });
-      return next;
-    });
-  };
-  const setDrawings = (action: React.SetStateAction<DrawingRevision[]>) => {
-    setRealDrawings((prev) => {
-      const next = typeof action === 'function' ? (action as (d: DrawingRevision[]) => DrawingRevision[])(prev) : action;
-      queueMicrotask(() => {
-        useAppStore.getState().setDrawings(next);
-      });
-      return next;
-    });
-  };
-  const setBomTemplates = (action: React.SetStateAction<BomTemplate[]>) => {
-    setRealBomTemplates((prev) => {
-      const next = typeof action === 'function' ? (action as (b: BomTemplate[]) => BomTemplate[])(prev) : action;
-      queueMicrotask(() => {
-        useAppStore.getState().setBomTemplates(next);
-      });
-      return next;
-    });
-  };
 
   // Local states for custom search filters
   const [projectSearchQuery, setProjectSearchQuery] = useState<string>('');
@@ -486,7 +421,14 @@ function AppContent() {
     });
   }, [mobileMenuOpen, selectedMonth, reportDate, projectSearchQuery, currentTabMonthFilter]);
 
-  const { saveItem, removeItem, saveBatch } = useFirestore();
+  const {
+    saveItem,
+    removeItem,
+    saveBatch,
+    adjustMaterialStocksAtomic,
+    updateMaterialStockAtomic,
+    updateProjectAtomic,
+  } = useFirestore();
 
   // Activity Logger
   const logActivity = (type: any, action: string, projId?: string, projName?: string, asmName?: string, task?: string, oldP?: number, newP?: number, details?: string) => {
@@ -542,8 +484,17 @@ function AppContent() {
       newP?: number;
     }
   ) => {
+    const prevProj = useAppStore.getState().projects.find(p => p.id === updatedProj.id);
     setProjects(prev => prev.map(p => p.id === updatedProj.id ? updatedProj : p));
-    saveItem('projects', updatedProj);
+    if (prevProj) {
+      void updateProjectAtomic(
+        updatedProj.id,
+        (latest) => computeAtomicProjectPatch(prevProj, updatedProj, latest),
+        prevProj
+      );
+    } else {
+      saveItem('projects', updatedProj);
+    }
     verifyMarkChanged();
     if (logParams) {
       logActivity(
@@ -778,21 +729,99 @@ function AppContent() {
     );
   };
 
-  // Firestore Real-time Syncer Listener (Zero LocalStorage)
+  // Track active Firestore subscriptions per user session (core + lazy on-demand)
+  const listenerUnsubsRef = useRef<Map<string, () => void>>(new Map());
+  const sessionSyncKeyRef = useRef<string | null>(null);
+
+  const subscribeCollection = (
+    colName: string,
+    storeSetter: (data: any[]) => void,
+    queryFn?: (colRef: CollectionReference) => Query
+  ) => {
+    if (listenerUnsubsRef.current.has(colName)) return;
+    const colRef = collection(db, colName);
+    const q = queryFn ? queryFn(colRef) : colRef;
+    const unsub = onSnapshot(q, (snapshot) => {
+      const list: any[] = [];
+      const seenIds = new Set<string>();
+      snapshot.forEach((d) => {
+        const data = d.data();
+        // Filter out UID mapping documents from the users collection
+        if (colName === 'users' && d.id !== data.id) {
+          return;
+        }
+        const itemId = data.id || d.id;
+        if (itemId && seenIds.has(itemId)) {
+          return;
+        }
+        if (itemId) {
+          seenIds.add(itemId);
+        }
+        list.push(data);
+      });
+      // Guard against temporary empty snapshot wiping live projects cache
+      if (colName === 'projects' && list.length === 0) {
+        const currentProjs = useAppStore.getState().projects;
+        if (currentProjs && currentProjs.length > 0) {
+          return;
+        }
+      }
+      // Merge live head with any older paginated/date-range records already loaded
+      const finalList = applyLiveHeadSnapshot(colName, list, snapshot.docs);
+      storeSetter(finalList);
+    }, (error) => {
+      console.error(`Firestore real-time error on ${colName}:`, error);
+      handleFirestoreError(error, OperationType.LIST, colName);
+    });
+    listenerUnsubsRef.current.set(colName, unsub);
+  };
+
+  // Clear legacy heavy localStorage collection caches once (IndexedDB handles offline persistence)
+  useEffect(() => {
+    try {
+      [
+        'epc_projects_cache_v1',
+        'epc_employees_cache_v1',
+        'epc_timesheets_cache_v1',
+        'epc_materials_cache_v1',
+        'austin_projects_cache_v1',
+        'austin_employees_cache_v1',
+        'austin_timesheets_cache_v1',
+      ].forEach((k) => localStorage.removeItem(k));
+    } catch {}
+  }, []);
+
+  // Core Firestore Real-time Syncer — bound to primitive IDs/role so profile updates never re-subscribe all collections
+  const currentUserId = currentUser?.id || '';
+  const currentUserRole = currentUser?.role || '';
+  const fbUserUid = fbUser?.uid || '';
+
   useEffect(() => {
     let active = true;
-    const unsubscribers: (() => void)[] = [];
 
-    const setupSync = async () => {
-      // Ensure we are fully authenticated and have user profile data before continuing
-      if (!fbUser || !currentUser || !auth.currentUser) return;
+    const teardownAll = () => {
+      listenerUnsubsRef.current.forEach((unsub) => unsub());
+      listenerUnsubsRef.current.clear();
+      sessionSyncKeyRef.current = null;
+      resetAllPagination();
+    };
 
+    if (!fbUserUid || !currentUserId || !auth.currentUser) {
+      teardownAll();
+      return;
+    }
+
+    const nextKey = `${fbUserUid}:${currentUserId}:${currentUserRole}`;
+    if (sessionSyncKeyRef.current && sessionSyncKeyRef.current !== nextKey) {
+      teardownAll();
+    }
+    sessionSyncKeyRef.current = nextKey;
+
+    const setupCoreSync = async () => {
       const isOnline = typeof window !== 'undefined' ? window.navigator.onLine : true;
 
       try {
         let isSeeded = true;
-        
-        // Only run check and write seeding if we are online and database is directly reachable
         if (isOnline) {
           const initDocRef = doc(db, 'system_config', 'status');
           let initDocSnap: any = null;
@@ -803,10 +832,9 @@ function AppContent() {
           }
 
           isSeeded = Boolean(initDocSnap && initDocSnap.exists() && initDocSnap.data()?.seeded);
-
           if (!active) return;
 
-          if (!isSeeded && currentUser.role === 'admin') {
+          if (!isSeeded && currentUserRole === 'admin') {
             const defUsers = await DEFAULT_USERS();
             const seedPromises = [
               ...DEFAULT_PROJECTS.map(item => setDoc(doc(db, 'projects', item.id), item)),
@@ -827,121 +855,110 @@ function AppContent() {
           }
         }
 
-        const listenToCollection = (
-          colName: string,
-          stateSetter: (data: any) => void,
-          queryFn?: (colRef: CollectionReference) => Query
-        ) => {
-          const colRef = collection(db, colName);
-          const q = queryFn ? queryFn(colRef) : colRef;
-          const unsub = onSnapshot(q, (snapshot) => {
-            const list: any[] = [];
-            const seenIds = new Set<string>();
-            snapshot.forEach((d) => {
-              const data = d.data();
-              // Filter out the UID mapping documents from the users collection.
-              // A UID mapping document's Firestore ID is the Firebase UID, which is different from the user's portal ID (data.id).
-              if (colName === 'users' && d.id !== data.id) {
-                return;
-              }
-              
-              const itemId = data.id || d.id;
-              if (itemId && seenIds.has(itemId)) {
-                return;
-              }
-              if (itemId) {
-                seenIds.add(itemId);
-              }
-              list.push(data);
-            });
-            // Guard against temporary empty snapshot wiping local cache
-            if (colName === 'projects' && list.length === 0) {
-              const currentProjs = useAppStore.getState().projects;
-              if (currentProjs && currentProjs.length > 0) {
-                return;
-              }
-            }
+        if (!active) return;
 
-            stateSetter(list);
-
-            // Sync to Zustand Store for global real-time access
-            const store = useAppStore.getState();
-            if (colName === 'projects') {
-              store.setProjects(list);
-              try {
-                if (list.length > 0) localStorage.setItem('epc_projects_cache_v1', JSON.stringify(list));
-              } catch (e) {}
-            }
-            else if (colName === 'employees') {
-              store.setEmployees(list);
-              try {
-                if (list.length > 0) localStorage.setItem('epc_employees_cache_v1', JSON.stringify(list));
-              } catch (e) {}
-            }
-            else if (colName === 'timesheets') {
-              store.setTimesheets(list);
-              try {
-                if (list.length > 0) localStorage.setItem('epc_timesheets_cache_v1', JSON.stringify(list));
-              } catch (e) {}
-            }
-            else if (colName === 'activities') store.setActivities(list);
-            else if (colName === 'problemReports') store.setProblemReports(list);
-            else if (colName === 'inspections') store.setInspections(list);
-            else if (colName === 'users') store.setUsers(list);
-            else if (colName === 'wireLogs') store.setWireLogs(list);
-            else if (colName === 'materials') store.setMaterials(list);
-            else if (colName === 'materialRequests') store.setMaterialRequests(list);
-            else if (colName === 'consumptionLogs') store.setConsumptionLogs(list);
-            else if (colName === 'drawings') store.setDrawings(list);
-            else if (colName === 'bomTemplates') store.setBomTemplates(list);
-          }, (error) => {
-            console.error(`Firestore real-time error on ${colName}:`, error);
-            handleFirestoreError(error, OperationType.LIST, colName);
-          });
-          unsubscribers.push(unsub);
-        };
-
-        listenToCollection('projects', setProjects);
-        listenToCollection('employees', setEmployees);
-        listenToCollection('timesheets', setTimesheets, (colRef) =>
-          query(colRef, orderBy('date', 'desc'), limit(1500))
+        const store = useAppStore.getState();
+        subscribeCollection('projects', store.setProjects);
+        subscribeCollection('employees', store.setEmployees);
+        subscribeCollection('timesheets', store.setTimesheets, (colRef) =>
+          query(colRef, orderBy('date', 'desc'), limit(600))
         );
-        listenToCollection('activities', setActivities, (colRef) =>
-          query(colRef, orderBy('ts', 'desc'), limit(100))
+        subscribeCollection('activities', store.setActivities, (colRef) =>
+          query(colRef, orderBy('ts', 'desc'), limit(60))
         );
-        listenToCollection('problemReports', setProblemReports, (colRef) =>
-          query(colRef, orderBy('date', 'desc'), limit(150))
-        );
-        listenToCollection('inspections', setInspections, (colRef) =>
-          query(colRef, orderBy('requestedDate', 'desc'), limit(500))
-        );
-        if (currentUser.role === 'admin') {
-          listenToCollection('users', setUsers);
+        if (currentUserRole === 'admin') {
+          subscribeCollection('users', setUsers);
         }
-        listenToCollection('wireLogs', setWireLogs, (colRef) =>
-          query(colRef, orderBy('date', 'desc'), limit(200))
-        );
-        listenToCollection('materials', setMaterials);
-        listenToCollection('materialRequests', setMaterialRequests, (colRef) =>
-          query(colRef, orderBy('requestedDate', 'desc'), limit(500))
-        );
-        listenToCollection('consumptionLogs', setConsumptionLogs, (colRef) =>
-          query(colRef, orderBy('date', 'desc'), limit(300))
-        );
-        listenToCollection('drawings', setDrawings);
-        listenToCollection('bomTemplates', setBomTemplates);
       } catch (err) {
-        console.error("Firestore setup sync error:", err);
+        console.error('Firestore core setup sync error:', err);
       }
     };
 
-    setupSync();
+    void setupCoreSync();
 
     return () => {
       active = false;
-      unsubscribers.forEach((unsub) => unsub());
+      teardownAll();
     };
-  }, [currentUser, fbUser]);
+  }, [currentUserId, currentUserRole, fbUserUid]);
+
+  // Lazy On-Demand Collection Subscriptions: only fetch secondary collections when a tab that uses them is opened.
+  // Once subscribed, each listener stays active in Zustand for the session so returning to the tab is instant.
+  useEffect(() => {
+    if (!fbUserUid || !currentUserId || !auth.currentUser) return;
+    const store = useAppStore.getState();
+    const tab = activeTab;
+
+    const needsProblemReports = [
+      'dash', 'dailyreport', 'focus', 'focus24', 'shopfloor', 'qrstation',
+      'progress', 'projects', 'schedule', 'gantt', 'timeline', 'risk', 'scheduling-risk', 'ai'
+    ].includes(tab);
+    const needsInspections = [
+      'dash', 'dailyreport', 'inspections', 'qc', 'shopfloor', 'qrstation',
+      'progress', 'projects', 'schedule', 'gantt', 'timeline', 'ai'
+    ].includes(tab);
+    const needsMaterials = [
+      'dash', 'dailyreport', 'materials', 'warehouse', 'consumable', 'kpi',
+      'matprocessing', 'matkiosk', 'processing', 'bom', 'engineering',
+      'shopfloor', 'qrstation', 'projects', 'ai'
+    ].includes(tab);
+    const needsMaterialRequests = [
+      'dash', 'dailyreport', 'materials', 'warehouse', 'consumable', 'kpi',
+      'matprocessing', 'matkiosk', 'processing', 'bom', 'engineering',
+      'shopfloor', 'inspections', 'ai'
+    ].includes(tab);
+    const needsConsumptionLogs = [
+      'dash', 'dailyreport', 'materials', 'warehouse', 'consumable', 'kpi',
+      'matprocessing', 'matkiosk', 'processing', 'manpower', 'timesheet', 'reports', 'ai'
+    ].includes(tab);
+    const needsWireLogs = [
+      'dash', 'dailyreport', 'materials', 'warehouse', 'consumable', 'kpi',
+      'manpower', 'timesheet', 'reports', 'ai'
+    ].includes(tab);
+    const needsDrawings = [
+      'drawings', 'bom', 'engineering', 'matprocessing', 'matkiosk',
+      'processing', 'inspections', 'qc', 'projects', 'shopfloor', 'qrstation'
+    ].includes(tab);
+    const needsBomTemplates = [
+      'bom', 'engineering', 'drawings', 'matprocessing', 'matkiosk',
+      'processing', 'projects', 'schedule', 'gantt', 'timeline'
+    ].includes(tab);
+
+    if (needsProblemReports) {
+      subscribeCollection('problemReports', store.setProblemReports, (colRef) =>
+        query(colRef, orderBy('date', 'desc'), limit(150))
+      );
+    }
+    if (needsInspections) {
+      subscribeCollection('inspections', store.setInspections, (colRef) =>
+        query(colRef, orderBy('requestedDate', 'desc'), limit(350))
+      );
+    }
+    if (needsMaterials) {
+      subscribeCollection('materials', store.setMaterials);
+    }
+    if (needsMaterialRequests) {
+      subscribeCollection('materialRequests', store.setMaterialRequests, (colRef) =>
+        query(colRef, orderBy('requestedDate', 'desc'), limit(350))
+      );
+    }
+    if (needsConsumptionLogs) {
+      subscribeCollection('consumptionLogs', store.setConsumptionLogs, (colRef) =>
+        query(colRef, orderBy('date', 'desc'), limit(250))
+      );
+    }
+    if (needsWireLogs) {
+      subscribeCollection('wireLogs', store.setWireLogs, (colRef) =>
+        query(colRef, orderBy('date', 'desc'), limit(200))
+      );
+    }
+    if (needsDrawings) {
+      subscribeCollection('drawings', store.setDrawings);
+    }
+    if (needsBomTemplates) {
+      subscribeCollection('bomTemplates', store.setBomTemplates);
+    }
+  }, [activeTab, currentUserId, currentUserRole, fbUserUid]);
 
   // Synchronize currentUser details when roles or permissions change dynamically
   useEffect(() => {
@@ -1111,6 +1128,7 @@ function AppContent() {
   const handleDeleteInspection = async (id: string) => {
     const target = inspections.find(ins => ins.id === id);
     setInspections(prev => prev.filter(ins => ins.id !== id));
+    removeOlderCachedDoc('inspections', id);
     verifyMarkChanged();
     if (target) {
       logActivity('assembly_delete', `Deleted inspection request record ${target.rfiNo}`, target.projectId, target.projectName, target.assemblyName, undefined, undefined, undefined);
@@ -1195,18 +1213,14 @@ function AppContent() {
 
     // Auto-reduce stock and create consumption log entries only on the first transition to Issued
     if (status === 'Issued' && existingMr && !alreadyIssued) {
-      const stockMap = new Map<string, number>();
-      const modifiedStockIds = new Set<string>();
-      for (const m of materials) {
-        stockMap.set(m.id, m.currentStock);
-      }
+      const matIdSet = new Set(materials.map(m => m.id));
+      const fallbackStockMap = new Map(materials.map(m => [m.id, m.currentStock]));
+      const deltaMap = new Map<string, number>();
 
       for (const item of existingMr.items) {
         const qtyToIssue = item.qtyIssued ?? item.qtyRequested;
-        if (item.materialId && item.materialId !== 'wire' && stockMap.has(item.materialId)) {
-          const curStock = stockMap.get(item.materialId) ?? 0;
-          stockMap.set(item.materialId, Math.max(0, curStock - qtyToIssue));
-          modifiedStockIds.add(item.materialId);
+        if (item.materialId && item.materialId !== 'wire' && matIdSet.has(item.materialId)) {
+          deltaMap.set(item.materialId, (deltaMap.get(item.materialId) || 0) - qtyToIssue);
         }
 
         if (item.isWire === true || item.materialId === 'wire') {
@@ -1252,10 +1266,22 @@ function AppContent() {
         }
       }
 
-      for (const matId of modifiedStockIds) {
-        const nextStock = stockMap.get(matId);
-        if (nextStock !== undefined) {
-          await handleUpdateMaterialStock(matId, nextStock);
+      if (deltaMap.size > 0) {
+        const adjustments = Array.from(deltaMap.entries()).map(([materialId, delta]) => ({
+          materialId,
+          delta,
+        }));
+        const txResults = await adjustMaterialStocksAtomic(adjustments, fallbackStockMap);
+        if (txResults.length > 0) {
+          const committedMap = new Map(txResults.map(r => [r.materialId, r.nextStock]));
+          const nowIso = new Date().toISOString();
+          setMaterials(prev =>
+            prev.map(m =>
+              committedMap.has(m.id)
+                ? { ...m, currentStock: committedMap.get(m.id)!, updatedAt: nowIso }
+                : m
+            )
+          );
         }
       }
     }
@@ -1287,6 +1313,7 @@ function AppContent() {
 
   const handleDeleteMaterialRequest = async (id: string) => {
     setMaterialRequests(prev => prev.filter(mr => mr.id !== id));
+    removeOlderCachedDoc('materialRequests', id);
     verifyMarkChanged();
     await removeItem('materialRequests', id);
   };
@@ -1296,7 +1323,20 @@ function AppContent() {
     setConsumptionLogs(prev => [newLog, ...prev]);
     const targetMat = materials.find(m => m.id === log.materialId);
     if (targetMat) {
-      await handleUpdateMaterialStock(log.materialId, Math.max(0, targetMat.currentStock - log.qtyUsed));
+      const txRes = await updateMaterialStockAtomic(
+        log.materialId,
+        -log.qtyUsed,
+        undefined,
+        targetMat.currentStock
+      );
+      if (txRes) {
+        const nowIso = new Date().toISOString();
+        setMaterials(prev =>
+          prev.map(m =>
+            m.id === log.materialId ? { ...m, currentStock: txRes.nextStock, updatedAt: nowIso } : m
+          )
+        );
+      }
     }
     verifyMarkChanged();
     await saveItem('consumptionLogs', newLog);
@@ -1336,7 +1376,18 @@ function AppContent() {
     let workingMaterials = [...materials];
     const logsToPersist: MaterialConsumptionLog[] = [];
     const createdMatDocs: MaterialItem[] = [];
-    const updatedMatDocs = new Map<string, Partial<MaterialItem>>();
+    const stockDeltaMap = new Map<string, { delta: number; extraUpdates: Record<string, any> }>();
+    const fallbackStockMap = new Map(materials.map(m => [m.id, m.currentStock]));
+
+    const addStockDelta = (matId: string, delta: number, extraUpdates?: Record<string, any>) => {
+      const existing = stockDeltaMap.get(matId);
+      if (existing) {
+        existing.delta += delta;
+        if (extraUpdates) existing.extraUpdates = { ...existing.extraUpdates, ...extraUpdates };
+      } else {
+        stockDeltaMap.set(matId, { delta, extraUpdates: extraUpdates ? { ...extraUpdates } : {} });
+      }
+    };
 
     const createdItems: MaterialProcessing[] = rawItems.map((item, idx) => {
       let draftItem: MaterialProcessing = {
@@ -1359,13 +1410,12 @@ function AppContent() {
       );
       if (rawRes.shouldDeduct && rawRes.updatedMaterial) {
         draftItem = rawRes.updatedMp;
+        const prevMat = workingMaterials.find(m => m.id === rawRes.updatedMaterial!.id);
+        const delta = rawRes.updatedMaterial.currentStock - (prevMat?.currentStock ?? 0);
         workingMaterials = workingMaterials.map(m =>
           m.id === rawRes.updatedMaterial!.id ? rawRes.updatedMaterial! : m
         );
-        updatedMatDocs.set(rawRes.updatedMaterial.id, {
-          currentStock: rawRes.updatedMaterial.currentStock,
-          updatedAt: rawRes.updatedMaterial.updatedAt,
-        });
+        addStockDelta(rawRes.updatedMaterial.id, delta, { updatedAt: rawRes.updatedMaterial.updatedAt });
         if (rawRes.logEntry) logsToPersist.push(rawRes.logEntry);
       }
 
@@ -1378,26 +1428,35 @@ function AppContent() {
         createdMatDocs.push(createdMat);
       } else if (stockRes.materialMutation.type === 'update') {
         const mut = stockRes.materialMutation;
+        const prevMat = workingMaterials.find(m => m.id === mut.id);
+        const delta = mut.nextStock - (prevMat?.currentStock ?? 0);
         workingMaterials = workingMaterials.map(m =>
           m.id === mut.id ? { ...m, currentStock: mut.nextStock, ...mut.updates } : m
         );
-        updatedMatDocs.set(mut.id, {
-          ...(updatedMatDocs.get(mut.id) || {}),
-          currentStock: mut.nextStock,
-          ...mut.updates,
-        });
+        addStockDelta(mut.id, delta, mut.updates);
       }
 
       return draftItem;
     });
 
-    if (createdMatDocs.length > 0 || updatedMatDocs.size > 0) {
+    if (createdMatDocs.length > 0 || stockDeltaMap.size > 0) {
       setMaterials(workingMaterials);
       for (const cm of createdMatDocs) {
         await saveItem('materials', cm);
       }
-      for (const [id, patch] of updatedMatDocs.entries()) {
-        await saveItem('materials', { id, ...patch });
+      if (stockDeltaMap.size > 0) {
+        const adjustments = Array.from(stockDeltaMap.entries()).map(([materialId, v]) => ({
+          materialId,
+          delta: v.delta,
+          extraUpdates: v.extraUpdates,
+        }));
+        const txResults = await adjustMaterialStocksAtomic(adjustments, fallbackStockMap);
+        if (txResults.length > 0) {
+          const committedMap = new Map(txResults.map(r => [r.materialId, r.nextStock]));
+          setMaterials(prev =>
+            prev.map(m => (committedMap.has(m.id) ? { ...m, currentStock: committedMap.get(m.id)! } : m))
+          );
+        }
       }
     }
 
@@ -1408,8 +1467,6 @@ function AppContent() {
       }
     }
 
-    const finalUpdatedList: MaterialProcessing[] = [...createdItems, ...(proj.materialProcessing || [])];
-
     setProjects(prevProjects =>
       prevProjects.map(p =>
         p.id === targetProjectId
@@ -1418,13 +1475,21 @@ function AppContent() {
       )
     );
 
-    try {
-      await saveItem('projects', { id: targetProjectId, materialProcessing: finalUpdatedList });
+    const ok = await updateProjectAtomic(
+      targetProjectId,
+      (latest) => {
+        const existingList: MaterialProcessing[] = Array.isArray(latest.materialProcessing)
+          ? latest.materialProcessing
+          : [];
+        const existingIds = new Set(existingList.map(m => m.id));
+        const toPrepend = createdItems.filter(c => !existingIds.has(c.id));
+        return { materialProcessing: [...toPrepend, ...existingList] };
+      },
+      proj
+    );
+    if (ok) {
       logActivity('task_add' as any,
         `Added ${createdItems.length} material processing item(s) → ${proj.client || proj.name}`);
-    } catch (err) {
-      console.error("Error adding material processing:", err);
-      handleFirestoreError(err, OperationType.WRITE, 'projects');
     }
 
     verifyMarkChanged();
@@ -1525,6 +1590,9 @@ function AppContent() {
     let workingMaterials = [...materials];
     let itemToSave: MaterialProcessing = updatedItem;
 
+    const stockAdjustments: Array<{ materialId: string; delta: number; extraUpdates?: Record<string, any> }> = [];
+    const fallbackStockMap = new Map(materials.map(m => [m.id, m.currentStock]));
+
     // 1. Optional Raw Material plate deduction when processing starts
     const rawRes = resolveRawDeductionOnProcessingStart(
       itemToSave,
@@ -1534,13 +1602,15 @@ function AppContent() {
     );
     if (rawRes.shouldDeduct && rawRes.updatedMaterial) {
       itemToSave = rawRes.updatedMp;
+      const prevMat = workingMaterials.find(m => m.id === rawRes.updatedMaterial!.id);
+      const delta = rawRes.updatedMaterial.currentStock - (prevMat?.currentStock ?? 0);
       workingMaterials = workingMaterials.map(m =>
         m.id === rawRes.updatedMaterial!.id ? rawRes.updatedMaterial! : m
       );
-      await saveItem('materials', {
-        id: rawRes.updatedMaterial.id,
-        currentStock: rawRes.updatedMaterial.currentStock,
-        updatedAt: rawRes.updatedMaterial.updatedAt,
+      stockAdjustments.push({
+        materialId: rawRes.updatedMaterial.id,
+        delta,
+        extraUpdates: { updatedAt: rawRes.updatedMaterial.updatedAt },
       });
       if (rawRes.logEntry) {
         setConsumptionLogs(prev => [rawRes.logEntry!, ...prev]);
@@ -1567,11 +1637,17 @@ function AppContent() {
       );
     } else if (stockRes.materialMutation.type === 'update') {
       const mut = stockRes.materialMutation;
+      const prevMat = workingMaterials.find(m => m.id === mut.id);
+      const delta = mut.nextStock - (prevMat?.currentStock ?? 0);
       workingMaterials = workingMaterials.map(m =>
         m.id === mut.id ? { ...m, currentStock: mut.nextStock, ...mut.updates } : m
       );
       setMaterials(workingMaterials);
-      await saveItem('materials', { id: mut.id, currentStock: mut.nextStock, ...mut.updates });
+      stockAdjustments.push({
+        materialId: mut.id,
+        delta,
+        extraUpdates: mut.updates,
+      });
       if (!prevItem.isStocked && itemToSave.isStocked) {
         logActivity('material_edit' as any, `Added ${itemToSave.qty} ${itemToSave.unit || 'pcs'} of ${updatedMpName} to Warehouse Stock`);
       } else if (prevItem.isStocked && !itemToSave.isStocked) {
@@ -1581,21 +1657,42 @@ function AppContent() {
       setMaterials(workingMaterials);
     }
 
+    if (stockAdjustments.length > 0) {
+      const txResults = await adjustMaterialStocksAtomic(stockAdjustments, fallbackStockMap);
+      if (txResults.length > 0) {
+        const committedMap = new Map(txResults.map(r => [r.materialId, r.nextStock]));
+        setMaterials(prev =>
+          prev.map(m => (committedMap.has(m.id) ? { ...m, currentStock: committedMap.get(m.id)! } : m))
+        );
+      }
+    }
+
     const finalMPs = stagedList.map(mp => mp.id === mpId ? itemToSave : mp);
     setProjects(prev => prev.map(p => p.id === projectId ? { ...p, materialProcessing: finalMPs } : p));
     verifyMarkChanged();
 
-    try {
-      await saveItem('projects', { id: projectId, materialProcessing: finalMPs });
+    const committedMp = itemToSave;
+    const ok = await updateProjectAtomic(
+      projectId,
+      (latest) => {
+        const latestList: MaterialProcessing[] = Array.isArray(latest.materialProcessing)
+          ? latest.materialProcessing
+          : [];
+        const exists = latestList.some(mp => mp.id === mpId);
+        const nextList = exists
+          ? latestList.map(mp => (mp.id === mpId ? committedMp : mp))
+          : [committedMp, ...latestList];
+        return { materialProcessing: nextList };
+      },
+      proj
+    );
+    if (ok) {
       logActivity(
         'task_progress' as any,
-        itemToSave.isCompleted && !prevItem.isCompleted
-          ? `Completed Material Processing: ${updatedMpName} (${itemToSave.isStocked ? 'Stocked to Warehouse' : 'WIP Ready'})`
+        committedMp.isCompleted && !prevItem.isCompleted
+          ? `Completed Material Processing: ${updatedMpName} (${committedMp.isStocked ? 'Stocked to Warehouse' : 'WIP Ready'})`
           : `Updated ${stageKey}: ${stageData.pct ?? ''}% — ${updatedMpName}`
       );
-    } catch (err) {
-      console.error("Error updating processing stage:", err);
-      handleFirestoreError(err, OperationType.WRITE, 'projects');
     }
   };
 
@@ -1603,12 +1700,21 @@ function AppContent() {
     const adjustments = resolveStockRollbackOnProcessingDelete(deletedMps, materials);
     if (adjustments.length === 0) return;
     const now = new Date().toISOString();
+    const fallbackStockMap = new Map(materials.map(m => [m.id, m.currentStock]));
     const adjMap = new Map(adjustments.map(a => [a.materialId, a.nextStock]));
     setMaterials(prev =>
       prev.map(m => adjMap.has(m.id) ? { ...m, currentStock: adjMap.get(m.id)!, updatedAt: now } : m)
     );
-    for (const adj of adjustments) {
-      await saveItem('materials', { id: adj.materialId, currentStock: adj.nextStock, updatedAt: now });
+    const atomicAdjustments = adjustments.map(adj => ({
+      materialId: adj.materialId,
+      delta: adj.nextStock - (fallbackStockMap.get(adj.materialId) ?? 0),
+    }));
+    const txResults = await adjustMaterialStocksAtomic(atomicAdjustments, fallbackStockMap);
+    if (txResults.length > 0) {
+      const committedMap = new Map(txResults.map(r => [r.materialId, r.nextStock]));
+      setMaterials(prev =>
+        prev.map(m => (committedMap.has(m.id) ? { ...m, currentStock: committedMap.get(m.id)!, updatedAt: now } : m))
+      );
     }
   };
 
@@ -1622,13 +1728,17 @@ function AppContent() {
     setProjects(prev => prev.map(p => p.id === projectId ? { ...p, materialProcessing: updatedMPs } : p));
     verifyMarkChanged();
 
-    try {
-      if (targetMp) await applyStockRollbackForDeletedMps([targetMp]);
-      await saveItem('projects', { id: projectId, materialProcessing: updatedMPs });
-    } catch (err) {
-      console.error("Error deleting material processing:", err);
-      handleFirestoreError(err, OperationType.WRITE, 'projects');
-    }
+    if (targetMp) await applyStockRollbackForDeletedMps([targetMp]);
+    await updateProjectAtomic(
+      projectId,
+      (latest) => {
+        const latestList: MaterialProcessing[] = Array.isArray(latest.materialProcessing)
+          ? latest.materialProcessing
+          : [];
+        return { materialProcessing: latestList.filter(m => m.id !== id) };
+      },
+      proj
+    );
   };
 
   const handleDeleteAllMaterialProcessing = async (targetProjectId?: string, itemIdsToDelete?: string[]) => {
@@ -1642,20 +1752,24 @@ function AppContent() {
       });
       setProjects(updatedProjects);
       verifyMarkChanged();
-      try {
-        await applyStockRollbackForDeletedMps(deletedMps);
-        const changedProjects = updatedProjects.filter((p, idx) => {
-          const orig = projects[idx];
-          return (orig.materialProcessing?.length || 0) !== (p.materialProcessing?.length || 0);
-        });
-        for (const p of changedProjects) {
-          await saveItem('projects', { id: p.id, materialProcessing: p.materialProcessing });
-        }
-        logActivity('task_progress' as any, `Deleted ${itemIdsToDelete.length} Material Processing items`);
-      } catch (err) {
-        console.error("Error deleting material processing items:", err);
-        handleFirestoreError(err, OperationType.WRITE, 'projects');
+      await applyStockRollbackForDeletedMps(deletedMps);
+      const changedProjects = updatedProjects.filter((p, idx) => {
+        const orig = projects[idx];
+        return (orig.materialProcessing?.length || 0) !== (p.materialProcessing?.length || 0);
+      });
+      for (const p of changedProjects) {
+        await updateProjectAtomic(
+          p.id,
+          (latest) => {
+            const latestList: MaterialProcessing[] = Array.isArray(latest.materialProcessing)
+              ? latest.materialProcessing
+              : [];
+            return { materialProcessing: latestList.filter(mp => !idSet.has(mp.id)) };
+          },
+          projects.find(orig => orig.id === p.id)
+        );
       }
+      logActivity('task_progress' as any, `Deleted ${itemIdsToDelete.length} Material Processing items`);
     } else if (targetProjectId) {
       const proj = projects.find(p => p.id === targetProjectId);
       if (!proj) return;
@@ -1666,7 +1780,11 @@ function AppContent() {
       verifyMarkChanged();
       try {
         await applyStockRollbackForDeletedMps(deletedMps);
-        await saveItem('projects', { id: targetProjectId, materialProcessing: [] });
+        await updateProjectAtomic(
+          targetProjectId,
+          () => ({ materialProcessing: [] }),
+          proj
+        );
         logActivity('task_progress' as any, `Deleted all ${count} Material Processing items in project ${proj.name}`);
       } catch (err) {
         console.error("Error deleting all material processing for project:", err);
@@ -1680,9 +1798,13 @@ function AppContent() {
       verifyMarkChanged();
       try {
         await applyStockRollbackForDeletedMps(deletedMps);
-        for (const p of updatedProjects) {
-          if (p.materialProcessing !== undefined) {
-            await saveItem('projects', { id: p.id, materialProcessing: [] });
+        for (const p of projects) {
+          if (p.materialProcessing && p.materialProcessing.length > 0) {
+            await updateProjectAtomic(
+              p.id,
+              () => ({ materialProcessing: [] }),
+              p
+            );
           }
         }
         logActivity('task_progress' as any, `Deleted all ${totalCount} Material Processing items across all projects`);
@@ -1727,17 +1849,35 @@ function AppContent() {
     );
     verifyMarkChanged();
 
-    try {
-      await saveItem('projects', updatedProjPatch);
+    const ok = await updateProjectAtomic(
+      projectId,
+      (latest) => {
+        const latestProj = { ...proj, ...latest } as Project;
+        const latestSynced = buildSyncedMaterialProcessingUpdate(
+          tpl,
+          latestProj,
+          latestProj.bomMultiplier || multiplier,
+          stockingMode,
+          currentUser?.name || 'System (BOM Sync)'
+        );
+        if (latestSynced.addedMps.length === 0 && latestSynced.updatedMps.length === 0) {
+          return null;
+        }
+        return {
+          bomTemplateId: latestProj.bomTemplateId || tpl.id,
+          assemblies: latestSynced.nextAssemblies,
+          materialProcessing: latestSynced.nextAllMps,
+        };
+      },
+      proj
+    );
+    if (ok) {
       logActivity(
         'project_edit',
         `Synced BOM "${tpl.name}" to ${proj.name}: +${synced.addedMps.length} new parts, ${synced.updatedMps.length} qty updated`,
         proj.id,
         proj.name
       );
-    } catch (err) {
-      console.error('Error syncing BOM to project:', err);
-      handleFirestoreError(err, OperationType.WRITE, 'projects');
     }
 
     return { added: synced.addedMps.length, updated: synced.updatedMps.length };
@@ -2108,7 +2248,7 @@ function AppContent() {
                   reportDate={reportDate}
                   setReportDate={setReportDate}
                   clearActivityLogs={() => {
-                    setRealActivities([]);
+                    setActivities([]);
                     verifyMarkChanged();
                   }}
                   openPrintView={() => window.print()}
@@ -2120,15 +2260,10 @@ function AppContent() {
                     projectsHook.setSpotlightOpen(true);
                   }}
                   onUpdateProject={(updatedProj) => {
-                    setProjects(prev => prev.map(p => p.id === updatedProj.id ? updatedProj : p));
-                    saveItem('projects', updatedProj);
-                    verifyMarkChanged();
-                    logActivity(
-                      'project_edit',
-                      'Updated project BAC budget from EVMS Cockpit',
-                      updatedProj.id,
-                      updatedProj.name
-                    );
+                    handleUpdateProject(updatedProj, {
+                      type: 'project_edit',
+                      action: 'Updated project BAC budget from EVMS Cockpit',
+                    });
                   }}
                 />
               )}
@@ -2160,15 +2295,10 @@ function AppContent() {
                   bulkDeleteProjects={projectsHook.bulkDeleteProjects}
                   // Gantt interactivity handlers
                   onUpdateProject={(updatedProj) => {
-                    setProjects(prev => prev.map(p => p.id === updatedProj.id ? updatedProj : p));
-                    saveItem('projects', updatedProj);
-                    verifyMarkChanged();
-                    logActivity(
-                      'project_edit',
-                      'Updated task schedules via Gantt chart drag-and-drop',
-                      updatedProj.id,
-                      updatedProj.name
-                    );
+                    handleUpdateProject(updatedProj, {
+                      type: 'project_edit',
+                      action: 'Updated task schedules via Gantt chart drag-and-drop',
+                    });
                   }}
                   onOpenDepModal={(key) => {
                     projectsHook.setDepModalRowKey(key);
@@ -2269,12 +2399,24 @@ function AppContent() {
                   onEnsureMasterData={masterData.ensureEntry}
                   initialProjectId={projectsHook.spotlightProjectId || undefined}
                   onCopyStructure={async (targetProjectId: string, newAssemblies: Assembly[]) => {
-                    const proj = projects.find(p => p.id === targetProjectId);
-                    if (!proj) return;
-                    const merged = [...(proj.assemblies || []), ...newAssemblies];
-                    setProjects(prev => prev.map(p => p.id === targetProjectId ? { ...p, assemblies: merged } : p));
+                    const proj = useAppStore.getState().projects.find(p => p.id === targetProjectId);
+                    if (!proj || newAssemblies.length === 0) return;
+                    const existingIds = new Set((proj.assemblies || []).map(a => a.id));
+                    const uniqueNew = newAssemblies.filter(a => !existingIds.has(a.id));
+                    if (uniqueNew.length === 0) return;
+                    setProjects(prev =>
+                      prev.map(p =>
+                        p.id === targetProjectId
+                          ? { ...p, assemblies: [...(p.assemblies || []), ...uniqueNew] }
+                          : p
+                      )
+                    );
                     try {
-                      await saveItem('projects', { id: targetProjectId, assemblies: merged });
+                      await updateProjectAtomic(
+                        targetProjectId,
+                        (latest) => buildAppendAssembliesPatch(latest, newAssemblies),
+                        proj
+                      );
                     } catch (err) {
                       console.error('Failed to copy structure:', err);
                     }
@@ -2292,15 +2434,10 @@ function AppContent() {
                   prefs={prefs}
                   onSetPref={(key, val) => setPref(key as any, val)}
                   onUpdateProject={(updatedProj) => {
-                    setProjects(prev => prev.map(p => p.id === updatedProj.id ? updatedProj : p));
-                    saveItem('projects', updatedProj);
-                    verifyMarkChanged();
-                    logActivity(
-                      'project_edit',
-                      'Updated task schedules via Gantt chart drag-and-drop',
-                      updatedProj.id,
-                      updatedProj.name
-                    );
+                    handleUpdateProject(updatedProj, {
+                      type: 'project_edit',
+                      action: 'Updated task schedules via Gantt chart drag-and-drop',
+                    });
                   }}
                   onOpenDepModal={(key) => {
                     projectsHook.setDepModalRowKey(key);
@@ -2336,15 +2473,10 @@ function AppContent() {
                     projectsHook.setSpotlightOpen(true);
                   }}
                   onUpdateProject={(updatedProj) => {
-                    setProjects(prev => prev.map(p => p.id === updatedProj.id ? updatedProj : p));
-                    saveItem('projects', updatedProj);
-                    verifyMarkChanged();
-                    logActivity(
-                      'project_edit',
-                      `Updated bay assignment to ${updatedProj.bay || 'Unassigned'}`,
-                      updatedProj.id,
-                      updatedProj.name
-                    );
+                    handleUpdateProject(updatedProj, {
+                      type: 'project_edit',
+                      action: `Updated bay assignment to ${updatedProj.bay || 'Unassigned'}`,
+                    });
                   }}
                   onNavigate={navigateTo}
                 />

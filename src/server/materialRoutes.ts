@@ -17,7 +17,32 @@ import {
 
 export const materialRouter = Router();
 
-// In-memory persistent cache for quick response & offline/credential-less fallback
+const FIRESTORE_DB_ID =
+  process.env.VITE_FIREBASE_DATABASE_ID || process.env.FIREBASE_DATABASE_ID || '';
+
+let firestoreUnavailable = false;
+
+function getAdminFirestore() {
+  if (firestoreUnavailable || getApps().length === 0) return null;
+  try {
+    return FIRESTORE_DB_ID ? getFirestore(FIRESTORE_DB_ID) : getFirestore();
+  } catch {
+    return null;
+  }
+}
+
+function isCredentialError(err: unknown): boolean {
+  const msg = String((err as any)?.message || '').toLowerCase();
+  const code = String((err as any)?.code || '').toLowerCase();
+  return (
+    code === 'unauthenticated' ||
+    msg.includes('could not load the default credentials') ||
+    msg.includes('default credentials') ||
+    msg.includes('unable to detect a project id')
+  );
+}
+
+// Fallback cache used ONLY when Admin Firestore credentials are absent in local dev
 let offcutInventoryCache: OffcutInventoryItem[] = [
   {
     id: 'OFC-2026-001',
@@ -300,7 +325,47 @@ export function parseRawMaterialQR(qrString: string): RawMaterialQRData {
  * 1. Validate Scanned Raw Material QR against Work Order BOM Requirements
  * Instant Discrepancy & MTC/Heat Mismatch Detection
  */
-materialRouter.post('/validate-spec', (req: Request, res: Response) => {
+async function loadOffcuts(): Promise<OffcutInventoryItem[]> {
+  const firestore = getAdminFirestore();
+  if (!firestore) return [...offcutInventoryCache];
+  try {
+    const snap = await firestore
+      .collection('offcut_inventory')
+      .orderBy('createdAt', 'desc')
+      .limit(500)
+      .get();
+    return snap.docs.map((d) => ({ ...(d.data() as OffcutInventoryItem), id: d.id }));
+  } catch (err) {
+    if (isCredentialError(err)) {
+      firestoreUnavailable = true;
+      console.warn('[materialRoutes] Firestore credentials unavailable; using fallback cache.');
+      return [...offcutInventoryCache];
+    }
+    throw err;
+  }
+}
+
+async function loadProcessingLogs(): Promise<ProcessingLog[]> {
+  const firestore = getAdminFirestore();
+  if (!firestore) return [...processingLogsCache];
+  try {
+    const snap = await firestore
+      .collection('processing_logs')
+      .orderBy('timestamp', 'desc')
+      .limit(500)
+      .get();
+    return snap.docs.map((d) => ({ ...(d.data() as ProcessingLog), id: d.id }));
+  } catch (err) {
+    if (isCredentialError(err)) {
+      firestoreUnavailable = true;
+      console.warn('[materialRoutes] Firestore credentials unavailable; using fallback cache.');
+      return [...processingLogsCache];
+    }
+    throw err;
+  }
+}
+
+materialRouter.post('/validate-spec', async (req: Request, res: Response) => {
   try {
     const {
       rawQrData,
@@ -362,7 +427,8 @@ materialRouter.post('/validate-spec', (req: Request, res: Response) => {
     }
 
     // Query if matching reusable offcuts exist for this BOM requirement
-    const matchingOffcuts = offcutInventoryCache.filter(
+    const allOffcuts = await loadOffcuts();
+    const matchingOffcuts = allOffcuts.filter(
       o => o.status === 'available' &&
            normalizeGrade(o.materialGrade) === expNorm &&
            Math.abs(o.thicknessMm - (expectedThicknessMm || 0)) <= 0.5
@@ -389,7 +455,7 @@ materialRouter.post('/validate-spec', (req: Request, res: Response) => {
 /**
  * 2. Record Cutting / Processing Log with Yield & Offcut Registration
  */
-materialRouter.post('/process-log', (req: Request, res: Response) => {
+materialRouter.post('/process-log', async (req: Request, res: Response) => {
   try {
     const {
       workOrder,
@@ -510,23 +576,28 @@ materialRouter.post('/process-log', (req: Request, res: Response) => {
       notes: validationOverrideNote || 'Processing run completed successfully.'
     };
 
-    processingLogsCache.unshift(logEntry);
-
-    // Sync to Firestore if admin app initialized
-    if (getApps().length > 0) {
+    // Persist atomically to Firestore when Admin SDK credentials are active
+    const firestore = getAdminFirestore();
+    if (firestore) {
       try {
-        const firestore = getFirestore();
-        firestore.collection('processing_logs').doc(logId).set(logEntry).catch(e => {
-          console.warn('Background Firestore log write failed:', e?.message || e);
-        });
+        const batch = firestore.batch();
+        batch.set(firestore.collection('processing_logs').doc(logId), logEntry);
         if (createdOffcut) {
-          firestore.collection('offcut_inventory').doc(createdOffcut.id).set(createdOffcut).catch(e => {
-            console.warn('Background Firestore offcut write failed:', e?.message || e);
-          });
+          batch.set(firestore.collection('offcut_inventory').doc(createdOffcut.id), createdOffcut);
         }
+        await batch.commit();
       } catch (err) {
-        console.warn('Firestore sync skipped in serverless environment.');
+        if (isCredentialError(err)) {
+          firestoreUnavailable = true;
+          processingLogsCache.unshift(logEntry);
+          if (createdOffcut) offcutInventoryCache.unshift(createdOffcut);
+        } else {
+          throw err;
+        }
       }
+    } else {
+      processingLogsCache.unshift(logEntry);
+      if (createdOffcut) offcutInventoryCache.unshift(createdOffcut);
     }
 
     res.json({
@@ -546,11 +617,11 @@ materialRouter.post('/process-log', (req: Request, res: Response) => {
 /**
  * 3. List Offcut Inventory with Filtering & Search
  */
-materialRouter.get('/offcuts', (req: Request, res: Response) => {
+materialRouter.get('/offcuts', async (req: Request, res: Response) => {
   try {
     const { status, grade, search, rackLocation } = req.query;
 
-    let items = [...offcutInventoryCache];
+    let items = await loadOffcuts();
 
     if (status && typeof status === 'string' && status !== 'all') {
       items = items.filter(i => i.status.toLowerCase() === status.toLowerCase());
@@ -587,7 +658,7 @@ materialRouter.get('/offcuts', (req: Request, res: Response) => {
  * 4. Reusable Offcut Suggestion Engine
  * Prioritizes offcut inventory before cutting fresh full raw plates!
  */
-materialRouter.get('/offcuts/suggest', (req: Request, res: Response) => {
+materialRouter.get('/offcuts/suggest', async (req: Request, res: Response) => {
   try {
     const { grade, thicknessMm, lengthMm, widthMm, requiredQty } = req.query;
 
@@ -604,8 +675,9 @@ materialRouter.get('/offcuts/suggest', (req: Request, res: Response) => {
 
     const normTargetGrade = normalizeGrade(targetGrade);
 
+    const allOffcuts = await loadOffcuts();
     // Filter available offcuts with valid positive dimensions and matching grade & thickness
-    const candidates = offcutInventoryCache.filter(o => {
+    const candidates = allOffcuts.filter(o => {
       if (o.status !== 'available') return false;
       if (o.lengthMm <= 0 || o.widthMm <= 0) return false;
       if (normTargetGrade && normalizeGrade(o.materialGrade) !== normTargetGrade) return false;
@@ -673,7 +745,7 @@ materialRouter.get('/offcuts/suggest', (req: Request, res: Response) => {
 /**
  * 5. Reserve Material / Offcut for a Work Order
  */
-materialRouter.post('/reserve', (req: Request, res: Response) => {
+materialRouter.post('/reserve', async (req: Request, res: Response) => {
   try {
     const {
       workOrder,
@@ -695,23 +767,6 @@ materialRouter.post('/reserve', (req: Request, res: Response) => {
     if (!workOrder || !sourceMaterialId) {
       res.status(400).json({ error: 'workOrder and sourceMaterialId are required for reservation.' });
       return;
-    }
-
-    // If source is offcut, verify it exists and is currently available (prevent double-reservation)
-    if (sourceType === 'reusable_offcut') {
-      const offcut = offcutInventoryCache.find(o => o.id === sourceMaterialId);
-      if (!offcut) {
-        res.status(404).json({ error: `Offcut ${sourceMaterialId} was not found.` });
-        return;
-      }
-      if (offcut.status !== 'available') {
-        res.status(409).json({
-          error: `Offcut ${sourceMaterialId} is already ${offcut.status} and cannot be reserved again.`
-        });
-        return;
-      }
-      offcut.status = 'reserved';
-      offcut.allocatedWorkOrder = workOrder;
     }
 
     const nowDate = new Date();
@@ -746,6 +801,66 @@ materialRouter.post('/reserve', (req: Request, res: Response) => {
       notes
     };
 
+    const firestore = getAdminFirestore();
+    if (firestore) {
+      try {
+        if (sourceType === 'reusable_offcut') {
+          const offcutRef = firestore.collection('offcut_inventory').doc(String(sourceMaterialId));
+          const resRef = firestore.collection('material_reservations').doc(reservationId);
+          await firestore.runTransaction(async (tx) => {
+            const snap = await tx.get(offcutRef);
+            if (!snap.exists) {
+              const e = new Error(`Offcut ${sourceMaterialId} was not found.`);
+              (e as any).httpStatus = 404;
+              throw e;
+            }
+            const data = snap.data() as OffcutInventoryItem;
+            if (data.status !== 'available') {
+              const e = new Error(`Offcut ${sourceMaterialId} is already ${data.status} and cannot be reserved again.`);
+              (e as any).httpStatus = 409;
+              throw e;
+            }
+            tx.update(offcutRef, {
+              status: 'reserved',
+              allocatedWorkOrder: workOrder,
+              reservedAt: now,
+            });
+            tx.set(resRef, reservation);
+          });
+        } else {
+          await firestore.collection('material_reservations').doc(reservationId).set(reservation);
+        }
+        res.json({ success: true, reservationId, reservation });
+        return;
+      } catch (err: any) {
+        if (err?.httpStatus === 404 || err?.httpStatus === 409) {
+          res.status(err.httpStatus).json({ error: err.message });
+          return;
+        }
+        if (isCredentialError(err)) {
+          firestoreUnavailable = true;
+        } else {
+          throw err;
+        }
+      }
+    }
+
+    // Fallback path ONLY when Admin Firestore credentials are absent
+    if (sourceType === 'reusable_offcut') {
+      const offcut = offcutInventoryCache.find(o => o.id === sourceMaterialId);
+      if (!offcut) {
+        res.status(404).json({ error: `Offcut ${sourceMaterialId} was not found.` });
+        return;
+      }
+      if (offcut.status !== 'available') {
+        res.status(409).json({
+          error: `Offcut ${sourceMaterialId} is already ${offcut.status} and cannot be reserved again.`
+        });
+        return;
+      }
+      offcut.status = 'reserved';
+      offcut.allocatedWorkOrder = workOrder;
+    }
     reservationsCache.unshift(reservation);
 
     res.json({
@@ -762,108 +877,123 @@ materialRouter.post('/reserve', (req: Request, res: Response) => {
 /**
  * 6. Material Variance & Yield Analytics Metrics (Recharts Data Source)
  */
-materialRouter.get('/analytics/variance', (_req: Request, res: Response) => {
+materialRouter.get('/analytics/variance', async (_req: Request, res: Response) => {
   try {
-    const totalRaw = processingLogsCache.reduce((sum, l) => sum + l.rawStockWeightKg, 0);
-    const totalGood = processingLogsCache.reduce((sum, l) => sum + l.goodPartsWeightKg, 0);
-    const totalScrap = processingLogsCache.reduce((sum, l) => sum + l.scrapWeightKg, 0);
-    const totalOffcut = processingLogsCache.reduce((sum, l) => sum + l.usableOffcutWeightKg, 0);
+    const [logs, offcuts] = await Promise.all([loadProcessingLogs(), loadOffcuts()]);
+    const totalRaw = Number(logs.reduce((sum, l) => sum + (Number(l.rawStockWeightKg) || 0), 0).toFixed(1));
+    const totalGood = Number(logs.reduce((sum, l) => sum + (Number(l.goodPartsWeightKg) || 0), 0).toFixed(1));
+    const totalScrap = Number(logs.reduce((sum, l) => sum + (Number(l.scrapWeightKg) || 0), 0).toFixed(1));
+    const totalOffcut = Number(logs.reduce((sum, l) => sum + (Number(l.usableOffcutWeightKg) || 0), 0).toFixed(1));
 
-    const overallYield = totalRaw > 0 ? Number((((totalGood + totalOffcut) / totalRaw) * 100).toFixed(1)) : 92.4;
+    const overallYield =
+      totalRaw > 0 ? Number((((totalGood + totalOffcut) / totalRaw) * 100).toFixed(1)) : 0;
 
-    // Cumulative Offcut Reuse Cost Savings
-    const offcutSavings = offcutInventoryCache
-      .filter(o => o.status === 'consumed' || o.status === 'reserved' || o.status === 'available')
-      .reduce((sum, o) => sum + o.estimatedValue, 0);
+    // Cumulative Offcut Reuse Cost Savings & weight from actual offcut records
+    const reusedOffcuts = offcuts.filter(
+      (o) => o.status === 'consumed' || o.status === 'reserved'
+    );
+    const totalOffcutsReusedKg = Number(
+      reusedOffcuts.reduce((sum, o) => sum + (Number(o.approxWeightKg) || 0), 0).toFixed(1)
+    );
+    const offcutSavings = Math.round(
+      reusedOffcuts.reduce((sum, o) => sum + (Number(o.estimatedValue) || 0), 0)
+    );
 
-    // Machine performance metrics
+    // Machine performance metrics from actual logs only
     const machinesList: CuttingMachineType[] = ['cnc_plasma', 'fiber_laser', 'oxy_fuel', 'bandsaw'];
-    const machineMetrics = machinesList.map(mType => {
+    const machineMetrics = machinesList.map((mType) => {
       const cfg = CUTTING_MACHINES[mType];
-      const mLogs = processingLogsCache.filter(l => l.machine === mType);
-      const mRaw = mLogs.reduce((acc, l) => acc + l.rawStockWeightKg, 0);
-      const mGood = mLogs.reduce((acc, l) => acc + l.goodPartsWeightKg, 0);
-      const mScrap = mLogs.reduce((acc, l) => acc + l.scrapWeightKg, 0);
-      const mOffcut = mLogs.reduce((acc, l) => acc + l.usableOffcutWeightKg, 0);
+      const mLogs = logs.filter((l) => l.machine === mType);
+      const mRaw = Number(mLogs.reduce((acc, l) => acc + (Number(l.rawStockWeightKg) || 0), 0).toFixed(1));
+      const mGood = Number(mLogs.reduce((acc, l) => acc + (Number(l.goodPartsWeightKg) || 0), 0).toFixed(1));
+      const mScrap = Number(mLogs.reduce((acc, l) => acc + (Number(l.scrapWeightKg) || 0), 0).toFixed(1));
+      const mOffcut = Number(mLogs.reduce((acc, l) => acc + (Number(l.usableOffcutWeightKg) || 0), 0).toFixed(1));
 
-      const yieldRatioPct = mRaw > 0 ? Number((((mGood + mOffcut) / mRaw) * 100).toFixed(1)) : (100 - cfg.benchmarkScrapRatePct);
-      const scrapRatioPct = mRaw > 0 ? Number(((mScrap / mRaw) * 100).toFixed(1)) : cfg.benchmarkScrapRatePct;
+      const yieldRatioPct =
+        mRaw > 0 ? Number((((mGood + mOffcut) / mRaw) * 100).toFixed(1)) : 0;
+      const scrapRatioPct =
+        mRaw > 0 ? Number(((mScrap / mRaw) * 100).toFixed(1)) : 0;
 
       return {
         machine: mType,
         name: cfg.name,
-        runsCount: mLogs.length || 4,
-        totalRawKg: mRaw || 2500,
-        goodPartsKg: mGood || 2280,
-        scrapKg: mScrap || 120,
+        runsCount: mLogs.length,
+        totalRawKg: mRaw,
+        goodPartsKg: mGood,
+        scrapKg: mScrap,
         yieldRatioPct,
         scrapRatioPct,
-        targetScrapPct: cfg.benchmarkScrapRatePct
+        targetScrapPct: cfg.benchmarkScrapRatePct,
       };
     });
 
-    // Monthly Savings Trend
-    const monthlySavings = [
-      { month: 'Jan', offcutsReusedKg: 420, savingsIdr: 16800000 },
-      { month: 'Feb', offcutsReusedKg: 580, savingsIdr: 23200000 },
-      { month: 'Mar', offcutsReusedKg: 790, savingsIdr: 31600000 },
-      { month: 'Apr', offcutsReusedKg: 650, savingsIdr: 26000000 },
-      { month: 'May', offcutsReusedKg: 910, savingsIdr: 36400000 },
-      { month: 'Jun (MTD)', offcutsReusedKg: 1050, savingsIdr: 42000000 }
-    ];
+    // Monthly Savings Trend aggregated from reused/reserved offcuts
+    const monthBuckets = new Map<string, { offcutsReusedKg: number; savingsIdr: number }>();
+    for (const o of reusedOffcuts) {
+      const rawDate = (o as any).reservedAt || o.createdAt || '';
+      const monthKey = typeof rawDate === 'string' && rawDate.length >= 7 ? rawDate.slice(0, 7) : 'Unknown';
+      const bucket = monthBuckets.get(monthKey) || { offcutsReusedKg: 0, savingsIdr: 0 };
+      bucket.offcutsReusedKg = Number((bucket.offcutsReusedKg + (Number(o.approxWeightKg) || 0)).toFixed(1));
+      bucket.savingsIdr += Math.round(Number(o.estimatedValue) || 0);
+      monthBuckets.set(monthKey, bucket);
+    }
+    const monthlySavings = Array.from(monthBuckets.entries())
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([month, data]) => ({ month, ...data }));
 
-    // WO Consumption Variance
-    const consumptionVarianceByWO = [
-      {
-        workOrder: 'WO-2026-001',
-        projectName: 'Main Deck Piping Structural Assembly',
-        plannedKg: 3100,
-        actualKg: 3014,
-        varianceKg: -86,
-        variancePct: -2.8,
-        yieldPct: 93.6
-      },
-      {
-        workOrder: 'WO-2026-002',
-        projectName: 'Exhaust Heat Shield Ducting',
-        plannedKg: 1550,
-        actualKg: 1507,
-        varianceKg: -43,
-        variancePct: -2.7,
-        yieldPct: 97.1
-      },
-      {
-        workOrder: 'WO-2026-003',
-        projectName: 'Heavy Chute Wear Liner Replacement',
-        plannedKg: 2200,
-        actualKg: 2280,
-        varianceKg: 80,
-        variancePct: +3.6,
-        yieldPct: 89.2
-      },
-      {
-        workOrder: 'WO-2026-004',
-        projectName: 'Mining Dump Body Rear Gate Pivot',
-        plannedKg: 4800,
-        actualKg: 4620,
-        varianceKg: -180,
-        variancePct: -3.7,
-        yieldPct: 94.5
-      }
-    ];
+    // WO Consumption Variance aggregated from actual processing logs
+    const woBuckets = new Map<
+      string,
+      { workOrder: string; projectName: string; rawKg: number; goodKg: number; offcutKg: number }
+    >();
+    for (const l of logs) {
+      const wo = String(l.workOrder || 'UNASSIGNED').trim() || 'UNASSIGNED';
+      const existing = woBuckets.get(wo) || {
+        workOrder: wo,
+        projectName: l.projectName || wo,
+        rawKg: 0,
+        goodKg: 0,
+        offcutKg: 0,
+      };
+      existing.rawKg += Number(l.rawStockWeightKg) || 0;
+      existing.goodKg += Number(l.goodPartsWeightKg) || 0;
+      existing.offcutKg += Number(l.usableOffcutWeightKg) || 0;
+      woBuckets.set(wo, existing);
+    }
+    const consumptionVarianceByWO = Array.from(woBuckets.values()).map((w) => {
+      const actualKg = Number(w.rawKg.toFixed(1));
+      const plannedKg = Number((w.goodKg + w.offcutKg).toFixed(1));
+      const varianceKg = Number((actualKg - plannedKg).toFixed(1));
+      const variancePct =
+        plannedKg > 0 ? Number(((varianceKg / plannedKg) * 100).toFixed(1)) : 0;
+      const yieldPct =
+        actualKg > 0 ? Number((((w.goodKg + w.offcutKg) / actualKg) * 100).toFixed(1)) : 0;
+      return {
+        workOrder: w.workOrder,
+        projectName: w.projectName,
+        plannedKg,
+        actualKg,
+        varianceKg,
+        variancePct,
+        yieldPct,
+      };
+    });
+
+    const varianceRatePct =
+      totalRaw > 0 ? Number((((totalRaw - (totalGood + totalOffcut)) / totalRaw) * 100).toFixed(1)) : 0;
 
     const kpiResponse: MaterialVarianceKPIs = {
       overallYieldPct: overallYield,
       targetYieldPct: 90.0,
-      totalRawConsumedKg: totalRaw || 4521,
-      totalGoodPartsKg: totalGood || 3800,
-      totalScrapKg: totalScrap || 236,
-      totalOffcutsReusedKg: 485,
-      cumulativeCostSavedIdr: offcutSavings || 68250000,
-      varianceRatePct: -1.9,
+      totalRawConsumedKg: totalRaw,
+      totalGoodPartsKg: totalGood,
+      totalScrapKg: totalScrap,
+      totalOffcutsReusedKg,
+      cumulativeCostSavedIdr: offcutSavings,
+      varianceRatePct,
       machineMetrics,
       monthlySavings,
-      consumptionVarianceByWO
+      consumptionVarianceByWO,
     };
 
     res.json(kpiResponse);
@@ -874,98 +1004,81 @@ materialRouter.get('/analytics/variance', (_req: Request, res: Response) => {
 });
 
 /**
- * 7. Query Target BOM Items for Material Cutting
+ * 7. Query Real BOM / Material Processing Items from Firestore Projects
  */
-materialRouter.get('/bom-items', (_req: Request, res: Response) => {
-  const sampleBomItems: BOMItemEntity[] = [
-    {
-      id: 'BOM-001',
-      projectId: 'proj_1',
-      projectName: 'Main Deck Piping Structural Assembly',
-      workOrder: 'WO-2026-001',
-      partNumber: 'AB-FP-101',
-      description: 'Floor Plate Main Stiffener 12mm',
-      materialGrade: 'Hardox 450',
-      thicknessMm: 12,
-      lengthMm: 1650,
-      widthMm: 420,
-      nestingCode: 'NST-793-04A',
-      requiredQty: 12,
-      processedQty: 8,
-      unit: 'pcs',
-      weightPerUnitKg: 65.3,
-      totalPlannedWeightKg: 783.6,
-      targetMachine: 'cnc_plasma',
-      status: 'in_progress',
-      mtcRequired: true,
-      notes: 'Critical wear plate for body floor'
-    },
-    {
-      id: 'BOM-002',
-      projectId: 'proj_1',
-      projectName: 'Main Deck Piping Structural Assembly',
-      workOrder: 'WO-2026-001',
-      partNumber: 'AB-BR-105',
-      description: 'Heavy Flange Bracket 20mm',
-      materialGrade: 'S355JR',
-      thicknessMm: 20,
-      lengthMm: 950,
-      widthMm: 380,
-      nestingCode: 'NST-BRK-02',
-      requiredQty: 8,
-      processedQty: 6,
-      unit: 'pcs',
-      weightPerUnitKg: 56.7,
-      totalPlannedWeightKg: 453.6,
-      targetMachine: 'oxy_fuel',
-      status: 'in_progress',
-      mtcRequired: true,
-      notes: 'Structural gusset plates'
-    },
-    {
-      id: 'BOM-003',
-      projectId: 'proj_2',
-      projectName: 'Exhaust Heat Shield Ducting System',
-      workOrder: 'WO-2026-002',
-      partNumber: 'AB-SH-202',
-      description: 'Side Liner Heat Deflector 16mm',
-      materialGrade: 'Bisalloy 400',
-      thicknessMm: 16,
-      lengthMm: 1800,
-      widthMm: 500,
-      nestingCode: 'NST-DEF-01',
-      requiredQty: 16,
-      processedQty: 12,
-      unit: 'pcs',
-      weightPerUnitKg: 113.0,
-      totalPlannedWeightKg: 1808.0,
-      targetMachine: 'fiber_laser',
-      status: 'in_progress',
-      mtcRequired: true
-    },
-    {
-      id: 'BOM-004',
-      projectId: 'proj_4',
-      projectName: 'Mining Dump Body Rear Gate Pivot',
-      workOrder: 'WO-2026-004',
-      partNumber: 'AB-PV-301',
-      description: 'Pivot Arm Lug Plate 20mm',
-      materialGrade: 'S355JR',
-      thicknessMm: 20,
-      lengthMm: 1100,
-      widthMm: 450,
-      nestingCode: 'NST-PIVOT-01',
-      requiredQty: 4,
-      processedQty: 0,
-      unit: 'pcs',
-      weightPerUnitKg: 77.7,
-      totalPlannedWeightKg: 310.8,
-      targetMachine: 'cnc_plasma',
-      status: 'pending',
-      mtcRequired: true,
-      notes: 'Candidate for remnant OFC-2026-004'
+materialRouter.get('/bom-items', async (_req: Request, res: Response) => {
+  try {
+    const firestore = getAdminFirestore();
+    if (!firestore) {
+      res.json({ bomItems: [] });
+      return;
     }
-  ];
 
-  res.json({ bomItems: sampleBomItems });
+    const snap = await firestore.collection('projects').limit(200).get();
+    const bomItems: BOMItemEntity[] = [];
+
+    snap.forEach((docSnap) => {
+      const proj = docSnap.data() as Record<string, any>;
+      const mps = Array.isArray(proj.materialProcessing) ? proj.materialProcessing : [];
+      for (const mp of mps) {
+        if (!mp) continue;
+        const requiredQty = Math.max(0, Number(mp.qty || mp.requiredQty || 0));
+        const processedQty = Math.max(0, Number(mp.processedQty || (mp.stages?.cutting?.status === 'done' ? requiredQty : 0)));
+        const lengthMm = Number(mp.lengthMm || mp.length || 0);
+        const widthMm = Number(mp.widthMm || mp.width || 0);
+        const thicknessMm = Number(mp.thicknessMm || mp.thickness || 0);
+        const weightPerUnitKg = Number(mp.weightPerUnitKg || mp.unitWeightKg || 0);
+        const totalPlannedWeightKg =
+          Number(mp.totalWeightKg || mp.totalPlannedWeightKg || 0) ||
+          Number((weightPerUnitKg * requiredQty).toFixed(1));
+
+        const stageStatus = mp.stages?.cutting?.status;
+        const status: BOMItemEntity['status'] =
+          stageStatus === 'done'
+            ? 'completed'
+            : stageStatus === 'in_progress'
+            ? 'in_progress'
+            : 'pending';
+
+        const rawUnit = String(mp.unit || 'pcs').toLowerCase();
+        const unit: BOMItemEntity['unit'] =
+          rawUnit === 'sheet' || rawUnit === 'meter' || rawUnit === 'kg'
+            ? rawUnit
+            : 'pcs';
+
+        bomItems.push({
+          id: String(mp.id || `${docSnap.id}_${bomItems.length}`),
+          projectId: String(proj.id || docSnap.id),
+          projectName: String(proj.name || mp.projectName || 'Unnamed Project'),
+          workOrder: String(proj.client || mp.workOrder || ''),
+          partNumber: String(mp.partNo || mp.partNumber || mp.materialName || 'PART'),
+          description: String(mp.materialName || mp.description || mp.subAssembly || 'BOM Item'),
+          materialGrade: String(mp.grade || mp.materialGrade || mp.spec || 'Steel'),
+          thicknessMm,
+          lengthMm,
+          widthMm,
+          nestingCode: mp.nestingCode || undefined,
+          requiredQty,
+          processedQty,
+          unit,
+          weightPerUnitKg,
+          totalPlannedWeightKg,
+          targetMachine: (mp.targetMachine as CuttingMachineType) || 'cnc_plasma',
+          status,
+          mtcRequired: Boolean(mp.mtcRequired),
+          notes: mp.notes || undefined,
+        });
+      }
+    });
+
+    res.json({ bomItems });
+  } catch (err: any) {
+    if (isCredentialError(err)) {
+      firestoreUnavailable = true;
+      res.json({ bomItems: [] });
+      return;
+    }
+    console.error('Error loading BOM items from Firestore:', err);
+    res.status(500).json({ error: 'Failed to load BOM items' });
+  }
 });

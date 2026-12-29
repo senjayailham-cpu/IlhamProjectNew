@@ -1,29 +1,36 @@
 import { useState, useEffect } from 'react';
 import { db, auth } from '../firebase';
-import { collection, onSnapshot, doc, setDoc, updateDoc, deleteDoc, writeBatch } from 'firebase/firestore';
+import {
+  collection,
+  onSnapshot,
+  doc,
+  setDoc,
+  updateDoc,
+  deleteDoc,
+  writeBatch,
+  increment,
+} from 'firebase/firestore';
 import { MasterDataEntry } from '../types';
 import { uid } from '../utils';
 
 export function useMasterData(enabled: boolean) {
-  const [entries, setEntries] = useState<MasterDataEntry[]>(() => {
-    try {
-      if (typeof window !== 'undefined') {
-        const cached = localStorage.getItem('epc_masterdata_cache_v1') || localStorage.getItem('austin_masterdata_cache_v1');
-        if (cached) {
-          const parsed = JSON.parse(cached);
-          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-        }
-      }
-    } catch (e) {}
-    return [];
-  });
+  const [entries, setEntries] = useState<MasterDataEntry[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
 
   useEffect(() => {
     if (!enabled) {
+      setEntries([]);
       setLoading(false);
       return;
     }
+
+    // Clear legacy localStorage cache once (IndexedDB handles offline persistence)
+    try {
+      if (typeof window !== 'undefined') {
+        localStorage.removeItem('epc_masterdata_cache_v1');
+        localStorage.removeItem('austin_masterdata_cache_v1');
+      }
+    } catch {}
 
     const colRef = collection(db, 'masterData');
     const unsubscribe = onSnapshot(
@@ -35,11 +42,6 @@ export function useMasterData(enabled: boolean) {
         });
         setEntries(list);
         setLoading(false);
-        try {
-          if (typeof window !== 'undefined' && list.length > 0) {
-            localStorage.setItem('epc_masterdata_cache_v1', JSON.stringify(list));
-          }
-        } catch (e) {}
       },
       (error) => {
         console.warn('Firestore real-time sync notice on masterData:', error);
@@ -102,8 +104,8 @@ export function useMasterData(enabled: boolean) {
     try {
       if (existing) {
         const docRef = doc(db, 'masterData', existing.id);
-        const updates: any = {
-          usageCount: (existing.usageCount || 0) + 1,
+        const updates: Record<string, any> = {
+          usageCount: increment(1),
           lastUsedAt: nowIso,
         };
         if (gaNumber && gaNumber.trim() && !existing.gaNumber) {
@@ -161,13 +163,13 @@ export function useMasterData(enabled: boolean) {
       const mainEntry = entries.find((e) => e.id === keepId);
       if (!mainEntry) return;
 
-      let totalUsageCount = mainEntry.usageCount || 0;
+      let addedUsageCount = 0;
       let mergedGaNumber = mainEntry.gaNumber;
 
       for (const id of mergeFromIds) {
         const entry = entries.find((e) => e.id === id);
         if (entry) {
-          totalUsageCount += entry.usageCount || 0;
+          addedUsageCount += entry.usageCount || 0;
           if (!mergedGaNumber && entry.gaNumber) {
             mergedGaNumber = entry.gaNumber;
           }
@@ -175,11 +177,14 @@ export function useMasterData(enabled: boolean) {
       }
 
       const mainRef = doc(db, 'masterData', keepId);
-      await updateDoc(mainRef, {
-        usageCount: totalUsageCount,
+      const mergeUpdates: Record<string, any> = {
         lastUsedAt: new Date().toISOString(),
         ...(mergedGaNumber ? { gaNumber: mergedGaNumber } : {}),
-      });
+      };
+      if (addedUsageCount > 0) {
+        mergeUpdates.usageCount = increment(addedUsageCount);
+      }
+      await updateDoc(mainRef, mergeUpdates);
 
       const batch = writeBatch(db);
       for (const id of mergeFromIds) {

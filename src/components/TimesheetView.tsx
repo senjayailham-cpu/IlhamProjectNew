@@ -13,6 +13,8 @@ import { ProjectHoursAllTimeTab } from './timesheet/ProjectHoursAllTimeTab';
 import { CrewProductivityTab } from './timesheet/CrewProductivityTab';
 import { useAppStore } from '../store';
 import { matchesProjectEntry, summarizeDailyAttendance } from '../utils/timesheetHelpers';
+import { LoadOlderBar } from './common/LoadOlderBar';
+import { loadRecordsByDateRange, usePaginationStore } from '../services/collectionPagination';
 
 interface TimesheetViewProps {
   mode?: 'daily' | 'reports';
@@ -54,6 +56,12 @@ export default function TimesheetView({
   const projects = propProjects?.length ? propProjects : storeProjects;
   const currentUser = propUser || storeCurrentUser;
   const timesheetDate = propTimesheetDate || getLocalDateStr();
+  const tsPagination = usePaginationStore((s) => s.collections.timesheets);
+  const isViewingOlderThanLoaded =
+    mode === 'daily' &&
+    Boolean(tsPagination.oldestDate) &&
+    tsPagination.hasMore &&
+    timesheetDate < (tsPagination.oldestDate || '');
 
   // Report sub-view when in 'reports' mode
   const [reportView, setReportView] = useState<'alltime' | 'reporting' | 'productivity'>('alltime');
@@ -466,38 +474,69 @@ export default function TimesheetView({
 
   if (mode === 'daily') {
     return (
-      <DailyTimesheetTab
-        timesheets={timesheets}
-        employees={employees}
-        projects={projects}
-        timesheetDate={timesheetDate}
-        setTimesheetDate={setTimesheetDate}
-        dayEntries={filteredDayEntries}
-        unfilteredDayEntriesCount={dayEntries.length}
-        counts={counts}
-        totalHrsToday={totalHrsToday}
-        coordNames={coordNames}
-        coordGroups={coordGroups}
-        tsGroupCollapsed={tsGroupCollapsed}
-        shiftDate={shiftDate}
-        jumpToday={jumpToday}
-        openAddTimesheet={openAddTimesheet}
-        openEditTimesheet={openEditTimesheet}
-        deleteTsEntry={deleteTsEntry}
-        toggleGroup={toggleGroup}
-        openSpotlight={openSpotlight}
-        searchQuery={searchQuery}
-        setSearchQuery={setSearchQuery}
-        projectFilter={projectFilter}
-        setProjectFilter={setProjectFilter}
-        employeeFilter={employeeFilter}
-        setEmployeeFilter={setEmployeeFilter}
-        auditFilter={auditFilter}
-        setAuditFilter={setAuditFilter}
-        auditCounts={auditCounts}
-        empDailyTotalMap={empDailyTotalMap}
-        currentUser={currentUser}
-      />
+      <div className="space-y-3">
+        {isViewingOlderThanLoaded && (
+          <div className="bg-amber-500/10 border border-amber-500/30 rounded-xl px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+            <span className="text-base-text">
+              Selected date <strong className="font-mono">{timesheetDate}</strong> is older than the currently loaded history (oldest:{' '}
+              <span className="font-mono">{tsPagination.oldestDate}</span>).
+            </span>
+            <button
+              type="button"
+              disabled={tsPagination.isRangeLoading}
+              onClick={() => {
+                const monthStart = `${timesheetDate.slice(0, 7)}-01`;
+                const dt = new Date(`${monthStart}T12:00:00`);
+                dt.setMonth(dt.getMonth() + 1);
+                dt.setDate(0);
+                const monthEnd = getLocalDateStr(dt);
+                void loadRecordsByDateRange('timesheets', monthStart, monthEnd);
+              }}
+              className="min-h-[36px] sm:min-h-0 px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white font-condensed font-bold uppercase tracking-wider cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50"
+            >
+              {tsPagination.isRangeLoading ? 'Loading Month...' : `Load ${timesheetDate.slice(0, 7)}`}
+            </button>
+          </div>
+        )}
+        <DailyTimesheetTab
+          timesheets={timesheets}
+          employees={employees}
+          projects={projects}
+          timesheetDate={timesheetDate}
+          setTimesheetDate={setTimesheetDate}
+          dayEntries={filteredDayEntries}
+          unfilteredDayEntriesCount={dayEntries.length}
+          counts={counts}
+          totalHrsToday={totalHrsToday}
+          coordNames={coordNames}
+          coordGroups={coordGroups}
+          tsGroupCollapsed={tsGroupCollapsed}
+          shiftDate={shiftDate}
+          jumpToday={jumpToday}
+          openAddTimesheet={openAddTimesheet}
+          openEditTimesheet={openEditTimesheet}
+          deleteTsEntry={deleteTsEntry}
+          toggleGroup={toggleGroup}
+          openSpotlight={openSpotlight}
+          searchQuery={searchQuery}
+          setSearchQuery={setSearchQuery}
+          projectFilter={projectFilter}
+          setProjectFilter={setProjectFilter}
+          employeeFilter={employeeFilter}
+          setEmployeeFilter={setEmployeeFilter}
+          auditFilter={auditFilter}
+          setAuditFilter={setAuditFilter}
+          auditCounts={auditCounts}
+          empDailyTotalMap={empDailyTotalMap}
+          currentUser={currentUser}
+        />
+        <LoadOlderBar
+          collection="timesheets"
+          onApplyDateRange={(from) => {
+            if (from) setTimesheetDate(from);
+          }}
+        />
+      </div>
     );
   }
 
@@ -592,6 +631,15 @@ export default function TimesheetView({
           anchorDate={timesheetDate}
         />
       )}
+
+      <LoadOlderBar
+        collection="timesheets"
+        onApplyDateRange={(from, to) => {
+          setReportRangeType('custom');
+          setRepCustomStart(from);
+          setRepCustomEnd(to);
+        }}
+      />
     </div>
   );
 }

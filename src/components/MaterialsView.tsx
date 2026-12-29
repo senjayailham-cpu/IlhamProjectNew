@@ -197,6 +197,8 @@ export default function MaterialsView({
   const [mrStatusFilter, setMrStatusFilter] = useState<string>('All');
   const [mrProjectFilter, setMrProjectFilter] = useState<string>('All');
   const [mrSearch, setMrSearch] = useState<string>('');
+  const [mrDateFrom, setMrDateFrom] = useState<string>('');
+  const [mrDateTo, setMrDateTo] = useState<string>('');
   const [rejectingMrId, setRejectingMrId] = useState<string | null>(null);
   const [rejectReason, setRejectReason] = useState('');
 
@@ -280,15 +282,20 @@ export default function MaterialsView({
     [materials, stockSearch, stockTypeFilter, stockHealthFilter]
   );
 
-  const filteredRequests = useMemo(
-    () =>
-      filterMaterialRequests(materialRequests, {
-        status: mrStatusFilter,
-        projectId: mrProjectFilter,
-        search: mrSearch,
-      }),
-    [materialRequests, mrStatusFilter, mrProjectFilter, mrSearch]
-  );
+  const filteredRequests = useMemo(() => {
+    const base = filterMaterialRequests(materialRequests, {
+      status: mrStatusFilter,
+      projectId: mrProjectFilter,
+      search: mrSearch,
+    });
+    if (!mrDateFrom && !mrDateTo) return base;
+    return base.filter((mr) => {
+      const reqDate = String(mr.requestedDate || '').slice(0, 10);
+      if (mrDateFrom && (!reqDate || reqDate < mrDateFrom)) return false;
+      if (mrDateTo && (!reqDate || reqDate > mrDateTo)) return false;
+      return true;
+    });
+  }, [materialRequests, mrStatusFilter, mrProjectFilter, mrSearch, mrDateFrom, mrDateTo]);
 
   const filteredLogs = useMemo(
     () => filterConsumptionLogs(consumptionLogs, logSearch),
@@ -1765,6 +1772,16 @@ export default function MaterialsView({
           onProjectFilterChange={setMrProjectFilter}
           mrSearch={mrSearch}
           onMrSearchChange={setMrSearch}
+          mrDateFrom={mrDateFrom}
+          mrDateTo={mrDateTo}
+          onApplyDateRange={(from, to) => {
+            setMrDateFrom(from);
+            setMrDateTo(to);
+          }}
+          onClearDateRange={() => {
+            setMrDateFrom('');
+            setMrDateTo('');
+          }}
           onOpenNewRequest={() =>
             useUIStore.getState().openQuickOrder({ category: 'material' })
           }

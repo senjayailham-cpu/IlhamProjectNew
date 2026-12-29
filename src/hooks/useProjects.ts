@@ -5,6 +5,7 @@ import { getLocalDateStr } from '../utils/helpers';
 import { buildCopiedStructure, buildStructureFromBomTemplate } from '../utils/copyStructureUtils';
 import { useFirestore } from './useFirestore';
 import { propagateAllSchedules } from '../utils/projectUtils';
+import { computeAtomicProjectPatch } from '../utils/projectAtomicPatch';
 import { useAppStore } from '../store';
 import { showToast } from '../components/Toast';
 
@@ -15,40 +16,8 @@ export function useProjects(
   onEnsureMasterData?: (category: 'material' | 'partNo' | 'client' | 'customer' | 'subAssembly' | 'gaNumber', value: string, gaNumber?: string) => Promise<void>,
   bomTemplates?: BomTemplate[]
 ) {
-  const [projects, setProjectsState] = useState<Project[]>(() => {
-    try {
-      if (typeof window !== 'undefined') {
-        const cached = localStorage.getItem('epc_projects_cache_v1') || localStorage.getItem('austin_projects_cache_v1');
-        if (cached) {
-          const parsed = JSON.parse(cached);
-          if (Array.isArray(parsed) && parsed.length > 0) {
-            return parsed;
-          }
-        }
-      }
-    } catch (e) {
-      console.warn('Could not read projects from localStorage cache:', e);
-    }
-    return [];
-  });
-
-  const setProjects = (action: React.SetStateAction<Project[]>) => {
-    setProjectsState((prev) => {
-      const next = typeof action === 'function' ? (action as (p: Project[]) => Project[])(prev) : action;
-      // Instant synchronous cache to browser storage (resists immediate page reload)
-      try {
-        if (typeof window !== 'undefined') {
-          localStorage.setItem('epc_projects_cache_v1', JSON.stringify(next));
-        }
-      } catch (e) {
-        console.warn('Failed to cache projects to localStorage:', e);
-      }
-      queueMicrotask(() => {
-        useAppStore.getState().setProjects(next);
-      });
-      return next;
-    });
-  };
+  const projects = useAppStore((s) => s.projects);
+  const setProjects = useAppStore((s) => s.setProjects);
 
   // Modals / forms states
   const [projectFormOpen, setProjectFormOpen] = useState<boolean>(false);
@@ -103,7 +72,7 @@ export function useProjects(
   const [copyTasks, setCopyTasks] = useState<boolean>(true);
   const [copyKeepClient, setCopyKeepClient] = useState<boolean>(true);
 
-  const { saveItem, removeItem, saveBatch, removeBatch } = useFirestore();
+  const { saveItem, removeItem, saveBatch, removeBatch, updateProjectAtomic } = useFirestore();
 
   const openAddProject = () => {
     setEditingProjectId(null);
@@ -319,7 +288,35 @@ export function useProjects(
           priority: pPriority
         };
         setProjects(prev => prev.map(item => item.id === editingProjectId ? updatedProj : item));
-        saveItem('projects', updatedProj);
+        const formPatch = {
+          name: updatedProj.name,
+          client: updatedProj.client,
+          customer: updatedProj.customer ?? null,
+          gaNumber: updatedProj.gaNumber ?? null,
+          status: updatedProj.status,
+          start: updatedProj.start,
+          due: updatedProj.due,
+          category: updatedProj.category,
+          location: updatedProj.location,
+          notes: updatedProj.notes,
+          budgetHours: updatedProj.budgetHours ?? null,
+          completedDate: updatedProj.completedDate ?? null,
+          targetMonth: updatedProj.targetMonth,
+          priority: updatedProj.priority,
+        };
+        void updateProjectAtomic(
+          editingProjectId,
+          (latest) => {
+            if (pStatus === 'completed' && latest.status !== 'completed') {
+              return { ...formPatch, completedDate: getLocalDateStr() };
+            }
+            if (pStatus === 'completed' && latest.status === 'completed') {
+              return { ...formPatch, completedDate: latest.completedDate ?? completedDate ?? null };
+            }
+            return formPatch;
+          },
+          p
+        );
 
         // Register GA Number to Master Data for future autocomplete
         if (updatedProj.gaNumber && onEnsureMasterData) {
@@ -618,7 +615,7 @@ export function useProjects(
     if (!p) return;
     const updated = { ...p, isArchived: true };
     setProjects(prev => prev.map(x => x.id === pid ? updated : x));
-    saveItem('projects', updated);
+    void updateProjectAtomic(pid, () => ({ isArchived: true }), p);
     logActivity('project_edit', 'Archived project', pid, p.name, undefined, undefined, undefined, undefined, 'Project moved to historical archive');
     verifyMarkChanged();
   };
@@ -628,7 +625,7 @@ export function useProjects(
     if (!p) return;
     const updated = { ...p, isArchived: false };
     setProjects(prev => prev.map(x => x.id === pid ? updated : x));
-    saveItem('projects', updated);
+    void updateProjectAtomic(pid, () => ({ isArchived: false }), p);
     logActivity('project_edit', 'Restored project from archive', pid, p.name, undefined, undefined, undefined, undefined, 'Project moved back to active boards');
     verifyMarkChanged();
   };
@@ -687,20 +684,35 @@ export function useProjects(
     const parsedAsmBudget = aBudgetHours.trim() ? parseFloat(aBudgetHours) : undefined;
 
     if (editingAssemblyId) {
+      const nextAsmName = aName.trim();
+      const nextNotes = aNotes.trim();
       const updatedProj = {
         ...p,
         assemblies: p.assemblies.map(a => {
           if (a.id === editingAssemblyId) {
-            return { ...a, name: aName.trim(), start: aStart, finish: aFinish, notes: aNotes.trim(), budgetHours: parsedAsmBudget };
+            return { ...a, name: nextAsmName, start: aStart, finish: aFinish, notes: nextNotes, budgetHours: parsedAsmBudget };
           }
           return a;
         })
       };
       setProjects(prev => prev.map(proj => proj.id === targetAsmProjectId ? updatedProj : proj));
-      saveItem('projects', updatedProj);
-      logActivity('assembly_edit', 'Edited sub-assembly characteristics', p.id, p.name, aName.trim());
+      void updateProjectAtomic(
+        targetAsmProjectId,
+        (latest) => {
+          const latestAsms: Assembly[] = Array.isArray(latest.assemblies) ? latest.assemblies : [];
+          return {
+            assemblies: latestAsms.map(a =>
+              a.id === editingAssemblyId
+                ? { ...a, name: nextAsmName, start: aStart, finish: aFinish, notes: nextNotes, budgetHours: parsedAsmBudget }
+                : a
+            ),
+          };
+        },
+        p
+      );
+      logActivity('assembly_edit', 'Edited sub-assembly characteristics', p.id, p.name, nextAsmName);
       if (onEnsureMasterData) {
-        onEnsureMasterData('subAssembly', aName.trim()).catch(() => {});
+        onEnsureMasterData('subAssembly', nextAsmName).catch(() => {});
       }
     } else {
       const createdAsm: Assembly = {
@@ -717,7 +729,14 @@ export function useProjects(
 
       const updatedProj = { ...p, assemblies: [...p.assemblies, createdAsm] };
       setProjects(prev => prev.map(proj => proj.id === targetAsmProjectId ? updatedProj : proj));
-      saveItem('projects', updatedProj);
+      void updateProjectAtomic(
+        targetAsmProjectId,
+        (latest) => {
+          const latestAsms: Assembly[] = Array.isArray(latest.assemblies) ? latest.assemblies : [];
+          return { assemblies: [...latestAsms, createdAsm] };
+        },
+        p
+      );
       logActivity('assembly_add', 'Added new sub-assembly', p.id, p.name, aName.trim(), undefined, undefined, undefined, `${createdAsm.tasks.length} initial tasks appended`);
       if (onEnsureMasterData) {
         onEnsureMasterData('subAssembly', aName.trim()).catch(() => {});
@@ -757,7 +776,25 @@ export function useProjects(
         }
 
         setProjects(prev => prev.map(proj => proj.id === pid ? updatedProj : proj));
-        saveItem('projects', updatedProj);
+        void updateProjectAtomic(
+          pid,
+          (latest) => {
+            const latestAsms: Assembly[] = Array.isArray(latest.assemblies) ? latest.assemblies : [];
+            const nextAsms = latestAsms.filter(x => x.id !== aid);
+            const nextProj = { ...latest, assemblies: nextAsms } as Project;
+            const pct = calcPct(nextProj);
+            const patch: Record<string, any> = { assemblies: nextAsms };
+            if (latest.status !== 'completed' && pct === 100) {
+              patch.status = 'completed';
+              patch.completedDate = getLocalDateStr();
+            } else if (latest.status === 'completed' && pct < 100) {
+              patch.status = 'active';
+              patch.completedDate = null;
+            }
+            return patch;
+          },
+          p
+        );
 
         logActivity('assembly_delete', 'Deleted sub-assembly', pid, p?.name, a.name);
         verifyMarkChanged();
@@ -814,7 +851,35 @@ export function useProjects(
     }
 
     setProjects(prev => prev.map(proj => proj.id === pid ? updatedProj : proj));
-    saveItem('projects', updatedProj);
+    void updateProjectAtomic(
+      pid,
+      (latest) => {
+        const latestAsms: Assembly[] = Array.isArray(latest.assemblies) ? latest.assemblies : [];
+        const nextAsms = latestAsms.map(asm => {
+          if (asm.id !== aid) return asm;
+          return {
+            ...asm,
+            tasks: (asm.tasks || []).map(tsk => {
+              if (tsk.id !== tid) return tsk;
+              const next = { ...tsk, [field]: value };
+              if (field === 'pct') next.done = value >= 100;
+              return next;
+            }),
+          };
+        });
+        const pct = calcPct({ ...latest, assemblies: nextAsms } as Project);
+        const patch: Record<string, any> = { assemblies: nextAsms };
+        if (latest.status !== 'completed' && pct === 100) {
+          patch.status = 'completed';
+          patch.completedDate = getLocalDateStr();
+        } else if (latest.status === 'completed' && pct < 100) {
+          patch.status = 'active';
+          patch.completedDate = null;
+        }
+        return patch;
+      },
+      p
+    );
 
     if (field === 'pct') {
       logActivity('task_progress', action, pid, p?.name, a?.name, t.name, oldPct, value);
@@ -851,7 +916,23 @@ export function useProjects(
     }
 
     setProjects(prev => prev.map(proj => proj.id === pid ? updatedProj : proj));
-    saveItem('projects', updatedProj);
+    void updateProjectAtomic(
+      pid,
+      (latest) => {
+        const latestAsms: Assembly[] = Array.isArray(latest.assemblies) ? latest.assemblies : [];
+        const nextAsms = latestAsms.map(asm =>
+          asm.id === aid ? { ...asm, tasks: [...(asm.tasks || []), added] } : asm
+        );
+        const pct = calcPct({ ...latest, assemblies: nextAsms } as Project);
+        const patch: Record<string, any> = { assemblies: nextAsms };
+        if (latest.status === 'completed' && pct < 100) {
+          patch.status = 'active';
+          patch.completedDate = null;
+        }
+        return patch;
+      },
+      p
+    );
 
     logActivity('task_add', 'Added new task', pid, p?.name, a.name, added.name);
     verifyMarkChanged();
@@ -891,7 +972,26 @@ export function useProjects(
     }
 
     setProjects(prev => prev.map(proj => proj.id === pid ? updatedProj : proj));
-    saveItem('projects', updatedProj);
+    void updateProjectAtomic(
+      pid,
+      (latest) => {
+        const latestAsms: Assembly[] = Array.isArray(latest.assemblies) ? latest.assemblies : [];
+        const nextAsms = latestAsms.map(asm =>
+          asm.id === aid ? { ...asm, tasks: (asm.tasks || []).filter(x => x.id !== tid) } : asm
+        );
+        const pct = calcPct({ ...latest, assemblies: nextAsms } as Project);
+        const patch: Record<string, any> = { assemblies: nextAsms };
+        if (latest.status !== 'completed' && pct === 100) {
+          patch.status = 'completed';
+          patch.completedDate = getLocalDateStr();
+        } else if (latest.status === 'completed' && pct < 100) {
+          patch.status = 'active';
+          patch.completedDate = null;
+        }
+        return patch;
+      },
+      p
+    );
 
     logActivity('task_delete', 'Deleted task record', pid, p?.name, a?.name, t?.name);
     verifyMarkChanged();
@@ -986,8 +1086,12 @@ export function useProjects(
       
       finalProjects.forEach(proj => {
         const orig = projects.find(x => x.id === proj.id);
-        if (orig && JSON.stringify(orig) !== JSON.stringify(proj)) {
-          saveItem('projects', proj);
+        if (orig && computeAtomicProjectPatch(orig, proj, orig)) {
+          void updateProjectAtomic(
+            proj.id,
+            (latest) => computeAtomicProjectPatch(orig, proj, latest),
+            orig
+          );
         }
       });
     }

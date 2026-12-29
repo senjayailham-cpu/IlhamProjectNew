@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Project, InspectionRequest, UserRoleType, User, OrgSettings } from '../types';
 import { useAppStore, useUIStore } from '../store';
 import { can } from '../utils/permissions';
+import { LoadOlderBar } from './common/LoadOlderBar';
 import { 
   ClipboardCheck, 
   FileText, 
@@ -81,6 +82,8 @@ export default function InspectionView({
   const [selectedProjectFilter, setSelectedProjectFilter] = useState('');
   const [selectedTypeFilter, setSelectedTypeFilter] = useState('');
   const [selectedStatusFilter, setSelectedStatusFilter] = useState('');
+  const [dateFromFilter, setDateFromFilter] = useState('');
+  const [dateToFilter, setDateToFilter] = useState('');
 
   // Form states for creating RFI
   const [rfiFormOpen, setRfiFormOpen] = useState(false);
@@ -170,8 +173,11 @@ export default function InspectionView({
     const matchesProject = !selectedProjectFilter || r.projectId === selectedProjectFilter;
     const matchesType = !selectedTypeFilter || r.inspectionType === selectedTypeFilter;
     const matchesStatus = !selectedStatusFilter || r.status === selectedStatusFilter;
+    const reqDate = String(r.requestedDate || '').slice(0, 10);
+    const matchesFrom = !dateFromFilter || (reqDate && reqDate >= dateFromFilter);
+    const matchesTo = !dateToFilter || (reqDate && reqDate <= dateToFilter);
 
-    return matchesSearch && matchesProject && matchesType && matchesStatus;
+    return matchesSearch && matchesProject && matchesType && matchesStatus && matchesFrom && matchesTo;
   });
 
   // Calculate statistics
@@ -391,7 +397,7 @@ export default function InspectionView({
             <Filter className="w-3.5 h-3.5 text-base-muted" />
             <span className="text-[11px] font-condensed font-bold uppercase text-base-muted tracking-wider">Filter Inspections</span>
           </div>
-          {(searchQuery || selectedProjectFilter || selectedTypeFilter || selectedStatusFilter) && (
+          {(searchQuery || selectedProjectFilter || selectedTypeFilter || selectedStatusFilter || dateFromFilter || dateToFilter) && (
             <button
               type="button"
               onClick={() => {
@@ -399,6 +405,8 @@ export default function InspectionView({
                 setSelectedProjectFilter('');
                 setSelectedTypeFilter('');
                 setSelectedStatusFilter('');
+                setDateFromFilter('');
+                setDateToFilter('');
               }}
               className="text-xs font-condensed font-bold text-base-accent uppercase flex items-center gap-1 hover:opacity-85 cursor-pointer whitespace-nowrap"
             >
@@ -706,6 +714,20 @@ export default function InspectionView({
           </div>
         </div>
       )}
+
+      <LoadOlderBar
+        collection="inspections"
+        dateFrom={dateFromFilter}
+        dateTo={dateToFilter}
+        onApplyDateRange={(from, to) => {
+          setDateFromFilter(from);
+          setDateToFilter(to);
+        }}
+        onClearDateRange={() => {
+          setDateFromFilter('');
+          setDateToFilter('');
+        }}
+      />
 
       {/* MODAL 1: Create New Request for Inspection Form */}
       {rfiFormOpen && (

@@ -1,6 +1,6 @@
 import { initializeApp, getApps, getApp } from 'firebase/app';
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, signInWithEmailAndPassword, createUserWithEmailAndPassword, signInAnonymously } from 'firebase/auth';
-import { initializeFirestore, persistentLocalCache, getFirestore } from 'firebase/firestore';
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, getFirestore } from 'firebase/firestore';
 import { getStorage } from 'firebase/storage';
 
 export const firebaseConfig = {
@@ -32,8 +32,10 @@ const isStoragePermitted = () => {
 if (isStoragePermitted()) {
   try {
     firestoreDb = initializeFirestore(app, {
-      localCache: persistentLocalCache(),
-      experimentalForceLongPolling: true,
+      localCache: persistentLocalCache({
+        tabManager: persistentMultipleTabManager(),
+      }),
+      experimentalAutoDetectLongPolling: true,
     }, firebaseConfig.firestoreDatabaseId); /* CRITICAL: The app will break without this line */
   } catch (e) {
     console.warn('initializeFirestore with cache failed, falling back:', e);

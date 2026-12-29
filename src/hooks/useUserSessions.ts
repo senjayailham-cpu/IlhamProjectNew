@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { UserSessionLog, UserRoleType } from '../types';
 import { db, auth } from '../services/firebase';
 import { csvSafeCell, getLocalDateStr } from '../utils/helpers';
+import { onAuthStateChanged } from 'firebase/auth';
 import {
   collection,
   doc,
@@ -111,48 +112,46 @@ export function useUserSessions() {
       const cached = localStorage.getItem(STORAGE_KEY);
       if (cached) {
         const parsed = JSON.parse(cached);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          // Merge initial fallback if cache is sparse
-          if (parsed.length < 5) {
-            const existingIds = new Set(parsed.map(s => s.id));
-            const merged = [...parsed];
-            for (const init of INITIAL_SESSIONS) {
-              if (!existingIds.has(init.id)) {
-                merged.push(init);
-              }
-            }
-            return merged;
-          }
-          return parsed;
+        if (Array.isArray(parsed)) {
+          return parsed.filter((s) => typeof s?.id === 'string' && !s.id.startsWith('sess-init-'));
         }
       }
     } catch (e) {
       console.warn('Could not read user sessions from cache:', e);
     }
-    return INITIAL_SESSIONS;
+    return [];
   });
 
   const [isLoading, setIsLoading] = useState<boolean>(true);
 
-  // Firestore Real-Time Subscription (gated behind active Firebase authentication)
+  // Firestore Real-Time Subscription gated cleanly on onAuthStateChanged
   useEffect(() => {
-    if (!auth.currentUser) {
-      setIsLoading(false);
-      return;
-    }
+    let unsubSnapshot: (() => void) | null = null;
 
-    let unsubscribe: () => void = () => {};
-    try {
-      const q = query(
-        collection(db, 'userSessions'),
-        orderBy('loginTs', 'desc'),
-        limit(200)
-      );
+    const cleanupSnapshot = () => {
+      if (unsubSnapshot) {
+        unsubSnapshot();
+        unsubSnapshot = null;
+      }
+    };
 
-      unsubscribe = onSnapshot(
-        q,
-        (snapshot) => {
-          if (!snapshot.empty) {
+    const unsubAuth = onAuthStateChanged(auth, (user) => {
+      cleanupSnapshot();
+      if (!user) {
+        setIsLoading(false);
+        return;
+      }
+
+      try {
+        const q = query(
+          collection(db, 'userSessions'),
+          orderBy('loginTs', 'desc'),
+          limit(200)
+        );
+
+        unsubSnapshot = onSnapshot(
+          q,
+          (snapshot) => {
             const list: UserSessionLog[] = [];
             snapshot.forEach((docSnap) => {
               const data = docSnap.data() as UserSessionLog;
@@ -162,35 +161,25 @@ export function useUserSessions() {
               });
             });
 
-            // Sort newest first
             list.sort((a, b) => new Date(b.loginTs).getTime() - new Date(a.loginTs).getTime());
-
-            if (list.length < 5) {
-              const existingIds = new Set(list.map(s => s.id));
-              for (const init of INITIAL_SESSIONS) {
-                if (!existingIds.has(init.id)) {
-                  list.push(init);
-                }
-              }
-            }
-
             setSessions(list);
             safeSetStorage(STORAGE_KEY, JSON.stringify(list));
+            setIsLoading(false);
+          },
+          (error) => {
+            console.warn('userSessions subscription error (offline fallback active):', error);
+            setIsLoading(false);
           }
-          setIsLoading(false);
-        },
-        (error) => {
-          console.warn('userSessions subscription error (offline fallback active):', error);
-          setIsLoading(false);
-        }
-      );
-    } catch (err) {
-      console.warn('Could not establish userSessions listener:', err);
-      setIsLoading(false);
-    }
+        );
+      } catch (err) {
+        console.warn('Could not establish userSessions listener:', err);
+        setIsLoading(false);
+      }
+    });
 
     return () => {
-      unsubscribe();
+      cleanupSnapshot();
+      unsubAuth();
     };
   }, []);
 

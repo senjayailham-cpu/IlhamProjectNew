@@ -4,6 +4,7 @@ import { calcPct, calcTaskCounts } from '../utils/projectUtils';
 import { can } from '../utils/permissions';
 import { getCategoriesForPosition, getDefaultCategoryForPosition } from '../utils/timesheetCategories';
 import { useAppStore } from '../store';
+import { computeAtomicProjectPatch } from '../utils/projectAtomicPatch';
 import { useFirestore } from '../hooks/useFirestore';
 import { showToast } from './Toast';
 import { uid } from '../utils/helpers';
@@ -62,7 +63,7 @@ export default function QrProjectPanel({
   const storeEmployees = useAppStore((s) => s.employees);
   const storeTimesheets = useAppStore((s) => s.timesheets);
   const storeCurrentUser = useAppStore((s) => s.currentUser);
-  const { saveItem } = useFirestore();
+  const { saveItem, updateProjectAtomic } = useFirestore();
 
   const projects = propProjects?.length ? propProjects : storeProjects;
   const employees = propEmployees?.length ? propEmployees : storeEmployees;
@@ -229,7 +230,19 @@ export default function QrProjectPanel({
           action: `Updated task progress via QR for ${project.name}`
         });
       } else {
-        await saveItem('projects', updatedProj);
+        if (!computeAtomicProjectPatch(project, updatedProj, project)) {
+          showToast('No progress changes to save.', 'info');
+          return;
+        }
+        const ok = await updateProjectAtomic(
+          project.id,
+          (latest) => computeAtomicProjectPatch(project, updatedProj, latest),
+          project
+        );
+        if (!ok) {
+          showToast('Failed to save progress changes. Please try again.', 'error');
+          return;
+        }
         useAppStore.getState().setProjects((prev) =>
           prev.map((p) => (p.id === updatedProj.id ? updatedProj : p))
         );
@@ -525,9 +538,25 @@ export default function QrProjectPanel({
           action: `Changed status to "${selectedStatus}" via QR for ${project.name}`
         });
       } else {
-        await saveItem('projects', updatedProj);
+        const nextCompletedDate = isCompleted ? (project.completedDate || todayStr) : null;
+        const ok = await updateProjectAtomic(
+          project.id,
+          (latest) => ({
+            status: selectedStatus,
+            completedDate: isCompleted ? (latest.completedDate || todayStr) : null,
+          }),
+          project
+        );
+        if (!ok) {
+          showToast('Failed to update project status. Please try again.', 'error');
+          return;
+        }
         useAppStore.getState().setProjects((prev) =>
-          prev.map((p) => (p.id === updatedProj.id ? updatedProj : p))
+          prev.map((p) =>
+            p.id === updatedProj.id
+              ? { ...p, status: selectedStatus, completedDate: nextCompletedDate }
+              : p
+          )
         );
       }
       showToast(`Project status changed to ${selectedStatus.toUpperCase()}`, 'success');
