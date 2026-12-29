@@ -25,6 +25,7 @@ import SpotlightModal from './components/SpotlightModal';
 import QrProjectPanel from './components/QrProjectPanel';
 import { GaAutoMatchModal } from './components/GaAutoMatchModal';
 import { QuickMaterialOrderModal } from './components/QuickMaterialOrderModal';
+import { MyProfileModal } from './components/MyProfileModal';
 import { IndustryTemplatePicker } from './components/IndustryTemplatePicker';
 import { ToastContainer } from './components/Toast';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -60,7 +61,7 @@ const BriefingCenterView = lazy(() => import('./components/BriefingCenterView'))
 // Lucide Icons
 import {
   Download, LogOut, Key, Menu, X, ChevronLeft, ChevronRight,
-  LayoutGrid, AlertTriangle, Folder, Clock, CheckCircle, Archive, ClipboardCheck, ClipboardList, Flame, FileText, FileBadge, ListTree, Users, ShieldCheck, BarChart2, Package, Layers, ListChecks, Database, Trophy, Calendar, TrendingUp, Settings, Factory
+  LayoutGrid, AlertTriangle, Folder, Clock, CheckCircle, Archive, ClipboardCheck, ClipboardList, Flame, FileText, FileBadge, ListTree, Users, ShieldCheck, BarChart2, Package, Layers, ListChecks, Database, Trophy, Calendar, TrendingUp, Settings, Factory, QrCode
 } from 'lucide-react';
 
 const IconMap: Record<string, React.ComponentType<any>> = {
@@ -87,7 +88,8 @@ const IconMap: Record<string, React.ComponentType<any>> = {
   TrendingUp,
   Settings,
   Factory,
-  ClipboardList
+  ClipboardList,
+  QrCode
 };
 
 const sectionGroups = [
@@ -304,7 +306,7 @@ function AppContent() {
 
   // Sub-tab states for unified hubs
   const [dashSubTab, setDashSubTab] = useState<'pulse' | 'cockpit' | 'dailyreport'>('pulse');
-  const [shopFloorSubTab, setShopFloorSubTab] = useState<'hub' | 'progress'>('hub');
+  const [shopFloorSubTab, setShopFloorSubTab] = useState<'hub' | 'qr' | 'progress'>('hub');
   const [manpowerSubTab, setManpowerSubTab] = useState<'timesheet' | 'manpower' | 'reports'>('timesheet');
   const [warehouseSubTab, setWarehouseSubTab] = useState<'materials' | 'consumable' | 'kpi'>('materials');
   const [scheduleSubTab, setScheduleSubTab] = useState<'gantt' | 'risk'>('gantt');
@@ -318,6 +320,7 @@ function AppContent() {
       case 'focus':
       case 'focus24':
       case 'progress':
+      case 'qrstation':
         return 'shopfloor';
       case 'manpower':
         return 'timesheet';
@@ -351,6 +354,9 @@ function AppContent() {
       case 'focus24':
       case 'shopfloor':
         setShopFloorSubTab('hub');
+        break;
+      case 'qrstation':
+        setShopFloorSubTab('qr');
         break;
       case 'progress':
         setShopFloorSubTab('progress');
@@ -395,6 +401,8 @@ function AppContent() {
   const isQuickOrderOpen = useUIStore((s) => s.isQuickOrderOpen);
   const quickOrderOptions = useUIStore((s) => s.quickOrderOptions);
   const closeQuickOrder = useUIStore((s) => s.closeQuickOrder);
+  const isProfileModalOpen = useUIStore((s) => s.isProfileModalOpen);
+  const setProfileModalOpen = useUIStore((s) => s.setProfileModalOpen);
 
   // Central Navigation Handler (single source of truth for tab switches)
   const navigateTo = (tab: string) => {
@@ -1859,10 +1867,10 @@ function AppContent() {
     { id: 'dash', label: 'Dashboard', icon: 'LayoutGrid', access: 'all' },
     { id: 'projects', label: 'Projects', icon: 'Folder', access: 'all' },
     { id: 'schedule', label: 'Schedule & Risk', icon: 'Calendar', access: ['admin', 'manager', 'project control', 'coordinator', 'quality control', 'viewer'] },
-    { id: 'shopfloor', label: 'Shop Floor', icon: 'Factory', access: ['admin', 'manager', 'coordinator', 'project control', 'quality control', 'facility maintanance', 'safety'] },
-    { id: 'timesheet', label: 'Manpower & Timesheet', icon: 'Clock', access: ['admin', 'manager', 'coordinator', 'project control'] },
+    { id: 'shopfloor', label: 'Shop Floor', icon: 'Factory', access: 'all' },
+    { id: 'timesheet', label: 'Timesheet & Crew', icon: 'Clock', access: ['admin', 'manager', 'coordinator', 'project control'] },
     { id: 'matprocessing', label: orgSettings?.terminology?.materialProcessingLabel || 'Mat. Processing', icon: 'Layers', access: ['admin', 'manager', 'coordinator', 'project control', 'quality control'] },
-    { id: 'materials', label: 'Warehouse & Consumables', icon: 'Package', access: ['admin', 'manager', 'coordinator', 'project control', 'quality control', 'facility maintanance', 'safety'] },
+    { id: 'materials', label: 'Warehouse & Stock', icon: 'Package', access: ['admin', 'manager', 'coordinator', 'project control', 'quality control', 'facility maintanance', 'safety'] },
     { id: 'inspections', label: 'QC Inspection', icon: 'ClipboardCheck', access: ['admin', 'manager', 'coordinator', 'project control', 'quality control'] },
     { id: 'drawings', label: 'Drawing Register', icon: 'FileBadge', access: ['admin', 'manager', 'project control', 'quality control', 'coordinator', 'viewer'] },
     { id: 'bom', label: 'BOM', icon: 'ListTree', access: ['admin', 'manager', 'project control', 'coordinator'] },
@@ -2000,65 +2008,38 @@ function AppContent() {
           
           {/* Shop Floor Tablet Banner when activeTab is not shopfloor */}
           {shopFloorMode && activeTab !== 'shopfloor' && (
-            <div className="mb-6 bg-amber-500/15 border-2 border-amber-500/40 rounded-xl p-3 sm:p-4 flex flex-wrap items-center justify-between gap-3 shadow-sm">
-              <div className="flex items-center gap-2.5 flex-wrap">
-                <span className="px-2.5 py-1 rounded bg-base-warn text-white font-condensed font-black text-xs uppercase tracking-wider flex items-center gap-1.5 shadow-xs">
+            <div className="mb-5 bg-base-surface border border-base-border rounded-xl p-2.5 flex flex-wrap items-center justify-between gap-2.5">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <span className="inline-flex items-center gap-1.5 px-2 py-1 text-[11px] font-condensed font-bold uppercase tracking-wider text-base-accent">
                   <Factory className="h-3.5 w-3.5" />
-                  Shop Floor Mode
+                  <span>Shop Floor</span>
                 </span>
-                <span className="text-xs text-base-muted hidden sm:inline font-condensed">Quick Navigation:</span>
-                <div className="flex items-center gap-1.5 flex-wrap">
+                {[
+                  { id: 'shopfloor', label: 'Hub', active: activeTab === 'shopfloor' && shopFloorSubTab === 'hub' },
+                  { id: 'qrstation', label: 'QR Station', active: false },
+                  { id: 'timesheet', label: 'Timesheet', active: activeTab === 'timesheet' },
+                  { id: 'materials', label: 'Warehouse', active: activeTab === 'materials' },
+                  { id: 'inspections', label: 'QC', active: activeTab === 'inspections' },
+                  { id: 'matprocessing', label: 'Processing', active: activeTab === 'matprocessing' || activeTab === 'matkiosk' },
+                ].map((link) => (
                   <button
-                    onClick={() => navigateTo('shopfloor')}
-                    className="px-2.5 py-1 rounded-lg bg-base-surface hover:bg-base-surface2 border border-base-border text-base-text font-condensed font-bold text-xs uppercase tracking-wider transition-colors cursor-pointer"
-                  >
-                    Hub
-                  </button>
-                  <button
-                    onClick={() => navigateTo('timesheet')}
+                    key={link.id}
+                    type="button"
+                    onClick={() => navigateTo(link.id)}
                     className={`px-2.5 py-1 rounded-lg border font-condensed font-bold text-xs uppercase tracking-wider transition-colors cursor-pointer ${
-                      activeTab === 'timesheet' ? 'bg-base-info text-white border-base-info' : 'bg-base-surface hover:bg-base-surface2 border-base-border text-base-text'
+                      link.active
+                        ? 'bg-base-accent text-base-accent-fg border-base-accent'
+                        : 'bg-base-surface2 hover:bg-base-surface3 border-base-border text-base-text'
                     }`}
                   >
-                    1. Timesheet
+                    {link.label}
                   </button>
-                  <button
-                    onClick={() => navigateTo('progress')}
-                    className={`px-2.5 py-1 rounded-lg border font-condensed font-bold text-xs uppercase tracking-wider transition-colors cursor-pointer ${
-                      activeTab === 'shopfloor' && shopFloorSubTab === 'progress' ? 'bg-base-ok text-white border-base-ok' : 'bg-base-surface hover:bg-base-surface2 border-base-border text-base-text'
-                    }`}
-                  >
-                    2. Progress
-                  </button>
-                  <button
-                    onClick={() => navigateTo('materials')}
-                    className={`px-2.5 py-1 rounded-lg border font-condensed font-bold text-xs uppercase tracking-wider transition-colors cursor-pointer ${
-                      activeTab === 'materials' ? 'bg-base-warn text-white border-base-warn font-black' : 'bg-base-surface hover:bg-base-surface2 border-base-border text-base-text'
-                    }`}
-                  >
-                    3. Material
-                  </button>
-                  <button
-                    onClick={() => navigateTo('inspections')}
-                    className={`px-2.5 py-1 rounded-lg border font-condensed font-bold text-xs uppercase tracking-wider transition-colors cursor-pointer ${
-                      activeTab === 'inspections' ? 'bg-base-accent text-white border-base-accent' : 'bg-base-surface hover:bg-base-surface2 border-base-border text-base-text'
-                    }`}
-                  >
-                    4. QC
-                  </button>
-                  <button
-                    onClick={() => navigateTo('matprocessing')}
-                    className={`px-2.5 py-1 rounded-lg border font-condensed font-bold text-xs uppercase tracking-wider transition-colors cursor-pointer ${
-                      activeTab === 'matprocessing' || activeTab === 'matkiosk' ? 'bg-red-600 text-white border-red-600 font-black' : 'bg-base-surface hover:bg-base-surface2 border-base-border text-base-text'
-                    }`}
-                  >
-                    5. Cutting & Kiosk
-                  </button>
-                </div>
+                ))}
               </div>
               <button
+                type="button"
                 onClick={() => setShopFloorMode(false)}
-                className="px-3 py-1.5 bg-base-surface hover:bg-base-surface2 border border-base-border text-base-red font-condensed font-black text-xs uppercase tracking-wider rounded-lg transition-colors flex items-center gap-1 cursor-pointer"
+                className="px-2.5 py-1 bg-base-surface2 hover:bg-base-surface3 border border-base-border text-red-600 dark:text-red-400 font-condensed font-bold text-xs uppercase tracking-wider rounded-lg transition-colors flex items-center gap-1 cursor-pointer"
                 title="Exit Shop Floor Mode"
               >
                 <X className="h-3.5 w-3.5" />
@@ -2075,6 +2056,7 @@ function AppContent() {
                   onSubTabChange={setShopFloorSubTab}
                   projects={projects}
                   timesheets={timesheets}
+                  wireLogs={wireLogs}
                   inspections={inspections}
                   materialRequests={materialRequests}
                   orgSettings={orgSettings}
@@ -2084,22 +2066,15 @@ function AppContent() {
                   onAddProblemReport={handleAddProblemReport}
                   onUpdateProblemStatus={handleUpdateProblemStatus}
                   onDeleteProblemReport={handleDeleteProblemReport}
+                  onSaveTimesheet={handleSaveTimesheetEntry}
+                  onAddInspection={handleAddInspection}
+                  onUpdateInspectionStatus={handleUpdateInspectionStatus}
                   openSpotlight={(id) => {
                     projectsHook.setSpotlightProjectId(id);
                     projectsHook.setSpotlightOpen(true);
                   }}
                   onOpenQrPanel={(id) => setQrProjectId(id)}
-                  onUpdateProject={(updatedProj) => {
-                    setProjects(prev => prev.map(p => p.id === updatedProj.id ? updatedProj : p));
-                    saveItem('projects', updatedProj);
-                    verifyMarkChanged();
-                    logActivity(
-                      'project_edit',
-                      'Updated task progress via Shop Floor Quick Progress',
-                      updatedProj.id,
-                      updatedProj.name
-                    );
-                  }}
+                  onUpdateProject={handleUpdateProject}
                 />
               )}
 
@@ -2556,6 +2531,22 @@ function AppContent() {
           materialRequests={materialRequests}
           currentUser={currentUser}
           onAddMaterialRequest={handleAddMaterialRequest}
+        />
+      )}
+
+      {currentUser && (
+        <MyProfileModal
+          isOpen={isProfileModalOpen}
+          onClose={() => setProfileModalOpen(false)}
+          currentUser={currentUser}
+          employees={employees}
+          activities={activities}
+          problemReports={problemReports}
+          timesheets={timesheets}
+          allowedTabs={allowedTabs}
+          onNavigate={navigateTo}
+          onChangePassword={() => authHook.setChangePasswordModalOpen(true)}
+          onLogout={authHook.handleLogout}
         />
       )}
     </div>

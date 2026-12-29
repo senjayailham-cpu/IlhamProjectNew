@@ -18,7 +18,7 @@ export interface AccentPresetConfig {
   dark: AccentColorTokens;
 }
 
-export const DEFAULT_ACCENT_PRESET: AccentPresetId = 'amber';
+export const DEFAULT_ACCENT_PRESET: AccentPresetId = 'crimson';
 
 export const ACCENT_PRESETS: Record<AccentPresetId, AccentPresetConfig> = {
   amber: {
@@ -41,13 +41,13 @@ export const ACCENT_PRESETS: Record<AccentPresetId, AccentPresetConfig> = {
   },
   crimson: {
     id: 'crimson',
-    label: 'Engineering Crimson',
-    description: 'Precision steel-works maroon',
-    swatchHex: '#9b1c2e',
+    label: 'Austin Crimson',
+    description: 'Signature Austin brand crimson',
+    swatchHex: '#92062a',
     light: {
-      accent: '#9b1c2e',
-      accent2: '#7a1422',
-      accentDim: 'rgba(155, 28, 46, 0.10)',
+      accent: '#92062a',
+      accent2: '#700520',
+      accentDim: 'rgba(146, 6, 42, 0.10)',
       accentFg: '#ffffff',
     },
     dark: {

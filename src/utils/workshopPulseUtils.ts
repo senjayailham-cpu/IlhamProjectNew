@@ -177,6 +177,28 @@ export interface WorkshopPulseData {
   };
   actionQueue: PulseActionItem[];
   totalActiveProblems: number;
+  dailyTrend7d: DailyPulseTrendPoint[];
+  statusAlerts: PulseStatusAlert[];
+}
+
+export interface DailyPulseTrendPoint {
+  date: string;
+  label: string;
+  regularHours: number;
+  overtimeHours: number;
+  reworkHours: number;
+  totalHours: number;
+  activeCrew: number;
+  isToday: boolean;
+}
+
+export interface PulseStatusAlert {
+  id: string;
+  severity: 'critical' | 'warning';
+  label: string;
+  detail: string;
+  actionLabel: string;
+  actionType: 'modal-overdue' | 'modal-problems' | 'modal-present' | 'navigate-materials' | 'navigate-inspections' | 'navigate-matprocessing';
 }
 
 export function normalizeLocationKey(loc?: string | null): string {
@@ -741,6 +763,107 @@ export function buildWorkshopPulseData(input: WorkshopPulseInput): WorkshopPulse
     openProblemReports.length +
     punchlistInspections.length;
 
+  // 8. 7-Day Daily Hours & Active Crew Trend (ending todayStr, location-scoped)
+  const todayBaseDate = new Date(`${todayStr.slice(0, 10)}T00:00:00`);
+  const dailyTrend7d: DailyPulseTrendPoint[] = [];
+  for (let offset = 6; offset >= 0; offset -= 1) {
+    const d = new Date(
+      todayBaseDate.getFullYear(),
+      todayBaseDate.getMonth(),
+      todayBaseDate.getDate() - offset
+    );
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    const dateKey = `${y}-${m}-${day}`;
+    const label = d.toLocaleDateString('en-US', { weekday: 'short', day: 'numeric' });
+
+    const dayEntries = timesheets.filter(
+      (ts) => ts.date === dateKey && isTimesheetInLocation(ts)
+    );
+    const daySummary = summarizeDailyAttendance(dayEntries);
+    let reworkHours = 0;
+    dayEntries.forEach((ts) => {
+      if (ts.status !== 'absent' && ts.status !== 'leave' && isReworkCategory(ts.category)) {
+        reworkHours += Math.max(0, Number(ts.totalHours) || 0);
+      }
+    });
+
+    dailyTrend7d.push({
+      date: dateKey,
+      label,
+      regularHours: Math.round(daySummary.regularHours * 10) / 10,
+      overtimeHours: Math.round(daySummary.overtimeHours * 10) / 10,
+      reworkHours: Math.round(reworkHours * 10) / 10,
+      totalHours: Math.round(daySummary.totalHours * 10) / 10,
+      activeCrew: daySummary.activeCrewCount,
+      isToday: offset === 0,
+    });
+  }
+
+  // 9. Prioritized Live Status Alerts for Supervisors
+  const statusAlerts: PulseStatusAlert[] = [];
+  if (outOfStockItems.length > 0) {
+    statusAlerts.push({
+      id: 'alert_oos',
+      severity: 'critical',
+      label: `${outOfStockItems.length} Out of Stock`,
+      detail: 'Warehouse items at zero inventory',
+      actionLabel: 'Review Stock',
+      actionType: 'navigate-materials',
+    });
+  }
+  if (overdueProjectsList.length > 0) {
+    statusAlerts.push({
+      id: 'alert_overdue_wo',
+      severity: 'critical',
+      label: `${overdueProjectsList.length} Overdue WO`,
+      detail: `${overdueTasksList.length} overdue task${overdueTasksList.length !== 1 ? 's' : ''}`,
+      actionLabel: 'View Overdue',
+      actionType: 'modal-overdue',
+    });
+  }
+  if (punchlistInspections.length > 0) {
+    statusAlerts.push({
+      id: 'alert_punchlist',
+      severity: 'critical',
+      label: `${punchlistInspections.length} QC Punchlist`,
+      detail: 'Rejected RFIs awaiting rework',
+      actionLabel: 'Open QC',
+      actionType: 'navigate-inspections',
+    });
+  }
+  if (overdueProcList.length > 0) {
+    statusAlerts.push({
+      id: 'alert_stalled_mp',
+      severity: 'warning',
+      label: `${overdueProcList.length} Stalled Batch`,
+      detail: 'Processing inactive > 7 days',
+      actionLabel: 'Inspect',
+      actionType: 'navigate-matprocessing',
+    });
+  }
+  if (reworkSharePct > 10 && monthTotalHours > 0) {
+    statusAlerts.push({
+      id: 'alert_rework_high',
+      severity: 'warning',
+      label: `${reworkSharePct}% Rework Rate`,
+      detail: `${monthReworkHours}h repair/rework this month`,
+      actionLabel: 'Open Issues',
+      actionType: 'modal-problems',
+    });
+  }
+  if (unloggedCount > 0 && rosterCount > 0 && attendancePct < 50) {
+    statusAlerts.push({
+      id: 'alert_unlogged',
+      severity: 'warning',
+      label: `${unloggedCount} Crew Unlogged`,
+      detail: `${attendancePct}% attendance logged today`,
+      actionLabel: 'Check Crew',
+      actionType: 'modal-present',
+    });
+  }
+
   return {
     todayStr,
     currentMonthStr,
@@ -802,5 +925,7 @@ export function buildWorkshopPulseData(input: WorkshopPulseInput): WorkshopPulse
     },
     actionQueue,
     totalActiveProblems,
+    dailyTrend7d,
+    statusAlerts,
   };
 }

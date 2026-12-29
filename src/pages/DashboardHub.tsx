@@ -80,32 +80,32 @@ export default function DashboardHub({
     subTab === 'dailyreport' && !canViewDailyReport ? 'pulse' : subTab;
 
   return (
-    <div className="space-y-4">
-      <div className="bg-base-surface border border-base-border rounded-xl p-1.5 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-1 bg-base-surface2 border border-base-border p-1 rounded-lg">
+    <div className="space-y-3.5 sm:space-y-4">
+      <div className="bg-base-surface border border-base-border rounded-xl p-1.5 flex items-center justify-between gap-2 overflow-hidden">
+        <div className="flex items-center flex-nowrap overflow-x-auto scrollbar-none gap-1 bg-base-surface2 border border-base-border p-1 rounded-lg max-w-full">
           <button
             type="button"
             onClick={() => onSubTabChange('pulse')}
-            className={`flex items-center gap-2 px-3.5 py-1.5 rounded-md text-xs font-condensed font-bold uppercase tracking-wider transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+            className={`flex items-center gap-2 px-3 sm:px-3.5 py-1.5 rounded-md text-xs font-condensed font-bold uppercase tracking-wider transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
               effectiveSubTab === 'pulse'
                 ? 'bg-base-accent text-base-accent-fg'
                 : 'text-base-muted hover:text-base-text hover:bg-base-surface/60'
             }`}
           >
-            <Activity className="h-3.5 w-3.5" />
+            <Activity className="h-3.5 w-3.5 shrink-0" />
             <span>Workshop Pulse</span>
           </button>
 
           <button
             type="button"
             onClick={() => onSubTabChange('cockpit')}
-            className={`flex items-center gap-2 px-3.5 py-1.5 rounded-md text-xs font-condensed font-bold uppercase tracking-wider transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+            className={`flex items-center gap-2 px-3 sm:px-3.5 py-1.5 rounded-md text-xs font-condensed font-bold uppercase tracking-wider transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
               effectiveSubTab === 'cockpit'
                 ? 'bg-base-accent text-base-accent-fg'
                 : 'text-base-muted hover:text-base-text hover:bg-base-surface/60'
             }`}
           >
-            <TrendingUp className="h-3.5 w-3.5" />
+            <TrendingUp className="h-3.5 w-3.5 shrink-0" />
             <span>EVMS &amp; Costing</span>
           </button>
 
@@ -113,13 +113,13 @@ export default function DashboardHub({
             <button
               type="button"
               onClick={() => onSubTabChange('dailyreport')}
-              className={`flex items-center gap-2 px-3.5 py-1.5 rounded-md text-xs font-condensed font-bold uppercase tracking-wider transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+              className={`flex items-center gap-2 px-3 sm:px-3.5 py-1.5 rounded-md text-xs font-condensed font-bold uppercase tracking-wider transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                 effectiveSubTab === 'dailyreport'
                   ? 'bg-base-accent text-base-accent-fg'
                   : 'text-base-muted hover:text-base-text hover:bg-base-surface/60'
               }`}
             >
-              <FileText className="h-3.5 w-3.5" />
+              <FileText className="h-3.5 w-3.5 shrink-0" />
               <span>Daily Report</span>
             </button>
           )}

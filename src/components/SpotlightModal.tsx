@@ -2,10 +2,11 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { User, Project, Assembly, Task, MaterialConsumptionLog, MaterialProcessing, ProcessingStageKey, ProcessingStage, OrgSettings } from '../types';
 import { useAppStore, useUIStore } from '../store';
 import { calcPct, calcTaskCounts, getManHoursForWorkOrder, getManHoursForAssembly, fmtHrs, esc } from '../utils/projectUtils';
-import { ClipboardList, Users, MapPin, Calendar, Clock, BookOpen, AlertTriangle, FileText, ChevronRight, Edit2, Trash2, Plus, Flame, Download, Target, Lock, Layers, BarChart2, QrCode, DollarSign, FileBadge, ListTree, ClipboardCheck, ArrowRight, X } from 'lucide-react';
+import { ClipboardList, Users, MapPin, Calendar, Clock, BookOpen, AlertTriangle, FileText, ChevronRight, Edit2, Trash2, Plus, Flame, Download, Target, Lock, Layers, BarChart2, QrCode, DollarSign, FileBadge, ListTree, ClipboardCheck, ArrowRight, X, Truck } from 'lucide-react';
 import { can } from '../utils/permissions';
 import { normalizePosition, CRAFT_COLORS } from '../utils/manpowerUtils';
 import { downloadProjectPDF } from '../utils/pdfGenerator';
+import { evaluateDispatchReadiness } from '../utils/dispatchUtils';
 import ProjectQrModal from './ProjectQrModal';
 
 // Spotlight Modular Components
@@ -13,6 +14,7 @@ import { AddTaskModal } from './spotlight/AddTaskModal';
 import { DeleteConfirmModal } from './spotlight/DeleteConfirmModal';
 import { SpotlightOverviewTab } from './spotlight/SpotlightOverviewTab';
 import { SpotlightProcessingTab } from './spotlight/SpotlightProcessingTab';
+import { SpotlightDispatchTab } from './spotlight/SpotlightDispatchTab';
 import { SpotlightCostTab } from './SpotlightCostTab';
 
 interface SpotlightModalProps {
@@ -86,6 +88,8 @@ export default function SpotlightModal({
   const storeTimesheets = useAppStore((s) => s.timesheets);
   const storeWireLogs = useAppStore((s) => s.wireLogs);
   const storeConsumptionLogs = useAppStore((s) => s.consumptionLogs);
+  const storeInspections = useAppStore((s) => s.inspections);
+  const storeProblemReports = useAppStore((s) => s.problemReports);
   const storeCurrentUser = useAppStore((s) => s.currentUser);
 
   const storeIsSpotlightOpen = useUIStore((s) => s.isSpotlightOpen);
@@ -105,7 +109,7 @@ export default function SpotlightModal({
   const isAdmin = currentUser?.role === 'admin';
   const canRequestInspection = can(currentUser, 'requestInspection');
   const [isQrModalOpen, setIsQrModalOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState<'overview' | 'assemblies' | 'processing' | 'cost'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'assemblies' | 'processing' | 'cost' | 'dispatch'>('overview');
   const [collapsedAsms, setCollapsedAsms] = useState<Record<string, boolean>>({});
   const [quickTaskNames, setQuickTaskNames] = useState<Record<string, string>>({});
   const [quickTaskDifficulty, setQuickTaskDifficulty] = useState<Record<string, number>>({});
@@ -134,6 +138,14 @@ export default function SpotlightModal({
   });
 
   const p = projectId ? projects.find(x => x.id === projectId) : undefined;
+
+  const dispatchSummary = useMemo(() => {
+    if (!p) return null;
+    return evaluateDispatchReadiness(p, {
+      inspections: storeInspections,
+      problemReports: storeProblemReports,
+    });
+  }, [p, storeInspections, storeProblemReports]);
 
   const commandCenterData = useMemo(() => {
     if (!p) return null;
@@ -521,6 +533,19 @@ export default function SpotlightModal({
             <DollarSign className="h-3.5 w-3.5" />
             <span>Cost Control & Budget</span>
           </button>
+          <button
+            onClick={() => setActiveTab('dispatch')}
+            className={`px-2.5 sm:px-4 py-1.5 rounded-lg font-condensed font-bold uppercase text-xs tracking-wider transition whitespace-nowrap flex-shrink-0 flex items-center gap-1.5 cursor-pointer ${
+              activeTab === 'dispatch'
+                ? 'bg-base-accent text-base-accent-fg font-extrabold'
+                : 'text-base-muted hover:text-base-text hover:bg-base-surface3'
+            }`}
+          >
+            <Truck className="h-3.5 w-3.5" />
+            <span>
+              Dispatch Gate{dispatchSummary ? ` (${dispatchSummary.passedAutoCount}/${dispatchSummary.totalAutoCount})` : ''}
+            </span>
+          </button>
         </div>
 
         {/* Center body columns */}
@@ -779,6 +804,35 @@ export default function SpotlightModal({
             wireLogs={wireLogs}
             consumptionLogs={consumptionLogs}
             onUpdateProject={onUpdateProject}
+          />
+        )}
+
+        {activeTab === 'dispatch' && (
+          <SpotlightDispatchTab
+            project={p}
+            inspections={storeInspections}
+            problemReports={storeProblemReports}
+            currentUser={currentUser}
+            canEdit={canEditProjectParams || canUpdateTask}
+            onUpdateProject={onUpdateProject}
+            onNavigateGate={(target) => {
+              if (target === 'assemblies') {
+                setActiveTab('assemblies');
+              } else if (target === 'processing') {
+                setActiveTab('processing');
+              } else if (target === 'inspections') {
+                onClose();
+                navigateDeepLink({
+                  tab: 'inspections',
+                  projectId: p.id,
+                  assemblyId: asms[0]?.id,
+                  openNewRfi: false,
+                });
+              } else if (target === 'problems') {
+                onClose();
+                useUIStore.getState().setActiveTab('shopfloor');
+              }
+            }}
           />
         )}
 

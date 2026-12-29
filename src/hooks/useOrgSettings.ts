@@ -9,7 +9,7 @@ export const DEFAULT_ORG_SETTINGS: OrgSettings = {
   companyShortCode: 'EPC',
   workOrderPrefix: 'WO',
   defaultShiftHours: 8,
-  accentPreset: 'amber',
+  accentPreset: 'crimson',
   ...INDUSTRY_TEMPLATES.fabrication,
   updatedAt: new Date().toISOString(),
 };

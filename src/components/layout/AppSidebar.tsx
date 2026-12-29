@@ -5,7 +5,7 @@ import { useAppStore, useUIStore } from '../../store';
 import BrandLogo from '../common/BrandLogo';
 import {
   ChevronLeft, ChevronRight, Folder, Wifi, WifiOff,
-  LayoutGrid, AlertTriangle, Clock, CheckCircle, Archive, ClipboardCheck, Flame, FileText, FileBadge, ListTree, Users, UserCheck, ShieldCheck, BarChart2, Package, Layers, Database, Trophy, Calendar, TrendingUp, Factory, Settings, Droplets
+  LayoutGrid, AlertTriangle, Clock, CheckCircle, Archive, ClipboardCheck, ClipboardList, Flame, FileText, FileBadge, ListTree, Users, UserCheck, ShieldCheck, BarChart2, Package, Layers, Database, Trophy, Calendar, TrendingUp, Factory, Settings, Droplets, QrCode
 } from 'lucide-react';
 
 const IconMap: Record<string, React.ComponentType<any>> = {
@@ -32,7 +32,9 @@ const IconMap: Record<string, React.ComponentType<any>> = {
   TrendingUp,
   Factory,
   Settings,
-  Droplets
+  Droplets,
+  ClipboardList,
+  QrCode
 };
 
 interface TooltipState {
@@ -70,6 +72,7 @@ export function AppSidebar({
 }: AppSidebarProps) {
   const storeActiveTab = useUIStore((s) => s.activeTab);
   const storeSetActiveTab = useUIStore((s) => s.setActiveTab);
+  const setProfileModalOpen = useUIStore((s) => s.setProfileModalOpen);
 
   const storeInspections = useAppStore((s) => s.inspections);
   const isOffline = useAppStore((s) => s.isOffline);
@@ -303,7 +306,12 @@ export function AppSidebar({
           )}
 
           {!sidebarCollapsed ? (
-            <div className="flex items-center gap-2.5 bg-base-surface2 p-2.5 rounded-xl border border-base-border">
+            <button
+              type="button"
+              onClick={() => setProfileModalOpen(true)}
+              aria-label={`Open My Profile for ${currentUser.name}`}
+              className="w-full flex items-center gap-2.5 bg-base-surface2 hover:bg-base-surface3 p-2.5 rounded-xl border border-base-border hover:border-base-accent/40 text-left transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-base-accent"
+            >
               <div className="h-8 w-8 rounded-lg bg-base-accent text-base-accent-fg flex items-center justify-center font-bold text-xs uppercase shrink-0">
                 {currentUser.name.slice(0, 2)}
               </div>
@@ -315,24 +323,28 @@ export function AppSidebar({
                   {currentUser.role}
                 </span>
               </div>
-            </div>
+            </button>
           ) : (
             <div className="flex flex-col items-center py-0.5">
-              <div
-                tabIndex={0}
+              <button
+                type="button"
+                onClick={() => {
+                  hideTooltip();
+                  setProfileModalOpen(true);
+                }}
                 onMouseEnter={(e) =>
-                  showTooltip(e.currentTarget, currentUser.name, `${currentUser.role} · ${isOffline ? 'Offline' : 'Synced'}`)
+                  showTooltip(e.currentTarget, currentUser.name, `My Profile · ${currentUser.role}`)
                 }
                 onMouseLeave={hideTooltip}
                 onFocus={(e) =>
-                  showTooltip(e.currentTarget, currentUser.name, `${currentUser.role} · ${isOffline ? 'Offline' : 'Synced'}`)
+                  showTooltip(e.currentTarget, currentUser.name, `My Profile · ${currentUser.role}`)
                 }
                 onBlur={hideTooltip}
-                aria-label={`${currentUser.name} (${currentUser.role})`}
-                className="h-9 w-9 rounded-lg bg-base-accent text-base-accent-fg flex items-center justify-center font-bold text-xs uppercase cursor-default focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-base-accent"
+                aria-label={`Open My Profile for ${currentUser.name}`}
+                className="h-9 w-9 rounded-lg bg-base-accent text-base-accent-fg flex items-center justify-center font-bold text-xs uppercase cursor-pointer hover:ring-2 hover:ring-base-accent/40 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-base-accent"
               >
                 {currentUser.name.slice(0, 2)}
-              </div>
+              </button>
             </div>
           )}
         </div>

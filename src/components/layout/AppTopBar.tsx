@@ -25,7 +25,8 @@ import {
   ChevronDown,
   Zap,
   Contrast,
-  Rows3
+  Rows3,
+  UserCircle
 } from 'lucide-react';
 
 interface AppTopBarProps {
@@ -113,6 +114,7 @@ export function AppTopBar({
   const toggleHighContrast = useUIStore((s) => s.toggleHighContrast);
   const isDark = useUIStore((s) => s.isDark);
   const toggleTheme = useUIStore((s) => s.toggleTheme);
+  const setProfileModalOpen = useUIStore((s) => s.setProfileModalOpen);
 
   const projects = propProjects?.length ? propProjects : storeProjects;
   const activities = propActivities?.length ? propActivities : storeActivities;
@@ -636,6 +638,20 @@ export function AppTopBar({
                   <div className="px-3 py-2 border-b border-base-border/60">
                     <p className="text-xs font-bold text-base-text truncate">{currentUser.name}</p>
                     <p className="text-[10px] uppercase tracking-wider text-base-accent font-semibold">{currentUser.role}</p>
+                  </div>
+
+                  <div className="py-1 border-b border-base-border/60">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setProfileMenuOpen(false);
+                        setProfileModalOpen(true);
+                      }}
+                      className="w-full px-3 py-2 text-left text-xs font-semibold text-base-text hover:bg-base-surface2 flex items-center gap-2 cursor-pointer whitespace-nowrap"
+                    >
+                      <UserCircle className="h-3.5 w-3.5 text-base-accent shrink-0" />
+                      <span>My Profile</span>
+                    </button>
                   </div>
 
                   {/* Display Preferences */}

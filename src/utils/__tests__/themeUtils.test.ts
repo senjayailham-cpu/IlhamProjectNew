@@ -45,6 +45,8 @@ describe('themeUtils', () => {
     expect(isValidAccentPreset(null)).toBe(false);
     expect(isValidAccentPreset(undefined)).toBe(false);
 
+    expect(DEFAULT_ACCENT_PRESET).toBe('crimson');
+    expect(ACCENT_PRESETS.crimson.light.accent).toBe('#92062a');
     expect(getAccentPresetConfig('cobalt').id).toBe('cobalt');
     expect(getAccentPresetConfig('unknown-preset').id).toBe(DEFAULT_ACCENT_PRESET);
     expect(getAccentPresetConfig(undefined).id).toBe(DEFAULT_ACCENT_PRESET);

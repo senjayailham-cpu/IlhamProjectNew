@@ -5,7 +5,7 @@ import ThemeToggle from '../ThemeToggle';
 import BrandLogo from '../common/BrandLogo';
 import { 
   Menu, X, Folder, Key, LogOut, Search, WifiOff,
-  LayoutGrid, AlertTriangle, Clock, CheckCircle, Archive, ClipboardCheck, Flame, FileText, FileBadge, ListTree, Users, UserCheck, ShieldCheck, BarChart2, Package, Layers, Database, Trophy, Calendar, TrendingUp, Factory, Settings, Droplets
+  LayoutGrid, AlertTriangle, Clock, CheckCircle, Archive, ClipboardCheck, ClipboardList, Flame, FileText, FileBadge, ListTree, Users, UserCheck, ShieldCheck, BarChart2, Package, Layers, Database, Trophy, Calendar, TrendingUp, Factory, Settings, Droplets, QrCode
 } from 'lucide-react';
 
 const IconMap: Record<string, React.ComponentType<any>> = {
@@ -32,7 +32,9 @@ const IconMap: Record<string, React.ComponentType<any>> = {
   TrendingUp,
   Factory,
   Settings,
-  Droplets
+  Droplets,
+  ClipboardList,
+  QrCode
 };
 
 interface AppMobileMenuProps {
@@ -71,6 +73,7 @@ export function AppMobileMenu({
   const storeSetActiveTab = useUIStore((s) => s.setActiveTab);
   const shopFloorMode = useUIStore((s) => s.shopFloorMode);
   const toggleShopFloorMode = useUIStore((s) => s.toggleShopFloorMode);
+  const setProfileModalOpen = useUIStore((s) => s.setProfileModalOpen);
 
   const storeProjects = useAppStore((s) => s.projects);
   const storeProblemReports = useAppStore((s) => s.problemReports);
@@ -151,9 +154,15 @@ export function AppMobileMenu({
             </button>
           )}
           <ThemeToggle />
-          <div className="h-7 w-7 rounded-lg bg-base-accent text-base-accent-fg flex items-center justify-center font-black text-xs uppercase" title={`${currentUser.name} (${currentUser.role})`}>
+          <button
+            type="button"
+            onClick={() => setProfileModalOpen(true)}
+            aria-label={`Open My Profile for ${currentUser.name}`}
+            className="h-7 w-7 rounded-lg bg-base-accent text-base-accent-fg flex items-center justify-center font-black text-xs uppercase cursor-pointer hover:ring-2 hover:ring-base-accent/40 transition-all"
+            title={`My Profile — ${currentUser.name}`}
+          >
             {currentUser.name.slice(0, 2)}
-          </div>
+          </button>
         </div>
       </header>
 
@@ -237,15 +246,23 @@ export function AppMobileMenu({
             </div>
 
             <div className="border-t border-base-border p-4 bg-base-surface2/80 shrink-0">
-              <div className="flex items-center gap-3 mb-3">
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  setProfileModalOpen(true);
+                }}
+                className="w-full flex items-center gap-3 mb-3 p-1.5 -mx-1.5 rounded-xl hover:bg-base-surface text-left transition-colors cursor-pointer touch-manipulation"
+                aria-label={`Open My Profile for ${currentUser.name}`}
+              >
                 <div className="h-9 w-9 rounded-lg bg-base-accent text-base-accent-fg flex items-center justify-center font-black text-sm uppercase shrink-0">
                   {currentUser.name.slice(0, 2)}
                 </div>
                 <div className="flex-1 min-w-0 leading-tight">
                   <h4 className="text-xs font-bold text-base-text truncate">{currentUser.name}</h4>
-                  <span className="text-[10px] font-condensed font-extrabold text-base-accent uppercase tracking-wider block mt-0.5">{currentUser.role}</span>
+                  <span className="text-[10px] font-condensed font-extrabold text-base-accent uppercase tracking-wider block mt-0.5">{currentUser.role} · My Profile</span>
                 </div>
-              </div>
+              </button>
               <div className="flex items-center justify-between text-[11px] font-condensed uppercase tracking-wider font-extrabold text-base-muted pt-1 border-t border-base-border/40">
                 {(currentUser.role === 'coordinator' || currentUser.role === 'admin' || currentUser.allowedFeatures?.includes('shopfloor')) && (
                   <button 

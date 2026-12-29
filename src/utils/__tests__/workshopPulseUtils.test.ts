@@ -313,6 +313,27 @@ describe('buildWorkshopPulseData', () => {
     expect(pulse.qualityAndSupply.pendingInspectionsCount).toBe(1);
     expect(pulse.qualityAndSupply.pendingMrCount).toBe(1);
     expect(pulse.actionQueue[0].severity).toBe('critical');
+
+    // 7-day trend and live status alerts
+    expect(pulse.dailyTrend7d).toHaveLength(7);
+    expect(pulse.dailyTrend7d[6]).toMatchObject({
+      date: TODAY,
+      regularHours: 8,
+      overtimeHours: 2,
+      reworkHours: 4,
+      totalHours: 10,
+      activeCrew: 1,
+      isToday: true,
+    });
+    expect(pulse.dailyTrend7d[1]).toMatchObject({
+      date: '2026-06-10',
+      regularHours: 8,
+      overtimeHours: 2,
+      activeCrew: 1,
+    });
+    expect(pulse.statusAlerts.some((a) => a.id === 'alert_oos' && a.severity === 'critical')).toBe(true);
+    expect(pulse.statusAlerts.some((a) => a.id === 'alert_overdue_wo' && a.severity === 'critical')).toBe(true);
+    expect(pulse.statusAlerts.some((a) => a.id === 'alert_rework_high' && a.severity === 'warning')).toBe(true);
   });
 
   it('normalizes location names across Projects (workshop1) and Employees (Workshop 1)', () => {

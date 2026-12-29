@@ -201,6 +201,18 @@ export interface Project {
   materialProcessing?: MaterialProcessing[];
   priority?: 'low' | 'medium' | 'high';
   bay?: string;
+  dispatchChecklist?: DispatchChecklistItem[];
+  dispatchNotes?: string;
+  dispatchedAt?: string;
+  dispatchedBy?: string;
+}
+
+export interface DispatchChecklistItem {
+  id: string;
+  label: string;
+  checked: boolean;
+  checkedBy?: string;
+  checkedAt?: string;
 }
 
 export interface Employee {

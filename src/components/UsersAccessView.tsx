@@ -43,7 +43,8 @@ import {
   Eye,
   RotateCcw,
   Droplets,
-  ClipboardList
+  ClipboardList,
+  QrCode
 } from 'lucide-react';
 import UserSessionAuditView from './users/UserSessionAuditView';
 
@@ -52,6 +53,7 @@ const TabIconMap: Record<string, React.ComponentType<{ className?: string }>> = 
   projects: Folder,
   schedule: Calendar,
   progress: TrendingUp,
+  qrstation: QrCode,
   shopfloor: Factory,
   timesheet: Clock,
   manpower: UserCheck,

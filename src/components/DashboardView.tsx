@@ -376,10 +376,10 @@ export default function DashboardView({
     <div className="space-y-5 pb-10">
       {/* UNIFIED EVMS FILTER & UNIT CONTROL BAR */}
       <div className="bg-base-surface border border-base-border rounded-xl p-3 sm:px-4 flex flex-col gap-2.5">
-        <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5">
           {/* Period & Cutoff Date */}
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center bg-base-surface2 border border-base-border rounded-xl p-0.5">
+          <div className="flex items-center flex-nowrap overflow-x-auto scrollbar-none gap-2">
+            <div className="flex items-center bg-base-surface2 border border-base-border rounded-xl p-0.5 shrink-0">
               <button
                 type="button"
                 onClick={() => shiftMonth(-1)}
@@ -388,7 +388,7 @@ export default function DashboardView({
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
-              <span className="px-2.5 text-xs font-semibold text-base-text whitespace-nowrap min-w-[116px] text-center">
+              <span className="px-2.5 text-xs font-semibold text-base-text whitespace-nowrap min-w-[112px] text-center">
                 {monthLabel}
               </span>
               <button
@@ -401,7 +401,7 @@ export default function DashboardView({
               </button>
             </div>
 
-            <div className="flex items-center gap-1.5 bg-base-surface2 border border-base-border rounded-xl px-2.5 py-1.5">
+            <div className="flex items-center gap-1.5 bg-base-surface2 border border-base-border rounded-xl px-2.5 py-1.5 shrink-0">
               <Calendar className="w-3.5 h-3.5 text-base-muted shrink-0" />
               <input
                 type="date"
@@ -422,7 +422,7 @@ export default function DashboardView({
               Today
             </button>
 
-            <div className="flex items-center bg-base-surface2 border border-base-border rounded-xl p-0.5">
+            <div className="flex items-center bg-base-surface2 border border-base-border rounded-xl p-0.5 shrink-0">
               <button
                 type="button"
                 onClick={() => setScopeMode('month')}
@@ -449,13 +449,13 @@ export default function DashboardView({
           </div>
 
           {/* Workshop, Project Selectors & Unit Mode */}
-          <div className="flex flex-wrap items-center gap-2 ml-auto">
-            <div className="relative flex items-center">
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 lg:ml-auto">
+            <div className="relative flex items-center flex-1 sm:flex-none min-w-[130px]">
               <MapPin className="w-3.5 h-3.5 text-base-muted absolute left-2.5 pointer-events-none" />
               <select
                 value={dashLoc}
                 onChange={(e) => setDashLoc(e.target.value as 'all' | 'workshop1' | 'workshop2')}
-                className="pl-7 pr-3 py-1.5 rounded-xl bg-base-surface2 border border-base-border text-xs font-medium text-base-text focus:outline-none focus:border-base-accent cursor-pointer"
+                className="w-full sm:w-auto pl-7 pr-3 py-1.5 rounded-xl bg-base-surface2 border border-base-border text-xs font-medium text-base-text focus:outline-none focus:border-base-accent cursor-pointer"
                 aria-label="Filter by Workshop"
               >
                 <option value="all">All Workshops</option>
@@ -467,7 +467,7 @@ export default function DashboardView({
             <select
               value={selectedProjectId}
               onChange={(e) => setSelectedProjectId(e.target.value)}
-              className="px-3 py-1.5 rounded-xl bg-base-surface2 border border-base-border text-xs font-medium text-base-text focus:outline-none focus:border-base-accent max-w-[220px] cursor-pointer"
+              className="flex-1 sm:flex-none px-3 py-1.5 rounded-xl bg-base-surface2 border border-base-border text-xs font-medium text-base-text focus:outline-none focus:border-base-accent sm:max-w-[220px] min-w-[140px] cursor-pointer"
               aria-label="Filter by Project"
             >
               <option value="all">All Projects ({scopedProjects.length})</option>
@@ -485,11 +485,11 @@ export default function DashboardView({
                 onClick={() => setUnitMode('cost')}
                 className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   unitMode === 'cost'
-                    ? 'bg-base-surface text-base-text border border-base-border shadow-2xs'
+                    ? 'bg-base-surface text-base-text border border-base-border'
                     : 'text-base-muted hover:text-base-text'
                 }`}
               >
-                <Wallet className="w-3.5 h-3.5 text-base-accent" />
+                <Wallet className="w-3.5 h-3.5 text-base-accent shrink-0" />
                 <span>Cost ({currency})</span>
               </button>
               <button
@@ -497,11 +497,11 @@ export default function DashboardView({
                 onClick={() => setUnitMode('hours')}
                 className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   unitMode === 'hours'
-                    ? 'bg-base-surface text-base-text border border-base-border shadow-2xs'
+                    ? 'bg-base-surface text-base-text border border-base-border'
                     : 'text-base-muted hover:text-base-text'
                 }`}
               >
-                <Clock className="w-3.5 h-3.5 text-base-blue" />
+                <Clock className="w-3.5 h-3.5 text-base-info shrink-0" />
                 <span>Hours</span>
               </button>
             </div>

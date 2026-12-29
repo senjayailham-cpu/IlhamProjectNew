@@ -16,9 +16,9 @@
   --text: #0f172a;
   --muted: #64748b;
   --muted2: #475569;
-  --accent: #d97706;
-  --accent2: #b45309;
-  --accent-dim: rgba(217, 119, 6, 0.11);
+  --accent: #92062a;
+  --accent2: #700520;
+  --accent-dim: rgba(146, 6, 42, 0.10);
   --accent-fg: #ffffff;
 
   /* Semantic Feedback Tokens (Light) */
@@ -61,10 +61,10 @@
   --text: #f8fafc;
   --muted: #94a3b8;
   --muted2: #cbd5e1;
-  --accent: #f59e0b;
-  --accent2: #d97706;
-  --accent-dim: rgba(245, 158, 11, 0.20);
-  --accent-fg: #0f172a;
+  --accent: #e11d48;
+  --accent2: #be123c;
+  --accent-dim: rgba(225, 29, 72, 0.22);
+  --accent-fg: #ffffff;
 
   /* Semantic Feedback Tokens (Dark) */
   --ok: #22c55e;
@@ -195,7 +195,7 @@ input:focus, select:focus, textarea:focus {
     border-color: var(--accent);
   }
   50% {
-    box-shadow: 0 0 0 10px rgba(212, 136, 10, 0.22), var(--shadow-elevated);
+    box-shadow: 0 0 0 10px var(--accent-dim), var(--shadow-elevated);
     border-color: var(--accent);
   }
 }
@@ -408,7 +408,7 @@ input:focus, select:focus, textarea:focus {
 }
 .btn-primary {
   background: var(--accent);
-  color: #fff;
+  color: var(--accent-fg);
   border-color: var(--accent);
   box-shadow: 0 1px 3px rgba(0,0,0,0.12);
 }
@@ -542,7 +542,7 @@ input:focus, select:focus, textarea:focus {
 .status-pending {
   background: var(--accent-dim);
   color: var(--accent);
-  border-color: rgba(212,136,10,0.2);
+  border-color: color-mix(in srgb, var(--accent) 25%, transparent);
 }
 .status-pending::before {
   content: '';
@@ -672,10 +672,72 @@ input:focus, select:focus, textarea:focus {
 .drilldown-enter {
   animation: slideInPage 0.18s cubic-bezier(0.16, 1, 0.3, 1);
 }
+
+/* --- MY PROFILE MODAL ANIMATIONS & HOVER ELEVATIONS --- */
+@keyframes profileBackdropIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes profileModalSlideUp {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 26px, 0) scale(0.965);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+@keyframes profileCardSlideUp {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+.profile-backdrop-enter {
+  animation: profileBackdropIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.profile-modal-enter {
+  animation: profileModalSlideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: transform, opacity;
+}
+.profile-card-enter {
+  animation: profileCardSlideUp 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: transform, opacity;
+}
+.profile-card-lift {
+  transition:
+    transform 0.2s cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 0.2s cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 0.18s ease,
+    background-color 0.18s ease;
+}
+.profile-card-lift:hover {
+  transform: translate3d(0, -3px, 0);
+  box-shadow: var(--shadow-elevated);
+  border-color: var(--border2);
+}
+.profile-card-lift:active {
+  transform: translate3d(0, -1px, 0) scale(0.99);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .page-enter,
-  .drilldown-enter {
+  .drilldown-enter,
+  .profile-backdrop-enter,
+  .profile-modal-enter,
+  .profile-card-enter {
     animation: none !important;
+  }
+  .profile-card-lift,
+  .profile-card-lift:hover,
+  .profile-card-lift:active {
+    transition: none !important;
+    transform: none !important;
   }
 }
 

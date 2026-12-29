@@ -67,6 +67,10 @@ interface UIStore {
   isQrScannerOpen: boolean;
   setQrScannerOpen: (open: boolean) => void;
 
+  // My Profile Modal State
+  isProfileModalOpen: boolean;
+  setProfileModalOpen: (open: boolean) => void;
+
   // Quick Order Modal State (Material & Consumable)
   isQuickOrderOpen: boolean;
   quickOrderOptions: QuickOrderOptions | null;
@@ -305,6 +309,10 @@ export const useUIStore = create<UIStore>((set, get) => ({
   closeQrPanel: () => set({ isQrPanelOpen: false, qrProjectId: null }),
   isQrScannerOpen: false,
   setQrScannerOpen: (isQrScannerOpen) => set({ isQrScannerOpen }),
+
+  // My Profile Modal State
+  isProfileModalOpen: false,
+  setProfileModalOpen: (isProfileModalOpen) => set({ isProfileModalOpen }),
 
   // Quick Order Modal State
   isQuickOrderOpen: false,

@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
+  BarChart3,
   CalendarClock,
   CheckCircle2,
   ClipboardCheck,
@@ -11,11 +12,22 @@ import {
   Layers,
   MapPin,
   Package,
+  ShieldAlert,
   ShoppingCart,
   Siren,
   Users,
   Wrench,
 } from 'lucide-react';
+import {
+  Bar,
+  CartesianGrid,
+  ComposedChart,
+  Line,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
 import {
   Employee,
   InspectionRequest,
@@ -32,6 +44,7 @@ import {
   buildWorkshopPulseData,
   PulseActionCategory,
   PulseActionItem,
+  PulseStatusAlert,
   WorkshopLocationFilter,
 } from '../utils/workshopPulseUtils';
 import {
@@ -54,6 +67,61 @@ interface WorkshopPulseViewProps {
 }
 
 type WoFilterMode = 'priority' | 'all' | 'due_soon';
+
+interface TrendTooltipProps {
+  active?: boolean;
+  label?: string;
+  payload?: Array<{
+    dataKey?: string;
+    value?: number;
+    payload?: {
+      totalHours?: number;
+      reworkHours?: number;
+      activeCrew?: number;
+    };
+  }>;
+}
+
+function WorkshopTrendTooltip({ active, label, payload }: TrendTooltipProps) {
+  if (!active || !payload || payload.length === 0) return null;
+  const reg = Number(payload.find((p) => p.dataKey === 'regularHours')?.value || 0);
+  const ot = Number(payload.find((p) => p.dataKey === 'overtimeHours')?.value || 0);
+  const crew = Number(payload[0]?.payload?.activeCrew || 0);
+  const total = Number(payload[0]?.payload?.totalHours || reg + ot);
+  const rework = Number(payload[0]?.payload?.reworkHours || 0);
+
+  return (
+    <div className="bg-base-surface border border-base-border rounded-xl shadow-elevated px-3 py-2.5 text-xs min-w-[164px]">
+      <div className="font-condensed font-bold uppercase tracking-wider text-base-text pb-1.5 border-b border-base-border/70">
+        {label}
+      </div>
+      <div className="pt-1.5 space-y-1 font-mono tabular-nums">
+        <div className="flex items-center justify-between gap-4">
+          <span className="text-base-muted">Total Hours</span>
+          <span className="font-bold text-base-text">{total}h</span>
+        </div>
+        <div className="flex items-center justify-between gap-4">
+          <span className="text-base-info">Regular</span>
+          <span className="text-base-text">{reg}h</span>
+        </div>
+        <div className="flex items-center justify-between gap-4">
+          <span className="text-base-accent">Overtime</span>
+          <span className="text-base-text">{ot}h</span>
+        </div>
+        {rework > 0 && (
+          <div className="flex items-center justify-between gap-4">
+            <span className="text-base-danger">Rework</span>
+            <span className="text-base-danger font-semibold">{rework}h</span>
+          </div>
+        )}
+        <div className="flex items-center justify-between gap-4 pt-1 border-t border-base-border/60">
+          <span className="text-base-ok">Active Crew</span>
+          <span className="font-bold text-base-text">{crew}</span>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export default function WorkshopPulseView({
   projects,
@@ -128,7 +196,12 @@ export default function WorkshopPulseView({
     const rows = pulse.workOrders.rows;
     if (woFilter === 'priority') {
       const flagged = rows.filter(
-        (r) => r.risk.score >= 40 || r.isOverdue || r.isDueSoon || r.openProblemsCount > 0 || r.openPunchlistCount > 0
+        (r) =>
+          r.risk.score >= 40 ||
+          r.isOverdue ||
+          r.isDueSoon ||
+          r.openProblemsCount > 0 ||
+          r.openPunchlistCount > 0
       );
       return (flagged.length > 0 ? flagged : rows).slice(0, 8);
     }
@@ -143,13 +216,27 @@ export default function WorkshopPulseView({
     return pulse.actionQueue.filter((item) => item.category === actionFilter);
   }, [pulse.actionQueue, actionFilter]);
 
-  const maxStageQueue = useMemo(() => {
-    const maxVal = Math.max(
-      1,
-      ...pulse.pipeline.stages.map((s) => s.activeQueueCount)
-    );
-    return maxVal;
-  }, [pulse.pipeline.stages]);
+  const maxStageQueue = useMemo(
+    () => Math.max(1, ...pulse.pipeline.stages.map((s) => s.activeQueueCount)),
+    [pulse.pipeline.stages]
+  );
+
+  const trendTotals = useMemo(() => {
+    const totalHours = Math.round(
+      pulse.dailyTrend7d.reduce((sum, d) => sum + d.totalHours, 0) * 10
+    ) / 10;
+    const overtimeHours = Math.round(
+      pulse.dailyTrend7d.reduce((sum, d) => sum + d.overtimeHours, 0) * 10
+    ) / 10;
+    const avgCrew =
+      pulse.dailyTrend7d.length > 0
+        ? Math.round(
+            pulse.dailyTrend7d.reduce((sum, d) => sum + d.activeCrew, 0) /
+              pulse.dailyTrend7d.length
+          )
+        : 0;
+    return { totalHours, overtimeHours, avgCrew };
+  }, [pulse.dailyTrend7d]);
 
   const matProcLabel =
     orgSettings?.terminology?.materialProcessingLabel || 'Material Processing';
@@ -184,27 +271,78 @@ export default function WorkshopPulseView({
     }
   };
 
+  const handleStatusAlertClick = (alert: PulseStatusAlert) => {
+    switch (alert.actionType) {
+      case 'modal-overdue':
+        setActiveModal('overdue');
+        break;
+      case 'modal-problems':
+        setActiveModal('problem-center');
+        break;
+      case 'modal-present':
+        setActiveModal('present');
+        break;
+      case 'navigate-materials':
+        setActiveTab('materials');
+        break;
+      case 'navigate-inspections':
+        setActiveTab('inspections');
+        break;
+      case 'navigate-matprocessing':
+        setActiveTab('matprocessing');
+        break;
+      default:
+        break;
+    }
+  };
+
+  // Segmented meter math for top 4 KPI cards
+  const rosterTotalSafe = Math.max(1, pulse.crew.rosterCount);
+  const crewActivePctBar = Math.round((pulse.crew.activeCrewCount / rosterTotalSafe) * 100);
+  const crewAbsentPctBar = Math.round(
+    ((pulse.crew.absentCount + pulse.crew.leaveCount) / rosterTotalSafe) * 100
+  );
+
+  const todayHoursSafe = Math.max(1, pulse.crew.todayTotalHours);
+  const regHoursPctBar =
+    pulse.crew.todayTotalHours > 0
+      ? Math.round((pulse.crew.todayRegularHours / todayHoursSafe) * 100)
+      : 0;
+  const otHoursPctBar =
+    pulse.crew.todayTotalHours > 0 ? Math.max(0, 100 - regHoursPctBar) : 0;
+
+  const blockerCriticalCount =
+    pulse.qualityAndSupply.outOfStockItems.length +
+    pulse.workOrders.overdueCount +
+    pulse.qualityAndSupply.punchlistInspections.length;
+  const blockerHighCount = pulse.qualityAndSupply.openProblemReports.length;
+  const blockerLowCount =
+    pulse.qualityAndSupply.lowStockItems.length + pulse.pipeline.stalledOver7dCount;
+  const blockerTotalSafe = Math.max(1, blockerCriticalCount + blockerHighCount + blockerLowCount);
+
   const reworkToneClass =
     pulse.rework.reworkSharePct > 10
-      ? 'text-base-red'
+      ? 'text-base-danger'
       : pulse.rework.reworkSharePct > 5
-        ? 'text-base-accent'
-        : 'text-base-green';
+        ? 'text-base-warn'
+        : 'text-base-ok';
+
+  const criticalAlertsCount = pulse.statusAlerts.filter((a) => a.severity === 'critical').length;
 
   return (
-    <div className="space-y-5 pb-10">
-      {/* TOP CONTROL & QUICK ACTION STRIP */}
-      <div className="bg-base-surface border border-base-border rounded-xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="flex items-center gap-2 text-xs text-base-muted font-mono tabular-nums">
+    <div className="space-y-4 pb-10">
+      {/* TOP CONTROL & QUICK ACTION STRIP (Mobile Scroll Safe) */}
+      <div className="bg-base-surface border border-base-border rounded-xl px-3 sm:px-3.5 py-2.5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+          <div className="flex items-center gap-2 text-xs text-base-muted font-mono tabular-nums whitespace-nowrap shrink-0">
             <Factory className="w-4 h-4 text-base-accent shrink-0" />
             <span className="font-semibold text-base-text">{formattedToday}</span>
-            <span className="text-base-border2">·</span>
-            <span>Live Workshop Status</span>
+            <span className="hidden sm:inline text-base-border2">·</span>
+            <span className="hidden sm:inline">Live Workshop Pulse</span>
           </div>
 
           <div
-            className="flex items-center bg-base-surface2 border border-base-border rounded-lg p-0.5"
+            className="flex items-center flex-nowrap overflow-x-auto scrollbar-none bg-base-surface2 border border-base-border rounded-lg p-0.5 max-w-full"
             role="group"
             aria-label="Workshop Location Filter"
           >
@@ -219,11 +357,11 @@ export default function WorkshopPulseView({
                   onClick={() => setLocationFilter(loc)}
                   className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     active
-                      ? 'bg-base-surface text-base-text border border-base-border shadow-2xs'
+                      ? 'bg-base-surface text-base-text border border-base-border'
                       : 'text-base-muted hover:text-base-text'
                   }`}
                 >
-                  {loc === 'all' && <MapPin className="w-3 h-3 text-base-accent" />}
+                  {loc === 'all' && <MapPin className="w-3 h-3 text-base-accent shrink-0" />}
                   <span>{label}</span>
                 </button>
               );
@@ -231,13 +369,13 @@ export default function WorkshopPulseView({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 ml-auto">
+        <div className="flex items-center flex-nowrap overflow-x-auto scrollbar-none gap-2 lg:ml-auto">
           <button
             type="button"
             onClick={() => setActiveTab('timesheet')}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-base-border bg-base-surface2 hover:bg-base-surface3 text-xs font-condensed font-bold uppercase tracking-wider text-base-text transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
-            <Clock className="w-3.5 h-3.5 text-base-blue" />
+            <Clock className="w-3.5 h-3.5 text-base-info shrink-0" />
             <span>Timesheet</span>
           </button>
           <button
@@ -247,9 +385,9 @@ export default function WorkshopPulseView({
                 category: pulse.qualityAndSupply.criticalMaterialCount > 0 ? 'low_stock' : 'all',
               })
             }
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-base-accent/35 bg-base-accent/10 hover:bg-base-accent hover:text-white text-xs font-condensed font-bold uppercase tracking-wider text-base-accent transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-base-accent/35 bg-base-accent-dim hover:bg-base-accent hover:text-base-accent-fg text-xs font-condensed font-bold uppercase tracking-wider text-base-accent transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
-            <ShoppingCart className="w-3.5 h-3.5" />
+            <ShoppingCart className="w-3.5 h-3.5 shrink-0" />
             <span>Order Material</span>
           </button>
           <button
@@ -258,13 +396,84 @@ export default function WorkshopPulseView({
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-base-border bg-base-surface2 hover:bg-base-surface3 text-xs font-condensed font-bold uppercase tracking-wider text-base-muted hover:text-base-text transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             <span>EVMS &amp; Costing</span>
-            <ArrowRight className="w-3.5 h-3.5" />
+            <ArrowRight className="w-3.5 h-3.5 shrink-0" />
           </button>
         </div>
       </div>
 
-      {/* ROW 1: 4 LIVE OPERATIONAL SCORECARDS (Consistent Today / Active Context) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
+      {/* LIVE STATUS ALERT STRIP */}
+      {pulse.statusAlerts.length > 0 ? (
+        <section
+          aria-label="Active Workshop Alerts"
+          className={`rounded-xl border px-3.5 py-2.5 flex flex-col gap-2 ${
+            criticalAlertsCount > 0
+              ? 'bg-base-danger-dim/55 border-base-danger/30'
+              : 'bg-base-warn-dim/55 border-base-warn/30'
+          }`}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-xs font-bold text-base-text">
+              <ShieldAlert
+                className={`w-4 h-4 shrink-0 ${
+                  criticalAlertsCount > 0 ? 'text-base-danger' : 'text-base-warn'
+                }`}
+              />
+              <span>
+                {criticalAlertsCount > 0
+                  ? `${criticalAlertsCount} Critical · ${pulse.statusAlerts.length} Active Alert${pulse.statusAlerts.length !== 1 ? 's' : ''}`
+                  : `${pulse.statusAlerts.length} Workshop Warning${pulse.statusAlerts.length !== 1 ? 's' : ''}`}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setActiveModal('problem-center')}
+              className="text-[11px] font-condensed font-bold uppercase tracking-wider text-base-text hover:underline whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              Open Issue Center →
+            </button>
+          </div>
+
+          <div className="flex items-center flex-nowrap overflow-x-auto scrollbar-none gap-2 pb-0.5">
+            {pulse.statusAlerts.map((alert) => {
+              const isCrit = alert.severity === 'critical';
+              return (
+                <button
+                  key={alert.id}
+                  type="button"
+                  onClick={() => handleStatusAlertClick(alert)}
+                  className={`flex items-center gap-2.5 px-3 py-1.5 rounded-lg bg-base-surface border transition-colors text-left whitespace-nowrap shrink-0 cursor-pointer ${
+                    isCrit
+                      ? 'border-base-danger/35 hover:border-base-danger'
+                      : 'border-base-warn/35 hover:border-base-warn'
+                  }`}
+                >
+                  <span
+                    className={`text-xs font-mono font-bold tabular-nums ${
+                      isCrit ? 'text-base-danger' : 'text-base-warn'
+                    }`}
+                  >
+                    {alert.label}
+                  </span>
+                  <span className="hidden sm:inline text-[11px] text-base-muted">
+                    {alert.detail}
+                  </span>
+                  <span className="text-[10px] font-condensed font-bold uppercase tracking-wider text-base-text underline underline-offset-2">
+                    {alert.actionLabel}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      ) : (
+        <div className="rounded-xl border border-base-ok/25 bg-base-ok-dim/45 px-3.5 py-2 flex items-center gap-2 text-xs font-semibold text-base-text">
+          <CheckCircle2 className="w-4 h-4 text-base-ok shrink-0" />
+          <span>Workshop status nominal — no critical stockouts, overdue WOs, or QC punchlists active.</span>
+        </div>
+      )}
+
+      {/* ROW 1: 4 LIVE OPERATIONAL SCORECARDS WITH VISUAL METERS */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
         {/* Card 1: Today's Crew */}
         <div
           onClick={() => setActiveModal('present')}
@@ -276,36 +485,45 @@ export default function WorkshopPulseView({
               setActiveModal('present');
             }
           }}
-          className="bg-base-surface border border-base-border hover:border-base-border2 rounded-xl p-4 flex flex-col justify-between gap-2.5 transition-colors cursor-pointer"
+          className="bg-base-surface border border-base-border hover:border-base-border2 rounded-xl p-3.5 sm:p-4 flex flex-col justify-between gap-2.5 transition-colors cursor-pointer"
         >
           <div className="flex items-center justify-between gap-2">
             <span className="font-condensed font-extrabold text-xs uppercase tracking-wider text-base-muted">
               Today&apos;s Crew
             </span>
-            <Users className="w-4 h-4 text-base-green shrink-0" />
+            <Users className="w-4 h-4 text-base-ok shrink-0" />
           </div>
 
           <div className="flex items-baseline justify-between gap-2">
-            <div className="font-mono font-black text-2xl text-base-text tabular-nums">
+            <div className="font-mono font-black text-2xl text-base-text tabular-nums leading-none">
               {pulse.crew.activeCrewCount}
               <span className="text-sm font-semibold text-base-muted">
                 /{pulse.crew.rosterCount}
               </span>
             </div>
-            <span className="text-xs font-mono font-bold text-base-green tabular-nums">
+            <span className="text-xs font-mono font-bold text-base-ok tabular-nums">
               {pulse.crew.attendancePct}% active
             </span>
           </div>
 
-          <div className="text-[11px] text-base-muted font-mono tabular-nums truncate">
-            {pulse.crew.tradeBreakdown
-              .slice(0, 3)
-              .map((t) => `${t.trade} ${t.activeToday}/${t.rosterTotal}`)
-              .join(' · ')}
+          {/* Segmented Attendance Meter */}
+          <div
+            className="h-2 w-full rounded-full bg-base-surface3 overflow-hidden flex"
+            role="img"
+            aria-label={`Attendance meter: ${pulse.crew.activeCrewCount} active, ${pulse.crew.absentCount + pulse.crew.leaveCount} absent or leave, ${pulse.crew.unloggedCount} unlogged`}
+          >
+            <div
+              className="h-full bg-base-ok transition-all duration-300"
+              style={{ width: `${Math.min(100, crewActivePctBar)}%` }}
+            />
+            <div
+              className="h-full bg-base-danger transition-all duration-300"
+              style={{ width: `${Math.min(Math.max(0, 100 - crewActivePctBar), crewAbsentPctBar)}%` }}
+            />
           </div>
 
-          <div className="pt-2 border-t border-base-border/70 flex items-center justify-between text-[11px] text-base-muted tabular-nums">
-            <span>{pulse.crew.unloggedCount} unlogged today</span>
+          <div className="pt-1.5 border-t border-base-border/70 flex items-center justify-between text-[11px] text-base-muted tabular-nums">
+            <span>{pulse.crew.unloggedCount} unlogged</span>
             <button
               type="button"
               onClick={(e) => {
@@ -314,7 +532,7 @@ export default function WorkshopPulseView({
               }}
               className={`font-semibold hover:underline cursor-pointer ${
                 pulse.crew.absentCount + pulse.crew.leaveCount > 0
-                  ? 'text-base-red'
+                  ? 'text-base-danger'
                   : 'text-base-muted'
               }`}
             >
@@ -334,33 +552,41 @@ export default function WorkshopPulseView({
               setActiveModal('man-hours');
             }
           }}
-          className="bg-base-surface border border-base-border hover:border-base-border2 rounded-xl p-4 flex flex-col justify-between gap-2.5 transition-colors cursor-pointer"
+          className="bg-base-surface border border-base-border hover:border-base-border2 rounded-xl p-3.5 sm:p-4 flex flex-col justify-between gap-2.5 transition-colors cursor-pointer"
         >
           <div className="flex items-center justify-between gap-2">
             <span className="font-condensed font-extrabold text-xs uppercase tracking-wider text-base-muted">
               Today&apos;s Man-Hours
             </span>
-            <Clock className="w-4 h-4 text-base-blue shrink-0" />
+            <Clock className="w-4 h-4 text-base-info shrink-0" />
           </div>
 
           <div className="flex items-baseline justify-between gap-2">
-            <div className="font-mono font-black text-2xl text-base-text tabular-nums">
+            <div className="font-mono font-black text-2xl text-base-text tabular-nums leading-none">
               {pulse.crew.todayTotalHours.toLocaleString('en-US')}
-              <span className="text-sm font-semibold text-base-muted ml-1">Hrs</span>
+              <span className="text-sm font-semibold text-base-muted ml-1">h</span>
             </div>
-            <span className="text-xs font-mono text-base-muted tabular-nums">
+            <span className="text-[11px] font-mono text-base-muted tabular-nums whitespace-nowrap">
               {pulse.crew.todayRegularHours}h reg · {pulse.crew.todayOvertimeHours}h OT
             </span>
           </div>
 
-          <div className="text-[11px] text-base-muted font-mono tabular-nums">
-            {pulse.crew.overtimeWorkersCount} crew &gt;8h OT today · {pulse.rework.todayReworkHours}h rework today
+          {/* Regular vs Overtime Split Meter */}
+          <div className="h-2 w-full rounded-full bg-base-surface3 overflow-hidden flex">
+            <div
+              className="h-full bg-base-info transition-all duration-300"
+              style={{ width: `${regHoursPctBar}%` }}
+            />
+            <div
+              className="h-full bg-base-accent transition-all duration-300"
+              style={{ width: `${otHoursPctBar}%` }}
+            />
           </div>
 
-          <div className="pt-2 border-t border-base-border/70 flex items-center justify-between text-[11px] tabular-nums">
-            <span className="text-base-muted">Month Repair / Rework</span>
+          <div className="pt-1.5 border-t border-base-border/70 flex items-center justify-between text-[11px] tabular-nums">
+            <span className="text-base-muted">{pulse.crew.overtimeWorkersCount} crew &gt;8h OT</span>
             <span className={`font-mono font-bold ${reworkToneClass}`}>
-              {pulse.rework.reworkSharePct}% ({pulse.rework.monthReworkHours}h)
+              Rework {pulse.rework.reworkSharePct}%
             </span>
           </div>
         </div>
@@ -384,7 +610,7 @@ export default function WorkshopPulseView({
               }
             }
           }}
-          className="bg-base-surface border border-base-border hover:border-base-border2 rounded-xl p-4 flex flex-col justify-between gap-2.5 transition-colors cursor-pointer"
+          className="bg-base-surface border border-base-border hover:border-base-border2 rounded-xl p-3.5 sm:p-4 flex flex-col justify-between gap-2.5 transition-colors cursor-pointer"
         >
           <div className="flex items-center justify-between gap-2">
             <span className="font-condensed font-extrabold text-xs uppercase tracking-wider text-base-muted">
@@ -392,13 +618,13 @@ export default function WorkshopPulseView({
             </span>
             <CalendarClock
               className={`w-4 h-4 shrink-0 ${
-                pulse.workOrders.overdueCount > 0 ? 'text-base-red' : 'text-base-accent'
+                pulse.workOrders.overdueCount > 0 ? 'text-base-danger' : 'text-base-accent'
               }`}
             />
           </div>
 
           <div className="flex items-baseline justify-between gap-2">
-            <div className="font-mono font-black text-2xl text-base-text tabular-nums">
+            <div className="font-mono font-black text-2xl text-base-text tabular-nums leading-none">
               {pulse.workOrders.activeCount}
               <span className="text-sm font-semibold text-base-muted ml-1.5">Active</span>
             </div>
@@ -407,35 +633,39 @@ export default function WorkshopPulseView({
             </span>
           </div>
 
-          <div className="text-[11px] font-mono tabular-nums flex items-center gap-2">
+          {/* Average Portfolio Completion Meter */}
+          <div className="h-2 w-full rounded-full bg-base-surface3 overflow-hidden">
+            <div
+              className={`h-full rounded-full transition-all duration-300 ${
+                pulse.workOrders.overdueCount > 0 ? 'bg-base-warn' : 'bg-base-accent'
+              }`}
+              style={{ width: `${Math.min(100, Math.max(0, pulse.workOrders.avgProgressPct))}%` }}
+            />
+          </div>
+
+          <div className="pt-1.5 border-t border-base-border/70 flex items-center justify-between text-[11px] font-mono tabular-nums">
             <span
               className={
                 pulse.workOrders.overdueCount > 0
-                  ? 'text-base-red font-bold'
+                  ? 'text-base-danger font-bold'
                   : 'text-base-muted'
               }
             >
               {pulse.workOrders.overdueCount} overdue WO
             </span>
-            <span className="text-base-border2">·</span>
             <span
               className={
                 pulse.workOrders.dueSoonCount > 0
-                  ? 'text-base-accent font-semibold'
+                  ? 'text-base-warn font-semibold'
                   : 'text-base-muted'
               }
             >
               {pulse.workOrders.dueSoonCount} due ≤7d
             </span>
           </div>
-
-          <div className="pt-2 border-t border-base-border/70 flex items-center justify-between text-[11px] text-base-muted tabular-nums">
-            <span>{pulse.workOrders.overdueTasksCount} overdue task(s)</span>
-            <span>{pulse.workOrders.completedThisMonthCount} done this mo</span>
-          </div>
         </div>
 
-        {/* Card 4: QC & Material Blockers */}
+        {/* Card 4: QC & Supply Blockers */}
         <div
           onClick={() => setActiveModal('problem-center')}
           role="button"
@@ -446,7 +676,7 @@ export default function WorkshopPulseView({
               setActiveModal('problem-center');
             }
           }}
-          className="bg-base-surface border border-base-border hover:border-base-border2 rounded-xl p-4 flex flex-col justify-between gap-2.5 transition-colors cursor-pointer"
+          className="bg-base-surface border border-base-border hover:border-base-border2 rounded-xl p-3.5 sm:p-4 flex flex-col justify-between gap-2.5 transition-colors cursor-pointer"
         >
           <div className="flex items-center justify-between gap-2">
             <span className="font-condensed font-extrabold text-xs uppercase tracking-wider text-base-muted">
@@ -454,64 +684,247 @@ export default function WorkshopPulseView({
             </span>
             <Siren
               className={`w-4 h-4 shrink-0 ${
-                pulse.totalActiveProblems > 0 ? 'text-base-red' : 'text-base-green'
+                pulse.totalActiveProblems > 0 ? 'text-base-danger' : 'text-base-ok'
               }`}
             />
           </div>
 
           <div className="flex items-baseline justify-between gap-2">
             <div
-              className={`font-mono font-black text-2xl tabular-nums ${
-                pulse.totalActiveProblems > 0 ? 'text-base-red' : 'text-base-green'
+              className={`font-mono font-black text-2xl tabular-nums leading-none ${
+                pulse.totalActiveProblems > 0 ? 'text-base-danger' : 'text-base-ok'
               }`}
             >
               {pulse.totalActiveProblems}
               <span className="text-sm font-semibold text-base-muted ml-1.5">Issues</span>
             </div>
-            <span className="text-xs font-mono text-base-muted tabular-nums">
-              {pulse.qualityAndSupply.pendingInspectionsCount} RFI pending
+            <span className="text-[11px] font-mono text-base-muted tabular-nums">
+              {pulse.qualityAndSupply.pendingInspectionsCount} RFI wait
             </span>
           </div>
 
-          <div className="text-[11px] font-mono text-base-muted tabular-nums">
-            {pulse.qualityAndSupply.punchlistInspections.length} punchlist ·{' '}
-            {pulse.qualityAndSupply.openProblemReports.length} field reports
+          {/* Severity Breakdown Meter */}
+          <div className="h-2 w-full rounded-full bg-base-surface3 overflow-hidden flex">
+            {pulse.totalActiveProblems > 0 ? (
+              <>
+                <div
+                  className="h-full bg-base-danger transition-all duration-300"
+                  style={{ width: `${Math.round((blockerCriticalCount / blockerTotalSafe) * 100)}%` }}
+                />
+                <div
+                  className="h-full bg-base-warn transition-all duration-300"
+                  style={{ width: `${Math.round((blockerHighCount / blockerTotalSafe) * 100)}%` }}
+                />
+                <div
+                  className="h-full bg-base-accent/70 transition-all duration-300"
+                  style={{ width: `${Math.round((blockerLowCount / blockerTotalSafe) * 100)}%` }}
+                />
+              </>
+            ) : (
+              <div className="h-full w-full bg-base-ok/60" />
+            )}
           </div>
 
-          <div className="pt-2 border-t border-base-border/70 flex items-center justify-between text-[11px] tabular-nums">
+          <div className="pt-1.5 border-t border-base-border/70 flex items-center justify-between text-[11px] font-mono tabular-nums">
             <span
               className={
                 pulse.qualityAndSupply.criticalMaterialCount > 0
-                  ? 'text-base-red font-semibold'
+                  ? 'text-base-danger font-semibold'
                   : 'text-base-muted'
               }
             >
               {pulse.qualityAndSupply.outOfStockItems.length} OOS ·{' '}
-              {pulse.qualityAndSupply.lowStockItems.length} low stock
+              {pulse.qualityAndSupply.lowStockItems.length} low
             </span>
             <span className="text-base-muted">
-              {pulse.qualityAndSupply.pendingMrCount} pending MR
+              {pulse.qualityAndSupply.pendingMrCount} MR pending
             </span>
           </div>
         </div>
       </div>
 
-      {/* ROW 2: 12-COLUMN CORE WORKSHOP OPERATIONS GRID */}
+      {/* ROW 2: 7-DAY HOURS & CREW TREND CHART + TRADE READINESS METERS */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-stretch">
+        {/* 7-Day Composed Chart */}
+        <section className="xl:col-span-7 bg-base-surface border border-base-border rounded-xl overflow-hidden flex flex-col">
+          <div className="px-4 py-3 border-b border-base-border bg-base-surface2 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <BarChart3 className="w-4 h-4 text-base-accent shrink-0" />
+              <div>
+                <h2 className="font-condensed font-black text-sm uppercase tracking-wider text-base-text">
+                  7-Day Hours &amp; Crew Output
+                </h2>
+                <p className="text-[11px] text-base-muted font-mono tabular-nums">
+                  {trendTotals.totalHours.toLocaleString('en-US')}h total ·{' '}
+                  {trendTotals.overtimeHours.toLocaleString('en-US')}h OT · avg {trendTotals.avgCrew} crew/day
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-3 text-[11px] font-medium text-base-muted">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-xs bg-base-info" aria-hidden="true" />
+                Regular
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-xs bg-base-accent" aria-hidden="true" />
+                OT
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-2.5 h-0.5 bg-base-ok" aria-hidden="true" />
+                Crew
+              </span>
+            </div>
+          </div>
+
+          <div className="p-3 sm:p-4 flex-1 min-h-[220px]">
+            <div className="w-full h-[210px] sm:h-[225px]">
+              <ResponsiveContainer width="100%" height="100%">
+                <ComposedChart
+                  data={pulse.dailyTrend7d}
+                  margin={{ top: 8, right: 6, left: -16, bottom: 0 }}
+                >
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
+                  <XAxis
+                    dataKey="label"
+                    tick={{ fill: 'var(--muted)', fontSize: 11 }}
+                    axisLine={{ stroke: 'var(--border)' }}
+                    tickLine={false}
+                  />
+                  <YAxis
+                    yAxisId="hrs"
+                    tick={{ fill: 'var(--muted)', fontSize: 11 }}
+                    axisLine={false}
+                    tickLine={false}
+                  />
+                  <YAxis
+                    yAxisId="crew"
+                    orientation="right"
+                    allowDecimals={false}
+                    tick={{ fill: 'var(--muted)', fontSize: 11 }}
+                    axisLine={false}
+                    tickLine={false}
+                    width={28}
+                  />
+                  <Tooltip
+                    content={<WorkshopTrendTooltip />}
+                    cursor={{ fill: 'var(--surface2)', opacity: 0.65 }}
+                  />
+                  <Bar
+                    yAxisId="hrs"
+                    dataKey="regularHours"
+                    stackId="hrs"
+                    fill="var(--info)"
+                    radius={[0, 0, 0, 0]}
+                    maxBarSize={36}
+                  />
+                  <Bar
+                    yAxisId="hrs"
+                    dataKey="overtimeHours"
+                    stackId="hrs"
+                    fill="var(--accent)"
+                    radius={[4, 4, 0, 0]}
+                    maxBarSize={36}
+                  />
+                  <Line
+                    yAxisId="crew"
+                    type="monotone"
+                    dataKey="activeCrew"
+                    stroke="var(--ok)"
+                    strokeWidth={2}
+                    dot={{ r: 3, fill: 'var(--ok)', strokeWidth: 0 }}
+                    activeDot={{ r: 5 }}
+                  />
+                </ComposedChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+        </section>
+
+        {/* Trade Crew Readiness Meters */}
+        <section className="xl:col-span-5 bg-base-surface border border-base-border rounded-xl overflow-hidden flex flex-col">
+          <div className="px-4 py-3 border-b border-base-border bg-base-surface2 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Users className="w-4 h-4 text-base-ok shrink-0" />
+              <div>
+                <h2 className="font-condensed font-black text-sm uppercase tracking-wider text-base-text">
+                  Trade Readiness Today
+                </h2>
+                <p className="text-[11px] text-base-muted font-mono tabular-nums">
+                  Active crew logged vs total roster
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setActiveModal('present')}
+              className="inline-flex items-center gap-1 text-xs font-condensed font-bold uppercase tracking-wider text-base-accent hover:underline whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <span>Roster</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          <div className="p-4 flex-1 flex flex-col justify-center space-y-3.5">
+            {pulse.crew.tradeBreakdown.length === 0 ? (
+              <div className="text-xs text-base-muted text-center py-6">
+                No active crew roster records found for this filter.
+              </div>
+            ) : (
+              pulse.crew.tradeBreakdown.map((t) => {
+                const pct =
+                  t.rosterTotal > 0 ? Math.round((t.activeToday / t.rosterTotal) * 100) : 0;
+                const barClass =
+                  pct >= 75 ? 'bg-base-ok' : pct >= 40 ? 'bg-base-warn' : 'bg-base-danger';
+                return (
+                  <div key={t.trade} className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="font-semibold text-base-text">{t.trade}</span>
+                      <span className="font-mono tabular-nums text-[11px] text-base-muted">
+                        <strong className="text-base-text">
+                          {t.activeToday}/{t.rosterTotal}
+                        </strong>{' '}
+                        ({pct}%) · {t.todayHours}h
+                      </span>
+                    </div>
+                    <div className="h-2 w-full rounded-full bg-base-surface3 overflow-hidden">
+                      <div
+                        className={`h-full rounded-full transition-all duration-300 ${barClass}`}
+                        style={{ width: `${t.activeToday > 0 ? Math.max(4, pct) : 0}%` }}
+                      />
+                    </div>
+                  </div>
+                );
+              })
+            )}
+
+            <div className="pt-2.5 mt-1 border-t border-base-border/70 flex items-center justify-between text-[11px] font-mono tabular-nums text-base-muted">
+              <span>Month Repair / Rework Share</span>
+              <span className={`font-bold ${reworkToneClass}`}>
+                {pulse.rework.reworkSharePct}% ({pulse.rework.monthReworkHours}h /{' '}
+                {pulse.rework.monthTotalHours}h)
+              </span>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      {/* ROW 3: 12-COLUMN CORE WORKSHOP OPERATIONS GRID */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
         {/* LEFT (7 cols): Priority Active Work Orders */}
         <section className="xl:col-span-7 bg-base-surface border border-base-border rounded-xl overflow-hidden">
-          <div className="px-4 py-3 border-b border-base-border bg-base-surface2 flex flex-wrap items-center justify-between gap-2">
+          <div className="px-4 py-3 border-b border-base-border bg-base-surface2 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
             <div>
               <h2 className="font-condensed font-black text-sm uppercase tracking-wider text-base-text">
                 Active Work Orders Priority
               </h2>
               <p className="text-[11px] text-base-muted">
-                All ongoing &amp; pending WOs ranked by schedule risk and deadline proximity
+                Ranked by schedule risk and deadline proximity
               </p>
             </div>
 
-            <div className="flex items-center gap-2">
-              <div className="flex items-center bg-base-surface border border-base-border rounded-lg p-0.5">
+            <div className="flex items-center justify-between sm:justify-end gap-2">
+              <div className="flex items-center flex-nowrap overflow-x-auto scrollbar-none bg-base-surface border border-base-border rounded-lg p-0.5">
                 {(
                   [
                     { id: 'priority', label: 'At Risk' },
@@ -539,7 +952,7 @@ export default function WorkshopPulseView({
                 onClick={() => setActiveTab('projects')}
                 className="inline-flex items-center gap-1 text-xs font-condensed font-bold uppercase tracking-wider text-base-accent hover:underline whitespace-nowrap shrink-0 cursor-pointer"
               >
-                <span>All Projects</span>
+                <span>All</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
             </div>
@@ -563,10 +976,10 @@ export default function WorkshopPulseView({
                 let dueClass = 'text-base-muted';
                 if (row.isOverdue && row.daysDelta !== null) {
                   dueLabel = `Overdue ${Math.abs(row.daysDelta)}d`;
-                  dueClass = 'text-base-red font-bold';
+                  dueClass = 'text-base-danger font-bold';
                 } else if (row.isDueSoon && row.daysDelta !== null) {
                   dueLabel = row.daysDelta === 0 ? 'Due Today' : `Due ${row.daysDelta}d`;
-                  dueClass = 'text-base-accent font-semibold';
+                  dueClass = 'text-base-warn font-semibold';
                 }
 
                 const riskText =
@@ -577,16 +990,16 @@ export default function WorkshopPulseView({
                       : 'On Track';
                 const riskClass =
                   row.risk.level === 'high'
-                    ? 'text-base-red'
+                    ? 'text-base-danger'
                     : row.risk.level === 'medium'
-                      ? 'text-base-accent'
-                      : 'text-base-green';
+                      ? 'text-base-warn'
+                      : 'text-base-ok';
 
                 const progressColor =
                   row.isOverdue || row.risk.level === 'high'
-                    ? 'bg-base-red'
+                    ? 'bg-base-danger'
                     : row.progressPct >= 85
-                      ? 'bg-base-green'
+                      ? 'bg-base-ok'
                       : 'bg-base-accent';
 
                 return (
@@ -614,7 +1027,7 @@ export default function WorkshopPulseView({
                           {row.activeCrewToday > 0 && (
                             <>
                               <span>·</span>
-                              <span className="text-base-green font-semibold">
+                              <span className="text-base-ok font-semibold">
                                 {row.activeCrewToday} crew today
                               </span>
                             </>
@@ -622,7 +1035,7 @@ export default function WorkshopPulseView({
                           {(row.openProblemsCount > 0 || row.openPunchlistCount > 0) && (
                             <>
                               <span>·</span>
-                              <span className="text-base-red">
+                              <span className="text-base-danger">
                                 {row.openProblemsCount + row.openPunchlistCount} open QC/issue
                               </span>
                             </>
@@ -631,7 +1044,9 @@ export default function WorkshopPulseView({
                       </div>
 
                       <div className="text-right shrink-0">
-                        <div className={`text-[11px] font-condensed font-bold uppercase tracking-wider ${riskClass}`}>
+                        <div
+                          className={`text-[11px] font-condensed font-bold uppercase tracking-wider ${riskClass}`}
+                        >
                           {riskText}
                         </div>
                         <div className="text-[11px] font-mono text-base-muted tabular-nums">
@@ -673,15 +1088,15 @@ export default function WorkshopPulseView({
           )}
         </section>
 
-        {/* RIGHT (5 cols): Pipeline Bottlenecks & Quality / Trade Watch */}
+        {/* RIGHT (5 cols): Pipeline Bottlenecks & Quality / Category Bars */}
         <div className="xl:col-span-5 space-y-4">
           {/* Panel A: Material Processing Pipeline */}
           <section className="bg-base-surface border border-base-border rounded-xl overflow-hidden">
             <div className="px-4 py-3 border-b border-base-border bg-base-surface2 flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 min-w-0">
                 <Layers className="w-4 h-4 text-base-accent shrink-0" />
-                <div>
-                  <h2 className="font-condensed font-black text-sm uppercase tracking-wider text-base-text">
+                <div className="min-w-0">
+                  <h2 className="font-condensed font-black text-sm uppercase tracking-wider text-base-text truncate">
                     {matProcLabel} Queue
                   </h2>
                   <p className="text-[11px] text-base-muted font-mono tabular-nums">
@@ -714,7 +1129,7 @@ export default function WorkshopPulseView({
                         <span className="font-mono text-[11px] text-base-muted tabular-nums">
                           {st.inProgressCount} active · {st.pendingCount} queued
                           {st.stalledCount > 0 && (
-                            <span className="text-base-red font-bold ml-1.5">
+                            <span className="text-base-danger font-bold ml-1.5">
                               ({st.stalledCount} stalled)
                             </span>
                           )}
@@ -725,7 +1140,8 @@ export default function WorkshopPulseView({
                           className="h-full rounded-full transition-all"
                           style={{
                             width: `${st.activeQueueCount > 0 ? Math.max(8, pctWidth) : 0}%`,
-                            backgroundColor: st.stalledCount > 0 ? 'var(--danger)' : st.color || 'var(--accent)',
+                            backgroundColor:
+                              st.stalledCount > 0 ? 'var(--danger)' : st.color || 'var(--accent)',
                           }}
                         />
                       </div>
@@ -736,7 +1152,7 @@ export default function WorkshopPulseView({
 
               {pulse.pipeline.stalledOver7dCount > 0 && (
                 <div className="pt-2 border-t border-base-border/70 flex items-center justify-between text-[11px]">
-                  <span className="text-base-red font-semibold flex items-center gap-1.5">
+                  <span className="text-base-danger font-semibold flex items-center gap-1.5">
                     <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
                     {pulse.pipeline.stalledOver7dCount} batch(es) stalled &gt; 7 days
                   </span>
@@ -752,11 +1168,11 @@ export default function WorkshopPulseView({
             </div>
           </section>
 
-          {/* Panel B: QC & Fabrication Work Mix */}
+          {/* Panel B: QC & Fabrication Work Mix with Proportional Bars */}
           <section className="bg-base-surface border border-base-border rounded-xl overflow-hidden">
             <div className="px-4 py-3 border-b border-base-border bg-base-surface2 flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <ClipboardCheck className="w-4 h-4 text-base-green shrink-0" />
+                <ClipboardCheck className="w-4 h-4 text-base-ok shrink-0" />
                 <h2 className="font-condensed font-black text-sm uppercase tracking-wider text-base-text">
                   QC Gate &amp; Job Category Mix
                 </h2>
@@ -786,7 +1202,7 @@ export default function WorkshopPulseView({
                   <div
                     className={`font-mono font-black text-base tabular-nums ${
                       pulse.qualityAndSupply.punchlistInspections.length > 0
-                        ? 'text-base-red'
+                        ? 'text-base-danger'
                         : 'text-base-text'
                     }`}
                   >
@@ -797,7 +1213,7 @@ export default function WorkshopPulseView({
                   </div>
                 </div>
                 <div>
-                  <div className="font-mono font-black text-base text-base-green tabular-nums">
+                  <div className="font-mono font-black text-base text-base-ok tabular-nums">
                     {pulse.qualityAndSupply.approvedThisMonthCount}
                   </div>
                   <div className="text-[10px] font-condensed font-bold uppercase tracking-wider text-base-muted">
@@ -806,8 +1222,8 @@ export default function WorkshopPulseView({
                 </div>
               </div>
 
-              {/* Monthly Job Categories */}
-              <div className="space-y-2">
+              {/* Monthly Job Categories with Visual Fill Bars */}
+              <div className="space-y-2.5">
                 <div className="flex items-center justify-between text-[11px] font-condensed font-bold uppercase tracking-wider text-base-muted">
                   <span className="inline-flex items-center gap-1">
                     <Hammer className="w-3 h-3" /> This Month Job Categories
@@ -822,26 +1238,36 @@ export default function WorkshopPulseView({
                     No timesheet hours logged this month yet.
                   </p>
                 ) : (
-                  <div className="space-y-1.5">
+                  <div className="space-y-2">
                     {pulse.rework.topCategories.map((cat) => {
                       const isRework =
                         cat.category.toLowerCase().includes('repair') ||
                         cat.category.toLowerCase().includes('rework');
                       return (
-                        <div key={cat.category} className="flex items-center justify-between gap-2 text-xs">
-                          <span
-                            className={`truncate ${
-                              isRework ? 'text-base-red font-semibold' : 'text-base-text'
-                            }`}
-                          >
-                            {cat.category}
-                          </span>
-                          <span className="font-mono text-[11px] text-base-muted tabular-nums shrink-0">
-                            <strong className={isRework ? 'text-base-red' : 'text-base-text'}>
-                              {cat.hours}h
-                            </strong>{' '}
-                            ({cat.sharePct}%)
-                          </span>
+                        <div key={cat.category} className="space-y-1">
+                          <div className="flex items-center justify-between gap-2 text-xs">
+                            <span
+                              className={`truncate ${
+                                isRework ? 'text-base-danger font-semibold' : 'text-base-text'
+                              }`}
+                            >
+                              {cat.category}
+                            </span>
+                            <span className="font-mono text-[11px] text-base-muted tabular-nums shrink-0">
+                              <strong className={isRework ? 'text-base-danger' : 'text-base-text'}>
+                                {cat.hours}h
+                              </strong>{' '}
+                              ({cat.sharePct}%)
+                            </span>
+                          </div>
+                          <div className="h-1.5 w-full rounded-full bg-base-surface3 overflow-hidden">
+                            <div
+                              className={`h-full rounded-full transition-all duration-300 ${
+                                isRework ? 'bg-base-danger' : 'bg-base-accent/75'
+                              }`}
+                              style={{ width: `${Math.max(4, Math.min(100, cat.sharePct))}%` }}
+                            />
+                          </div>
                         </div>
                       );
                     })}
@@ -853,9 +1279,9 @@ export default function WorkshopPulseView({
         </div>
       </div>
 
-      {/* ROW 3: ACTIONABLE ATTENTION QUEUE */}
+      {/* ROW 4: ACTIONABLE ATTENTION QUEUE */}
       <section className="bg-base-surface border border-base-border rounded-xl overflow-hidden">
-        <div className="px-4 py-3 border-b border-base-border bg-base-surface2 flex flex-wrap items-center justify-between gap-2">
+        <div className="px-4 py-3 border-b border-base-border bg-base-surface2 flex flex-col md:flex-row md:items-center md:justify-between gap-2.5">
           <div className="flex items-center gap-2">
             <Wrench className="w-4 h-4 text-base-accent shrink-0" />
             <div>
@@ -868,8 +1294,8 @@ export default function WorkshopPulseView({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center bg-base-surface border border-base-border rounded-lg p-0.5">
+          <div className="flex items-center flex-nowrap overflow-x-auto scrollbar-none gap-2">
+            <div className="flex items-center flex-nowrap bg-base-surface border border-base-border rounded-lg p-0.5 shrink-0">
               {(
                 [
                   { id: 'all', label: `All (${pulse.actionQueue.length})` },
@@ -898,7 +1324,7 @@ export default function WorkshopPulseView({
               onClick={() => setActiveModal('problem-center')}
               className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-base-border bg-base-surface hover:bg-base-surface3 text-[11px] font-condensed font-bold uppercase tracking-wider text-base-text cursor-pointer whitespace-nowrap shrink-0"
             >
-              <Package className="w-3.5 h-3.5 text-base-accent" />
+              <Package className="w-3.5 h-3.5 text-base-accent shrink-0" />
               <span>Full Issue Center</span>
             </button>
           </div>
@@ -906,7 +1332,7 @@ export default function WorkshopPulseView({
 
         {filteredActions.length === 0 ? (
           <div className="py-8 px-4 text-center flex flex-col items-center gap-1.5">
-            <CheckCircle2 className="w-6 h-6 text-base-green" />
+            <CheckCircle2 className="w-6 h-6 text-base-ok" />
             <div className="text-xs font-semibold text-base-text">All clear in this queue</div>
             <p className="text-[11px] text-base-muted">
               No overdue WOs, open QC punchlists, stockouts, or pending issues detected.
@@ -917,14 +1343,14 @@ export default function WorkshopPulseView({
             {filteredActions.slice(0, 8).map((item) => {
               const sevColor =
                 item.severity === 'critical'
-                  ? 'text-base-red'
+                  ? 'text-base-danger'
                   : item.severity === 'high'
-                    ? 'text-base-accent'
+                    ? 'text-base-warn'
                     : 'text-base-muted2';
               return (
                 <div
                   key={item.id}
-                  className="px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 hover:bg-base-surface2/50 transition-colors"
+                  className="px-4 py-2.5 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5 hover:bg-base-surface2/50 transition-colors"
                 >
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2 min-w-0">
