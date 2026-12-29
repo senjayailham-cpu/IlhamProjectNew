@@ -34,6 +34,7 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { AppSidebar } from './components/layout/AppSidebar';
 import { AppMobileMenu } from './components/layout/AppMobileMenu';
 import { AppTopBar } from './components/layout/AppTopBar';
+import { FullscreenChrome } from './components/layout/FullscreenToggle';
 import BottomNav from './components/layout/BottomNav';
 import InstallPrompt from './components/layout/InstallPrompt';
 
@@ -430,6 +431,7 @@ function AppContent() {
   const pendingDeepLink = useUIStore((s) => s.pendingDeepLink);
   const clearDeepLink = useUIStore((s) => s.clearDeepLink);
   const shopFloorMode = useUIStore((s) => s.shopFloorMode);
+  const focusMode = useUIStore((s) => s.focusMode);
   const setShopFloorMode = useUIStore((s) => s.setShopFloorMode);
   const backgroundImage = useUIStore((s) => s.backgroundImage);
   const backgroundOpacity = useUIStore((s) => s.backgroundOpacity);
@@ -1941,20 +1943,22 @@ function AppContent() {
         />
       )}
       {/* 1. DESKTOP LEFT SIDEBAR */}
-      <AppSidebar
-        sidebarCollapsed={effectiveSidebarCollapsed}
-        toggleSidebar={toggleSidebar}
-        allowedTabs={allowedTabs}
-        activeTab={activeTab}
-        setActiveTab={navigateTo}
-        sectionGroups={sectionGroups}
-        projects={projects}
-        problemReports={problemReports}
-        inspections={inspections}
-        currentUser={currentUser}
-        onLogout={authHook.handleLogout}
-        onChangePassword={() => authHook.setChangePasswordModalOpen(true)}
-      />
+      {!focusMode && (
+        <AppSidebar
+          sidebarCollapsed={effectiveSidebarCollapsed}
+          toggleSidebar={toggleSidebar}
+          allowedTabs={allowedTabs}
+          activeTab={activeTab}
+          setActiveTab={navigateTo}
+          sectionGroups={sectionGroups}
+          projects={projects}
+          problemReports={problemReports}
+          inspections={inspections}
+          currentUser={currentUser}
+          onLogout={authHook.handleLogout}
+          onChangePassword={() => authHook.setChangePasswordModalOpen(true)}
+        />
+      )}
 
       {/* 2 & 3. MOBILE MENU & DRAWER */}
       <AppMobileMenu
@@ -1973,38 +1977,40 @@ function AppContent() {
       />
 
       {/* 4. MAIN CONTENT CONTAINER (Desktop offset applied smoothly) */}
-      <div className={`relative z-10 flex-1 flex flex-col min-h-screen transition-[padding] duration-200 ease-out ${effectiveSidebarCollapsed ? 'md:pl-16' : 'md:pl-64'}`}>
+      <div className={`relative z-10 flex-1 flex flex-col min-h-screen transition-[padding] duration-200 ease-out ${focusMode ? '' : effectiveSidebarCollapsed ? 'md:pl-16' : 'md:pl-64'}`}>
         
         {/* Contextual Desktop Sub-Header Bar */}
-        <AppTopBar
-          activeTabLabel={activeTabLabel}
-          currentUser={currentUser}
-          onLogout={authHook.handleLogout}
-          onChangePassword={() => authHook.setChangePasswordModalOpen(true)}
-          sidebarCollapsed={effectiveSidebarCollapsed}
-          toggleSidebar={toggleSidebar}
-          isOffline={isOffline}
-          canExport={can('exportData')}
-          onExportCSV={() => exportProjectsCSV(projects, timesheets, wireLogs, consumptionLogs)}
-          projects={projects}
-          activities={activities}
-          employees={employees}
-          materials={materials}
-          bomTemplates={bomTemplates}
-          allowedTabs={allowedTabs}
-          sectionGroups={sectionGroups}
-          activeTab={activeTab}
-          setActiveTab={navigateTo}
-          readNotificationIds={prefs.readNotificationIds || []}
-          onMarkRead={(ids) => setPref('readNotificationIds', ids)}
-          openSpotlight={(id) => {
-            projectsHook.setSpotlightProjectId(id);
-            projectsHook.setSpotlightOpen(true);
-          }}
-        />
+        {!focusMode && (
+          <AppTopBar
+            activeTabLabel={activeTabLabel}
+            currentUser={currentUser}
+            onLogout={authHook.handleLogout}
+            onChangePassword={() => authHook.setChangePasswordModalOpen(true)}
+            sidebarCollapsed={effectiveSidebarCollapsed}
+            toggleSidebar={toggleSidebar}
+            isOffline={isOffline}
+            canExport={can('exportData')}
+            onExportCSV={() => exportProjectsCSV(projects, timesheets, wireLogs, consumptionLogs)}
+            projects={projects}
+            activities={activities}
+            employees={employees}
+            materials={materials}
+            bomTemplates={bomTemplates}
+            allowedTabs={allowedTabs}
+            sectionGroups={sectionGroups}
+            activeTab={activeTab}
+            setActiveTab={navigateTo}
+            readNotificationIds={prefs.readNotificationIds || []}
+            onMarkRead={(ids) => setPref('readNotificationIds', ids)}
+            openSpotlight={(id) => {
+              projectsHook.setSpotlightProjectId(id);
+              projectsHook.setSpotlightOpen(true);
+            }}
+          />
+        )}
 
         {/* Core Screen Viewport */}
-        <main key={activeTab} className={`flex-1 w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 pb-24 md:pb-8 page-enter ${activeTab === 'gantt' || activeTab === 'schedule' ? 'max-w-none' : 'max-w-[1600px]'}`}>
+        <main key={activeTab} className={`flex-1 w-full mx-auto page-enter ${focusMode ? 'max-w-none px-2.5 sm:px-5 py-3 pb-16' : `px-3 sm:px-6 lg:px-8 py-4 sm:py-6 pb-24 md:pb-8 ${activeTab === 'gantt' || activeTab === 'schedule' ? 'max-w-none' : 'max-w-[1600px]'}`}`}>
           
           {/* Shop Floor Tablet Banner when activeTab is not shopfloor */}
           {shopFloorMode && activeTab !== 'shopfloor' && (
@@ -2438,16 +2444,18 @@ function AppContent() {
         </main>
 
         {/* PWA Mobile Install Banner */}
-        <InstallPrompt />
+        {!focusMode && <InstallPrompt />}
 
         {/* PWA Mobile Bottom Navigation */}
-        <BottomNav
-          activeTab={activeTab}
-          setActiveTab={navigateTo}
-          setMobileMenuOpen={setMobileMenuOpen}
-          totalMenuCount={allowedTabs.length}
-          currentUser={currentUser}
-        />
+        {!focusMode && (
+          <BottomNav
+            activeTab={activeTab}
+            setActiveTab={navigateTo}
+            setMobileMenuOpen={setMobileMenuOpen}
+            totalMenuCount={allowedTabs.length}
+            currentUser={currentUser}
+          />
+        )}
 
       </div>
 
@@ -2549,6 +2557,9 @@ function AppContent() {
           onLogout={authHook.handleLogout}
         />
       )}
+
+      {/* Global Full-Screen Floating Exit Pill, Fallback Toast & iOS Guide */}
+      <FullscreenChrome />
     </div>
   );
 }

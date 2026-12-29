@@ -2,6 +2,7 @@ import React from 'react';
 import { User, Project, ProblemReport, InspectionRequest } from '../../types';
 import { useAppStore, useUIStore } from '../../store';
 import ThemeToggle from '../ThemeToggle';
+import { FullscreenToggle } from './FullscreenToggle';
 import BrandLogo from '../common/BrandLogo';
 import { 
   Menu, X, Folder, Key, LogOut, Search, WifiOff,
@@ -74,6 +75,7 @@ export function AppMobileMenu({
   const shopFloorMode = useUIStore((s) => s.shopFloorMode);
   const toggleShopFloorMode = useUIStore((s) => s.toggleShopFloorMode);
   const setProfileModalOpen = useUIStore((s) => s.setProfileModalOpen);
+  const focusMode = useUIStore((s) => s.focusMode);
 
   const storeProjects = useAppStore((s) => s.projects);
   const storeProblemReports = useAppStore((s) => s.problemReports);
@@ -106,7 +108,8 @@ export function AppMobileMenu({
   return (
     <>
       {/* MOBILE TOP HEADER BAR */}
-      <header className="md:hidden h-14 bg-base-surface border-b border-base-border px-3 flex items-center justify-between sticky top-0 z-40 select-none shadow-sm shrink-0">
+      {!focusMode && (
+      <header className="md:hidden h-14 bg-base-surface border-b border-base-border px-2.5 sm:px-3 flex items-center justify-between sticky top-0 z-40 select-none shadow-sm shrink-0">
         <div className="flex items-center gap-1.5 min-w-0">
           <button 
             onClick={() => setMobileMenuOpen(true)} 
@@ -125,7 +128,7 @@ export function AppMobileMenu({
           )}
         </div>
 
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
           <button
             type="button"
             onClick={() => window.dispatchEvent(new CustomEvent('open-global-search'))}
@@ -153,6 +156,7 @@ export function AppMobileMenu({
               {shopFloorMode && <span className="text-[10px]">SF ON</span>}
             </button>
           )}
+          <FullscreenToggle variant="mobile" />
           <ThemeToggle />
           <button
             type="button"
@@ -165,6 +169,7 @@ export function AppMobileMenu({
           </button>
         </div>
       </header>
+      )}
 
       {/* MOBILE DRAWER SLIDE-IN PANEL */}
       {mobileMenuOpen && (
@@ -263,6 +268,12 @@ export function AppMobileMenu({
                   <span className="text-[10px] font-condensed font-extrabold text-base-accent uppercase tracking-wider block mt-0.5">{currentUser.role} · My Profile</span>
                 </div>
               </button>
+              <div className="mb-3">
+                <FullscreenToggle
+                  variant="drawer"
+                  onAction={() => setMobileMenuOpen(false)}
+                />
+              </div>
               <div className="flex items-center justify-between text-[11px] font-condensed uppercase tracking-wider font-extrabold text-base-muted pt-1 border-t border-base-border/40">
                 {(currentUser.role === 'coordinator' || currentUser.role === 'admin' || currentUser.allowedFeatures?.includes('shopfloor')) && (
                   <button 

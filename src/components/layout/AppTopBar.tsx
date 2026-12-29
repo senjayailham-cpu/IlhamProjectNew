@@ -3,6 +3,8 @@ import { User, Project, ActivityLog, Employee, MaterialItem, BomTemplate } from 
 import { useAppStore, useUIStore } from '../../store';
 import { can } from '../../utils/permissions';
 import ThemeToggle from '../ThemeToggle';
+import { FullscreenToggle } from './FullscreenToggle';
+import { useFullscreen } from '../../hooks/useFullscreen';
 import { 
   Search, 
   X, 
@@ -26,7 +28,10 @@ import {
   Zap,
   Contrast,
   Rows3,
-  UserCircle
+  UserCircle,
+  Maximize2,
+  Minimize2,
+  PanelTopClose
 } from 'lucide-react';
 
 interface AppTopBarProps {
@@ -115,6 +120,12 @@ export function AppTopBar({
   const isDark = useUIStore((s) => s.isDark);
   const toggleTheme = useUIStore((s) => s.toggleTheme);
   const setProfileModalOpen = useUIStore((s) => s.setProfileModalOpen);
+  const {
+    isAnyFullscreen,
+    isFocusMode,
+    toggleFullscreen,
+    setFocusMode,
+  } = useFullscreen();
 
   const projects = propProjects?.length ? propProjects : storeProjects;
   const activities = propActivities?.length ? propActivities : storeActivities;
@@ -271,6 +282,36 @@ export function AppTopBar({
       data: { keywords: 'high contrast accessibility glare shop floor terang kontras' },
     });
 
+    actions.push({
+      id: 'act_toggle_fullscreen',
+      type: 'action',
+      title: isAnyFullscreen ? 'Exit Full Screen Mode' : 'Enter Full Screen Mode',
+      subtitle: isAnyFullscreen
+        ? 'Restore browser bars and standard workspace layout'
+        : 'Hide browser tabs & address bar for maximum screen area',
+      badge: isAnyFullscreen ? 'FULL ON' : 'DISPLAY',
+      badgeColor: isAnyFullscreen
+        ? 'bg-base-accent-dim text-base-accent border border-base-accent/25'
+        : 'bg-base-surface3 text-base-text border border-base-border',
+      onExecute: () => {
+        void toggleFullscreen();
+      },
+      data: { keywords: 'full screen fullscreen maximize layar penuh expand f11' },
+    });
+
+    actions.push({
+      id: 'act_toggle_focus',
+      type: 'action',
+      title: isFocusMode ? 'Exit Focus Mode (Show Bars)' : 'Enter Focus Mode (Hide Sidebar & Header)',
+      subtitle: 'Toggle edge-to-edge workspace by hiding app navigation chrome',
+      badge: isFocusMode ? 'FOCUS ON' : 'WORKSPACE',
+      badgeColor: isFocusMode
+        ? 'bg-base-accent-dim text-base-accent border border-base-accent/25'
+        : 'bg-base-surface3 text-base-text border border-base-border',
+      onExecute: () => setFocusMode(!isFocusMode),
+      data: { keywords: 'focus zen hide sidebar header workspace full layar penuh' },
+    });
+
     if (canUseShopFloor) {
       actions.push({
         id: 'act_shopfloor',
@@ -302,6 +343,10 @@ export function AppTopBar({
     toggleDensityMode,
     toggleHighContrast,
     toggleShopFloorMode,
+    isAnyFullscreen,
+    isFocusMode,
+    toggleFullscreen,
+    setFocusMode,
   ]);
 
   // Combined Search & Command Palette generator
@@ -613,6 +658,8 @@ export function AppTopBar({
             </button>
           )}
 
+          <FullscreenToggle variant="topbar" />
+
           <ThemeToggle />
 
           {currentUser && (
@@ -683,6 +730,46 @@ export function AppTopBar({
                       </span>
                       <span className={`text-[10px] font-mono font-bold uppercase ${highContrast ? 'text-base-accent' : 'text-base-muted'}`}>
                         {highContrast ? 'On' : 'Off'}
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setProfileMenuOpen(false);
+                        setFocusMode(!isFocusMode);
+                      }}
+                      aria-pressed={isFocusMode}
+                      className="w-full px-3 py-2 text-left text-xs font-semibold text-base-text hover:bg-base-surface2 flex items-center justify-between gap-2 cursor-pointer whitespace-nowrap"
+                    >
+                      <span className="flex items-center gap-2">
+                        <PanelTopClose className="h-3.5 w-3.5 text-base-muted shrink-0" />
+                        <span>Focus Mode</span>
+                      </span>
+                      <span className={`text-[10px] font-mono font-bold uppercase ${isFocusMode ? 'text-base-accent' : 'text-base-muted'}`}>
+                        {isFocusMode ? 'On' : 'Off'}
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setProfileMenuOpen(false);
+                        void toggleFullscreen();
+                      }}
+                      aria-pressed={isAnyFullscreen}
+                      className="w-full px-3 py-2 text-left text-xs font-semibold text-base-text hover:bg-base-surface2 flex items-center justify-between gap-2 cursor-pointer whitespace-nowrap"
+                    >
+                      <span className="flex items-center gap-2">
+                        {isAnyFullscreen ? (
+                          <Minimize2 className="h-3.5 w-3.5 text-base-accent shrink-0" />
+                        ) : (
+                          <Maximize2 className="h-3.5 w-3.5 text-base-muted shrink-0" />
+                        )}
+                        <span>{isAnyFullscreen ? 'Exit Full Screen' : 'Full Screen'}</span>
+                      </span>
+                      <span className={`text-[10px] font-mono font-bold uppercase ${isAnyFullscreen ? 'text-base-accent' : 'text-base-muted'}`}>
+                        {isAnyFullscreen ? 'On' : 'Off'}
                       </span>
                     </button>
                   </div>

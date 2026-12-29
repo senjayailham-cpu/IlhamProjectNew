@@ -82,6 +82,15 @@ interface UIStore {
   setShopFloorMode: (mode: boolean | ((prev: boolean) => boolean)) => void;
   toggleShopFloorMode: () => void;
 
+  // Global Focus / Full-Screen Workspace Mode
+  focusMode: boolean;
+  setFocusMode: (enabled: boolean) => void;
+  toggleFocusMode: () => void;
+  isFullscreenGuideOpen: boolean;
+  setFullscreenGuideOpen: (open: boolean) => void;
+  fullscreenToast: string | null;
+  setFullscreenToast: (msg: string | null) => void;
+
   // Dark / Light Theme, Brand Accent, View Density & High-Contrast Shop Floor Mode
   theme: 'dark' | 'light' | 'system';
   isDark: boolean;
@@ -264,6 +273,15 @@ export const useUIStore = create<UIStore>((set, get) => ({
       } catch {}
       return { shopFloorMode: nextMode };
     }),
+
+  // Global Focus / Full-Screen Workspace Mode
+  focusMode: false,
+  setFocusMode: (focusMode) => set({ focusMode }),
+  toggleFocusMode: () => set((state) => ({ focusMode: !state.focusMode })),
+  isFullscreenGuideOpen: false,
+  setFullscreenGuideOpen: (isFullscreenGuideOpen) => set({ isFullscreenGuideOpen }),
+  fullscreenToast: null,
+  setFullscreenToast: (fullscreenToast) => set({ fullscreenToast }),
 
   // Filters & Search
   selectedMonth: getLocalMonthStr(),
