@@ -35,9 +35,13 @@ function initFirebaseAdmin() {
     }
   }
 
-  initializeApp({
-    projectId: projectId || undefined,
-  });
+  try {
+    initializeApp({
+      projectId: projectId || undefined,
+    });
+  } catch (err) {
+    console.error("[firebase-admin] Default initialization failed:", (err as Error)?.message || err);
+  }
 }
 
 initFirebaseAdmin();
@@ -225,6 +229,8 @@ app.get("/api/health", (_req, res) => {
     status: "ok",
     timestamp: new Date().toISOString(),
     geminiConfigured: !!process.env.GEMINI_API_KEY,
+    firebaseAdminConfigured: getApps().length > 0,
+    firebaseServiceAccountConfigured: !!process.env.FIREBASE_SERVICE_ACCOUNT_KEY?.trim(),
   });
 });
 
