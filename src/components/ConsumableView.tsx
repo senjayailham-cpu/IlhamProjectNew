@@ -26,6 +26,7 @@ import {
 import { showToast } from './Toast';
 import { ConsumableStockTab } from './warehouse/ConsumableStockTab';
 import { ConsumableRegistrySection } from './warehouse/ConsumableRegistrySection';
+import { LoadOlderBar } from './common/LoadOlderBar';
 
 interface ConsumableViewProps {
   wireLogs?: WireLog[];
@@ -435,6 +436,20 @@ export default function ConsumableView({
                 error: '',
               })
             }
+          />
+
+          <LoadOlderBar
+            collection="wireLogs"
+            dateFrom={registryStartDate}
+            dateTo={registryEndDate}
+            onApplyDateRange={(from, to) => {
+              setRegistryStartDate(from);
+              setRegistryEndDate(to);
+            }}
+            onClearDateRange={() => {
+              setRegistryStartDate('');
+              setRegistryEndDate('');
+            }}
           />
         </div>
       ) : (

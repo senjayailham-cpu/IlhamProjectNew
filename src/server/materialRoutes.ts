@@ -21,14 +21,52 @@ const FIRESTORE_DB_ID =
   process.env.VITE_FIREBASE_DATABASE_ID || process.env.FIREBASE_DATABASE_ID || '';
 
 let firestoreUnavailable = false;
+let testFirestoreOverride: any = null;
+
+export class FirestoreUnavailableError extends Error {
+  httpStatus = 503;
+  code = 'FIRESTORE_UNAVAILABLE';
+  constructor(message = 'Database connection unavailable. Please verify server Firebase credentials.') {
+    super(message);
+    this.name = 'FirestoreUnavailableError';
+  }
+}
+
+/**
+ * Test-only injection helper so unit tests can verify validation, conflict handling,
+ * and analytics without embedding sample records in production code.
+ */
+export function setAdminFirestoreForTests(mockDb: any | null) {
+  testFirestoreOverride = mockDb;
+  if (mockDb) {
+    firestoreUnavailable = false;
+  }
+}
 
 function getAdminFirestore() {
+  if (testFirestoreOverride) return testFirestoreOverride;
   if (firestoreUnavailable || getApps().length === 0) return null;
   try {
     return FIRESTORE_DB_ID ? getFirestore(FIRESTORE_DB_ID) : getFirestore();
   } catch {
     return null;
   }
+}
+
+function sendRouteError(res: Response, err: any, fallbackMessage: string) {
+  if (err instanceof FirestoreUnavailableError || err?.httpStatus === 503) {
+    res.status(503).json({
+      error: err?.message || 'Database connection unavailable.',
+      code: 'FIRESTORE_UNAVAILABLE',
+    });
+    return;
+  }
+  if (err?.httpStatus === 404 || err?.httpStatus === 409) {
+    res.status(err.httpStatus).json({ error: err.message });
+    return;
+  }
+  console.error(fallbackMessage, err);
+  res.status(500).json({ error: fallbackMessage });
 }
 
 function isCredentialError(err: unknown): boolean {
@@ -42,208 +80,98 @@ function isCredentialError(err: unknown): boolean {
   );
 }
 
-// Fallback cache used ONLY when Admin Firestore credentials are absent in local dev
-let offcutInventoryCache: OffcutInventoryItem[] = [
-  {
-    id: 'OFC-2026-001',
-    qrCode: 'AB-OFC|OFC-2026-001|Hardox 450|12|1850x850|HT-99214|MTC-2026-0182',
-    sourceWorkOrder: 'WO-2026-001',
-    materialGrade: 'Hardox 450',
-    thicknessMm: 12,
-    lengthMm: 1850,
-    widthMm: 850,
-    shape: 'rectangular',
-    approxWeightKg: 148,
-    heatNumber: 'HT-99214',
-    mtcNumber: 'MTC-2026-0182',
-    rackLocation: 'RACK-A2-BAY1',
-    status: 'available',
-    costPerKg: 42000,
-    estimatedValue: 6216000,
-    createdAt: new Date(Date.now() - 86400000 * 4).toISOString(),
-    registeredBy: 'Agus Setiawan (CNC Operator)',
-    notes: 'Clean rectangular drop from floor plate nesting'
-  },
-  {
-    id: 'OFC-2026-002',
-    qrCode: 'AB-OFC|OFC-2026-002|Bisalloy 400|16|2100x600|HT-77312|MTC-2026-0144',
-    sourceWorkOrder: 'WO-2026-002',
-    materialGrade: 'Bisalloy 400',
-    thicknessMm: 16,
-    lengthMm: 2100,
-    widthMm: 600,
-    shape: 'rectangular',
-    approxWeightKg: 158,
-    heatNumber: 'HT-77312',
-    mtcNumber: 'MTC-2026-0144',
-    rackLocation: 'RACK-B1-BAY1',
-    status: 'available',
-    costPerKg: 46000,
-    estimatedValue: 7268000,
-    createdAt: new Date(Date.now() - 86400000 * 3).toISOString(),
-    registeredBy: 'Budi Santoso',
-    notes: 'Side beam remnant'
-  },
-  {
-    id: 'OFC-2026-003',
-    qrCode: 'AB-OFC|OFC-2026-003|SS304|6|1400x1100|HT-33109|MTC-2026-0099',
-    sourceWorkOrder: 'WO-2026-003',
-    materialGrade: 'SS304',
-    thicknessMm: 6,
-    lengthMm: 1400,
-    widthMm: 1100,
-    shape: 'rectangular',
-    approxWeightKg: 73,
-    heatNumber: 'HT-33109',
-    mtcNumber: 'MTC-2026-0099',
-    rackLocation: 'RACK-SS-BAY2',
-    status: 'available',
-    costPerKg: 78000,
-    estimatedValue: 5694000,
-    createdAt: new Date(Date.now() - 86400000 * 2).toISOString(),
-    registeredBy: 'Hendrik Wijaya',
-    notes: 'Chute liner remnant'
-  },
-  {
-    id: 'OFC-2026-004',
-    qrCode: 'AB-OFC|OFC-2026-004|S355JR|20|1200x950|HT-66120|MTC-2026-0210',
-    sourceWorkOrder: 'WO-2026-001',
-    materialGrade: 'S355JR',
-    thicknessMm: 20,
-    lengthMm: 1200,
-    widthMm: 950,
-    shape: 'rectangular',
-    approxWeightKg: 179,
-    heatNumber: 'HT-66120',
-    mtcNumber: 'MTC-2026-0210',
-    rackLocation: 'RACK-A1-BAY1',
-    status: 'reserved',
-    allocatedWorkOrder: 'WO-2026-004',
-    costPerKg: 28000,
-    estimatedValue: 5012000,
-    createdAt: new Date(Date.now() - 86400000 * 5).toISOString(),
-    registeredBy: 'Agus Setiawan',
-    notes: 'Reserved for Lug plate cutting'
-  }
-];
+export const ALLOWED_MATERIAL_WRITE_ROLES = new Set([
+  'admin',
+  'manager',
+  'coordinator',
+  'project control',
+  'facility maintanance',
+  'facility maintenance',
+  'quality control',
+  'safety',
+]);
 
-let processingLogsCache: ProcessingLog[] = [
-  {
-    id: 'CLOG-2026-001',
-    logNo: 'CLOG-2026-001',
-    workOrder: 'WO-2026-001',
-    projectId: 'proj_1',
-    projectName: 'Main Deck Piping Structural Assembly',
-    partNumber: 'AB-FP-101',
-    materialGrade: 'Hardox 450',
-    thicknessMm: 12,
-    heatNumber: 'HT-99214',
-    mtcNumber: 'MTC-2026-0182',
-    machine: 'cnc_plasma',
-    operatorId: 'emp_5',
-    operatorName: 'Agus Setiawan',
-    rawMaterialQr: 'AB-MAT|PL-5524|Hardox 450|12|6000x2000|HT-99214|MTC-2026-0182',
-    rawMaterialPlateNo: 'PL-5524',
-    rawStockWeightKg: 1130,
-    goodPartsQty: 8,
-    goodPartsWeightKg: 910,
-    scrapWeightKg: 72,
-    usableOffcutsCount: 1,
-    usableOffcutWeightKg: 148,
-    yieldRatioPct: 93.6,
-    scrapRatioPct: 6.4,
-    producedOffcutIds: ['OFC-2026-001'],
-    timestamp: new Date(Date.now() - 86400000 * 4).toISOString(),
-    validationStatus: 'verified',
-    notes: 'High nesting efficiency run on CNC Koike Plasma.'
-  },
-  {
-    id: 'CLOG-2026-002',
-    logNo: 'CLOG-2026-002',
-    workOrder: 'WO-2026-002',
-    projectId: 'proj_2',
-    projectName: 'Exhaust Heat Shield Ducting System',
-    partNumber: 'AB-SH-202',
-    materialGrade: 'Bisalloy 400',
-    thicknessMm: 16,
-    heatNumber: 'HT-77312',
-    mtcNumber: 'MTC-2026-0144',
-    machine: 'fiber_laser',
-    operatorId: 'emp_7',
-    operatorName: 'Hendrik Wijaya',
-    rawMaterialQr: 'AB-MAT|PL-8831|Bisalloy 400|16|6000x2000|HT-77312|MTC-2026-0144',
-    rawMaterialPlateNo: 'PL-8831',
-    rawStockWeightKg: 1507,
-    goodPartsQty: 12,
-    goodPartsWeightKg: 1305,
-    scrapWeightKg: 44,
-    usableOffcutsCount: 1,
-    usableOffcutWeightKg: 158,
-    yieldRatioPct: 97.1,
-    scrapRatioPct: 2.9,
-    producedOffcutIds: ['OFC-2026-002'],
-    timestamp: new Date(Date.now() - 86400000 * 3).toISOString(),
-    validationStatus: 'verified',
-    notes: 'Laser 6kW clean bevel cut. Negligible dross.'
-  },
-  {
-    id: 'CLOG-2026-003',
-    logNo: 'CLOG-2026-003',
-    workOrder: 'WO-2026-001',
-    projectId: 'proj_1',
-    projectName: 'Main Deck Piping Structural Assembly',
-    partNumber: 'AB-BR-105',
-    materialGrade: 'S355JR',
-    thicknessMm: 20,
-    heatNumber: 'HT-66120',
-    mtcNumber: 'MTC-2026-0210',
-    machine: 'oxy_fuel',
-    operatorId: 'emp_5',
-    operatorName: 'Agus Setiawan',
-    rawMaterialQr: 'AB-MAT|PL-3112|S355JR|20|6000x2000|HT-66120|MTC-2026-0210',
-    rawMaterialPlateNo: 'PL-3112',
-    rawStockWeightKg: 1884,
-    goodPartsQty: 6,
-    goodPartsWeightKg: 1585,
-    scrapWeightKg: 120,
-    usableOffcutsCount: 1,
-    usableOffcutWeightKg: 179,
-    yieldRatioPct: 93.6,
-    scrapRatioPct: 6.4,
-    producedOffcutIds: ['OFC-2026-004'],
-    timestamp: new Date(Date.now() - 86400000 * 2).toISOString(),
-    validationStatus: 'verified',
-    notes: 'Heavy torch gantry cutting for 20mm flange brackets.'
-  }
-];
+const ROLE_CACHE_TTL_MS = 30_000;
+const serverRoleCache = new Map<string, { role: string; expiresAt: number }>();
 
-let reservationsCache: MaterialReservation[] = [
-  {
-    id: 'RES-2026-001',
-    reservationNo: 'RES-2026-001',
-    workOrder: 'WO-2026-004',
-    projectId: 'proj_4',
-    projectName: 'Mining Dump Body Rear Gate Pivot',
-    bomItemId: 'bom_req_004',
-    partNumber: 'AB-PV-301',
-    targetNestingCode: 'NST-PIVOT-01',
-    sourceType: 'reusable_offcut',
-    sourceMaterialId: 'OFC-2026-004',
-    sourceMaterialName: 'S355JR 20mm Remnant',
-    materialGrade: 'S355JR',
-    thicknessMm: 20,
-    heatNumber: 'HT-66120',
-    mtcNumber: 'MTC-2026-0210',
-    reservedQty: 2,
-    reservedWeightKg: 179,
-    assignedMachine: 'cnc_plasma',
-    operatorId: 'emp_5',
-    operatorName: 'Agus Setiawan',
-    status: 'reserved',
-    reservedAt: new Date(Date.now() - 86400000 * 1).toISOString(),
-    notes: 'Utilizing offcut OFC-2026-004 to avoid pulling fresh prime plate'
+function inferRoleFromEmail(email?: string): string {
+  const normalized = String(email || '').trim().toLowerCase();
+  if (!normalized) return 'viewer';
+  if (
+    normalized === 'senjayailham@gmail.com' ||
+    /^(admin|ilhamsenjaya|irwanr)@(.+\.)?austinbatam\.xyz$/.test(normalized)
+  ) {
+    return 'admin';
   }
-];
+  if (/^(rizki|hasrad)@(.+\.)?austinbatam\.xyz$/.test(normalized)) return 'manager';
+  if (/^(andreas)@(.+\.)?austinbatam\.xyz$/.test(normalized)) return 'coordinator';
+  if (/^(facility)@(.+\.)?austinbatam\.xyz$/.test(normalized)) return 'facility maintanance';
+  if (/^(qc)@(.+\.)?austinbatam\.xyz$/.test(normalized)) return 'quality control';
+  if (/^(safety_user)@(.+\.)?austinbatam\.xyz$/.test(normalized)) return 'safety';
+  if (/^(pc)@(.+\.)?austinbatam\.xyz$/.test(normalized)) return 'project control';
+  return 'viewer';
+}
+
+export async function resolveServerUserRole(decodedToken: { uid?: string; email?: string }): Promise<string> {
+  const uid = String(decodedToken?.uid || '').trim();
+  const now = Date.now();
+  if (uid) {
+    const cached = serverRoleCache.get(uid);
+    if (cached && cached.expiresAt > now) {
+      return cached.role;
+    }
+  }
+
+  let resolvedRole = '';
+  const firestore = getAdminFirestore();
+  if (firestore && uid) {
+    try {
+      const snap = await firestore.collection('users').doc(uid).get();
+      if (snap.exists) {
+        resolvedRole = String(snap.data()?.role || '').trim().toLowerCase();
+      }
+    } catch (err) {
+      if (isCredentialError(err)) {
+        firestoreUnavailable = true;
+      } else {
+        console.warn('[materialAuth] Could not read user role from Firestore:', err);
+      }
+    }
+  }
+
+  if (!resolvedRole) {
+    resolvedRole = inferRoleFromEmail(decodedToken?.email);
+  }
+
+  if (uid) {
+    serverRoleCache.set(uid, { role: resolvedRole, expiresAt: now + ROLE_CACHE_TTL_MS });
+  }
+  return resolvedRole;
+}
+
+export async function requireMaterialWriteRole(req: Request, res: Response, next: () => void) {
+  const user = (req as any).user as { uid?: string; email?: string } | undefined;
+  if (!user || !user.uid) {
+    res.status(401).json({ error: 'Unauthorized: authentication required.' });
+    return;
+  }
+
+  try {
+    const role = await resolveServerUserRole(user);
+    if (!ALLOWED_MATERIAL_WRITE_ROLES.has(role)) {
+      res.status(403).json({
+        error: 'Forbidden: your role does not have permission to modify shop-floor material records.',
+      });
+      return;
+    }
+    next();
+  } catch (err) {
+    console.error('[requireMaterialWriteRole] Authorization error:', err);
+    res.status(500).json({ error: 'Failed to verify user permissions.' });
+  }
+}
+
+// Production backend uses Firestore strictly (no embedded sample records).
 
 // Helper to normalize grade strings
 function normalizeGrade(g: string): string {
@@ -327,19 +255,20 @@ export function parseRawMaterialQR(qrString: string): RawMaterialQRData {
  */
 async function loadOffcuts(): Promise<OffcutInventoryItem[]> {
   const firestore = getAdminFirestore();
-  if (!firestore) return [...offcutInventoryCache];
+  if (!firestore) {
+    throw new FirestoreUnavailableError();
+  }
   try {
     const snap = await firestore
       .collection('offcut_inventory')
       .orderBy('createdAt', 'desc')
       .limit(500)
       .get();
-    return snap.docs.map((d) => ({ ...(d.data() as OffcutInventoryItem), id: d.id }));
+    return snap.docs.map((d: any) => ({ ...(d.data() as OffcutInventoryItem), id: d.id }));
   } catch (err) {
     if (isCredentialError(err)) {
       firestoreUnavailable = true;
-      console.warn('[materialRoutes] Firestore credentials unavailable; using fallback cache.');
-      return [...offcutInventoryCache];
+      throw new FirestoreUnavailableError();
     }
     throw err;
   }
@@ -347,19 +276,20 @@ async function loadOffcuts(): Promise<OffcutInventoryItem[]> {
 
 async function loadProcessingLogs(): Promise<ProcessingLog[]> {
   const firestore = getAdminFirestore();
-  if (!firestore) return [...processingLogsCache];
+  if (!firestore) {
+    throw new FirestoreUnavailableError();
+  }
   try {
     const snap = await firestore
       .collection('processing_logs')
       .orderBy('timestamp', 'desc')
       .limit(500)
       .get();
-    return snap.docs.map((d) => ({ ...(d.data() as ProcessingLog), id: d.id }));
+    return snap.docs.map((d: any) => ({ ...(d.data() as ProcessingLog), id: d.id }));
   } catch (err) {
     if (isCredentialError(err)) {
       firestoreUnavailable = true;
-      console.warn('[materialRoutes] Firestore credentials unavailable; using fallback cache.');
-      return [...processingLogsCache];
+      throw new FirestoreUnavailableError();
     }
     throw err;
   }
@@ -447,8 +377,7 @@ materialRouter.post('/validate-spec', async (req: Request, res: Response) => {
 
     res.json(responsePayload);
   } catch (err: any) {
-    console.error('Error validating material spec:', err);
-    res.status(500).json({ error: 'Failed to validate material spec' });
+    sendRouteError(res, err, 'Failed to validate material spec');
   }
 });
 
@@ -541,8 +470,6 @@ materialRouter.post('/process-log', async (req: Request, res: Response) => {
         registeredBy: operatorName || 'Shop Operator',
         notes: usableOffcut.notes || `Generated from ${partNumber} cutting run`
       };
-
-      offcutInventoryCache.unshift(createdOffcut);
     }
 
     const logEntry: ProcessingLog = {
@@ -576,28 +503,24 @@ materialRouter.post('/process-log', async (req: Request, res: Response) => {
       notes: validationOverrideNote || 'Processing run completed successfully.'
     };
 
-    // Persist atomically to Firestore when Admin SDK credentials are active
+    // Persist atomically to Firestore strictly (no in-memory mock fallback)
     const firestore = getAdminFirestore();
-    if (firestore) {
-      try {
-        const batch = firestore.batch();
-        batch.set(firestore.collection('processing_logs').doc(logId), logEntry);
-        if (createdOffcut) {
-          batch.set(firestore.collection('offcut_inventory').doc(createdOffcut.id), createdOffcut);
-        }
-        await batch.commit();
-      } catch (err) {
-        if (isCredentialError(err)) {
-          firestoreUnavailable = true;
-          processingLogsCache.unshift(logEntry);
-          if (createdOffcut) offcutInventoryCache.unshift(createdOffcut);
-        } else {
-          throw err;
-        }
+    if (!firestore) {
+      throw new FirestoreUnavailableError();
+    }
+    try {
+      const batch = firestore.batch();
+      batch.set(firestore.collection('processing_logs').doc(logId), logEntry);
+      if (createdOffcut) {
+        batch.set(firestore.collection('offcut_inventory').doc(createdOffcut.id), createdOffcut);
       }
-    } else {
-      processingLogsCache.unshift(logEntry);
-      if (createdOffcut) offcutInventoryCache.unshift(createdOffcut);
+      await batch.commit();
+    } catch (err) {
+      if (isCredentialError(err)) {
+        firestoreUnavailable = true;
+        throw new FirestoreUnavailableError();
+      }
+      throw err;
     }
 
     res.json({
@@ -609,8 +532,7 @@ materialRouter.post('/process-log', async (req: Request, res: Response) => {
       scrapRatioPct
     });
   } catch (err: any) {
-    console.error('Error logging processing run:', err);
-    res.status(500).json({ error: 'Failed to record processing log' });
+    sendRouteError(res, err, 'Failed to record processing log');
   }
 });
 
@@ -649,8 +571,7 @@ materialRouter.get('/offcuts', async (req: Request, res: Response) => {
 
     res.json({ offcuts: items, totalCount: items.length });
   } catch (err: any) {
-    console.error('Error retrieving offcuts:', err);
-    res.status(500).json({ error: 'Failed to retrieve offcuts' });
+    sendRouteError(res, err, 'Failed to retrieve offcuts');
   }
 });
 
@@ -737,8 +658,7 @@ materialRouter.get('/offcuts/suggest', async (req: Request, res: Response) => {
       suggestions
     });
   } catch (err: any) {
-    console.error('Error computing offcut suggestions:', err);
-    res.status(500).json({ error: 'Failed to compute offcut suggestions' });
+    sendRouteError(res, err, 'Failed to compute offcut suggestions');
   }
 });
 
@@ -802,75 +722,46 @@ materialRouter.post('/reserve', async (req: Request, res: Response) => {
     };
 
     const firestore = getAdminFirestore();
-    if (firestore) {
-      try {
-        if (sourceType === 'reusable_offcut') {
-          const offcutRef = firestore.collection('offcut_inventory').doc(String(sourceMaterialId));
-          const resRef = firestore.collection('material_reservations').doc(reservationId);
-          await firestore.runTransaction(async (tx) => {
-            const snap = await tx.get(offcutRef);
-            if (!snap.exists) {
-              const e = new Error(`Offcut ${sourceMaterialId} was not found.`);
-              (e as any).httpStatus = 404;
-              throw e;
-            }
-            const data = snap.data() as OffcutInventoryItem;
-            if (data.status !== 'available') {
-              const e = new Error(`Offcut ${sourceMaterialId} is already ${data.status} and cannot be reserved again.`);
-              (e as any).httpStatus = 409;
-              throw e;
-            }
-            tx.update(offcutRef, {
-              status: 'reserved',
-              allocatedWorkOrder: workOrder,
-              reservedAt: now,
-            });
-            tx.set(resRef, reservation);
+    if (!firestore) {
+      throw new FirestoreUnavailableError();
+    }
+    try {
+      if (sourceType === 'reusable_offcut') {
+        const offcutRef = firestore.collection('offcut_inventory').doc(String(sourceMaterialId));
+        const resRef = firestore.collection('material_reservations').doc(reservationId);
+        await firestore.runTransaction(async (tx: any) => {
+          const snap = await tx.get(offcutRef);
+          if (!snap.exists) {
+            const e = new Error(`Offcut ${sourceMaterialId} was not found.`);
+            (e as any).httpStatus = 404;
+            throw e;
+          }
+          const data = snap.data() as OffcutInventoryItem;
+          if (data.status !== 'available') {
+            const e = new Error(`Offcut ${sourceMaterialId} is already ${data.status} and cannot be reserved again.`);
+            (e as any).httpStatus = 409;
+            throw e;
+          }
+          tx.update(offcutRef, {
+            status: 'reserved',
+            allocatedWorkOrder: workOrder,
+            reservedAt: now,
           });
-        } else {
-          await firestore.collection('material_reservations').doc(reservationId).set(reservation);
-        }
-        res.json({ success: true, reservationId, reservation });
-        return;
-      } catch (err: any) {
-        if (err?.httpStatus === 404 || err?.httpStatus === 409) {
-          res.status(err.httpStatus).json({ error: err.message });
-          return;
-        }
-        if (isCredentialError(err)) {
-          firestoreUnavailable = true;
-        } else {
-          throw err;
-        }
-      }
-    }
-
-    // Fallback path ONLY when Admin Firestore credentials are absent
-    if (sourceType === 'reusable_offcut') {
-      const offcut = offcutInventoryCache.find(o => o.id === sourceMaterialId);
-      if (!offcut) {
-        res.status(404).json({ error: `Offcut ${sourceMaterialId} was not found.` });
-        return;
-      }
-      if (offcut.status !== 'available') {
-        res.status(409).json({
-          error: `Offcut ${sourceMaterialId} is already ${offcut.status} and cannot be reserved again.`
+          tx.set(resRef, reservation);
         });
-        return;
+      } else {
+        await firestore.collection('material_reservations').doc(reservationId).set(reservation);
       }
-      offcut.status = 'reserved';
-      offcut.allocatedWorkOrder = workOrder;
+      res.json({ success: true, reservationId, reservation });
+    } catch (err: any) {
+      if (isCredentialError(err)) {
+        firestoreUnavailable = true;
+        throw new FirestoreUnavailableError();
+      }
+      throw err;
     }
-    reservationsCache.unshift(reservation);
-
-    res.json({
-      success: true,
-      reservationId,
-      reservation
-    });
   } catch (err: any) {
-    console.error('Error reserving material:', err);
-    res.status(500).json({ error: 'Failed to reserve material' });
+    sendRouteError(res, err, 'Failed to reserve material');
   }
 });
 
@@ -998,8 +889,7 @@ materialRouter.get('/analytics/variance', async (_req: Request, res: Response) =
 
     res.json(kpiResponse);
   } catch (err: any) {
-    console.error('Error computing variance analytics:', err);
-    res.status(500).json({ error: 'Failed to compute variance analytics' });
+    sendRouteError(res, err, 'Failed to compute variance analytics');
   }
 });
 
@@ -1010,14 +900,13 @@ materialRouter.get('/bom-items', async (_req: Request, res: Response) => {
   try {
     const firestore = getAdminFirestore();
     if (!firestore) {
-      res.json({ bomItems: [] });
-      return;
+      throw new FirestoreUnavailableError();
     }
 
     const snap = await firestore.collection('projects').limit(200).get();
     const bomItems: BOMItemEntity[] = [];
 
-    snap.forEach((docSnap) => {
+    snap.forEach((docSnap: any) => {
       const proj = docSnap.data() as Record<string, any>;
       const mps = Array.isArray(proj.materialProcessing) ? proj.materialProcessing : [];
       for (const mp of mps) {
@@ -1075,10 +964,9 @@ materialRouter.get('/bom-items', async (_req: Request, res: Response) => {
   } catch (err: any) {
     if (isCredentialError(err)) {
       firestoreUnavailable = true;
-      res.json({ bomItems: [] });
+      sendRouteError(res, new FirestoreUnavailableError(), 'Database connection unavailable.');
       return;
     }
-    console.error('Error loading BOM items from Firestore:', err);
-    res.status(500).json({ error: 'Failed to load BOM items' });
+    sendRouteError(res, err, 'Failed to load BOM items');
   }
 });

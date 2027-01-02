@@ -14,7 +14,12 @@ import { db } from './firebase';
 import { useAppStore } from '../store/useAppStore';
 import { showToast } from '../components/Toast';
 
-export type PaginatedCollectionName = 'timesheets' | 'inspections' | 'materialRequests';
+export type PaginatedCollectionName =
+  | 'timesheets'
+  | 'inspections'
+  | 'materialRequests'
+  | 'consumptionLogs'
+  | 'wireLogs';
 
 interface CollectionConfig {
   dateField: 'date' | 'requestedDate';
@@ -45,6 +50,20 @@ export const PAGINATED_COLLECTION_CONFIG: Record<PaginatedCollectionName, Collec
     pageSize: 200,
     rangeLimit: 600,
     label: 'material requests',
+  },
+  consumptionLogs: {
+    dateField: 'date',
+    initialLimit: 250,
+    pageSize: 200,
+    rangeLimit: 800,
+    label: 'consumption logs',
+  },
+  wireLogs: {
+    dateField: 'date',
+    initialLimit: 200,
+    pageSize: 150,
+    rangeLimit: 600,
+    label: 'wire logs',
   },
 };
 
@@ -82,6 +101,8 @@ export const usePaginationStore = create<PaginationStore>((set) => ({
     timesheets: { ...DEFAULT_PAGE_STATE },
     inspections: { ...DEFAULT_PAGE_STATE },
     materialRequests: { ...DEFAULT_PAGE_STATE },
+    consumptionLogs: { ...DEFAULT_PAGE_STATE },
+    wireLogs: { ...DEFAULT_PAGE_STATE },
   },
   setCollectionState: (colName, patch) =>
     set((state) => ({
@@ -96,6 +117,8 @@ export const usePaginationStore = create<PaginationStore>((set) => ({
         timesheets: { ...DEFAULT_PAGE_STATE },
         inspections: { ...DEFAULT_PAGE_STATE },
         materialRequests: { ...DEFAULT_PAGE_STATE },
+        consumptionLogs: { ...DEFAULT_PAGE_STATE },
+        wireLogs: { ...DEFAULT_PAGE_STATE },
       },
     }),
 }));
@@ -105,28 +128,42 @@ const liveHeadCache: Record<PaginatedCollectionName, any[]> = {
   timesheets: [],
   inspections: [],
   materialRequests: [],
+  consumptionLogs: [],
+  wireLogs: [],
 };
 
 const olderDocsCache: Record<PaginatedCollectionName, Map<string, any>> = {
   timesheets: new Map(),
   inspections: new Map(),
   materialRequests: new Map(),
+  consumptionLogs: new Map(),
+  wireLogs: new Map(),
 };
 
 const cursorCache: Record<PaginatedCollectionName, QueryDocumentSnapshot<DocumentData> | null> = {
   timesheets: null,
   inspections: null,
   materialRequests: null,
+  consumptionLogs: null,
+  wireLogs: null,
 };
 
 const cursorInitialized: Record<PaginatedCollectionName, boolean> = {
   timesheets: false,
   inspections: false,
   materialRequests: false,
+  consumptionLogs: false,
+  wireLogs: false,
 };
 
 function isPaginatedCollection(colName: string): colName is PaginatedCollectionName {
-  return colName === 'timesheets' || colName === 'inspections' || colName === 'materialRequests';
+  return (
+    colName === 'timesheets' ||
+    colName === 'inspections' ||
+    colName === 'materialRequests' ||
+    colName === 'consumptionLogs' ||
+    colName === 'wireLogs'
+  );
 }
 
 function normalizeDateStr(val: unknown): string {
@@ -177,6 +214,8 @@ function pushMergedToAppStore(colName: PaginatedCollectionName, merged: any[]) {
   if (colName === 'timesheets') store.setTimesheets(merged);
   else if (colName === 'inspections') store.setInspections(merged);
   else if (colName === 'materialRequests') store.setMaterialRequests(merged);
+  else if (colName === 'consumptionLogs') store.setConsumptionLogs(merged);
+  else if (colName === 'wireLogs') store.setWireLogs(merged);
 }
 
 /**
@@ -241,7 +280,15 @@ export function removeOlderCachedDoc(colName: PaginatedCollectionName, id: strin
  * Resets all pagination caches and Zustand metadata (call on logout / account switch).
  */
 export function resetAllPagination() {
-  (['timesheets', 'inspections', 'materialRequests'] as PaginatedCollectionName[]).forEach(
+  (
+    [
+      'timesheets',
+      'inspections',
+      'materialRequests',
+      'consumptionLogs',
+      'wireLogs',
+    ] as PaginatedCollectionName[]
+  ).forEach(
     (colName) => {
       liveHeadCache[colName] = [];
       olderDocsCache[colName].clear();

@@ -47,6 +47,7 @@ import {
   QrCode
 } from 'lucide-react';
 import UserSessionAuditView from './users/UserSessionAuditView';
+import { auth } from '../services/firebase';
 
 const TabIconMap: Record<string, React.ComponentType<{ className?: string }>> = {
   dash: LayoutGrid,
@@ -226,6 +227,35 @@ export default function UsersAccessView({
   // Password Edit States
   const [showPassReset, setShowPassReset] = useState<boolean>(false);
   const [newPasswordValue, setNewPasswordValue] = useState<string>('');
+  const [isAdminActionBusy, setIsAdminActionBusy] = useState<boolean>(false);
+
+  const callAdminUsersApi = async (
+    url: string,
+    options: { method: 'POST' | 'DELETE'; body?: Record<string, any> }
+  ): Promise<{ ok: boolean; data: any; error?: string }> => {
+    const token = await auth.currentUser?.getIdToken();
+    if (!token) {
+      return { ok: false, data: null, error: 'Active Firebase session required. Please sign in again.' };
+    }
+    const response = await fetch(url, {
+      method: options.method,
+      headers: {
+        Authorization: `Bearer ${token}`,
+        ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+      },
+      ...(options.body ? { body: JSON.stringify(options.body) } : {}),
+    });
+    let payload: any = null;
+    try {
+      payload = await response.json();
+    } catch {
+      payload = null;
+    }
+    if (!response.ok) {
+      return { ok: false, data: payload, error: payload?.error || `Request failed (${response.status}).` };
+    }
+    return { ok: true, data: payload };
+  };
 
   // Delete/Action Confirmation States
   const [deleteConfirm, setDeleteConfirm] = useState<{
@@ -261,38 +291,58 @@ export default function UsersAccessView({
 
   const handleCreateUser = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isAdminActionBusy) return;
     const cleanId = newUserId.trim().toLowerCase();
     const cleanName = newUserName.trim();
-    const cleanPass = newUserPass.trim();
+    const cleanPass = newUserPass;
 
     if (!cleanId || !cleanName || !cleanPass) {
       showToast('error', 'Please fill out all user creation parameters.');
       return;
     }
-
+    if (cleanPass.length < 6) {
+      showToast('error', 'Password must be at least 6 characters for Firebase Authentication.');
+      return;
+    }
     if (localUsers.some(u => u.id === cleanId)) {
       showToast('error', `User ID "${cleanId}" already exists in the roster!`);
       return;
     }
 
-    const hashed = await sha256(cleanPass);
-    const createdUser: User = {
-      id: cleanId,
-      name: cleanName,
-      role: newUserRole,
-      passHash: hashed
-    };
+    setIsAdminActionBusy(true);
+    try {
+      const res = await callAdminUsersApi('/api/admin/users', {
+        method: 'POST',
+        body: {
+          id: cleanId,
+          name: cleanName,
+          role: newUserRole,
+          password: cleanPass,
+        },
+      });
+      if (!res.ok) {
+        showToast('error', res.error || 'Failed to create user account.');
+        return;
+      }
 
-    setLocalUsers([...localUsers, createdUser]);
-    setSelectedUserId(createdUser.id);
-    
-    // Reset Form
-    setNewUserId('');
-    setNewUserName('');
-    setNewUserRole('coordinator');
-    setNewUserPass('');
-    setShowAddForm(false);
-    showToast('success', `User account staged for "${cleanName}". Please click "Save & Update Roster" to save.`);
+      const createdUser: User = res.data?.user || {
+        id: cleanId,
+        name: cleanName,
+        role: newUserRole,
+      };
+      setLocalUsers(prev => (prev.some(u => u.id === createdUser.id) ? prev : [...prev, createdUser]));
+      setSelectedUserId(createdUser.id);
+      setNewUserId('');
+      setNewUserName('');
+      setNewUserRole('coordinator');
+      setNewUserPass('');
+      setShowAddForm(false);
+      showToast('success', `Account "${cleanName}" created in Firebase Auth & synced to Firestore.`);
+    } catch (err: any) {
+      showToast('error', err?.message || 'Network error while creating user account.');
+    } finally {
+      setIsAdminActionBusy(false);
+    }
   };
 
   const handleDeleteUser = (uId: string) => {
@@ -306,15 +356,31 @@ export default function UsersAccessView({
     setDeleteConfirm({
       isOpen: true,
       title: 'Delete User Account',
-      message: `Are you sure you want to delete user "${target.name}" (${target.id})? Note: Deletion won't be final until you click "Save Changes" or "Save & Update Roster".`,
-      onConfirm: () => {
-        const updated = localUsers.filter(u => u.id !== uId);
-        setLocalUsers(updated);
-        if (selectedUserId === uId) {
-          setSelectedUserId(updated[0]?.id || '');
+      message: `Permanently delete "${target.name}" (${target.id}) from both Firebase Authentication and Firestore? This cannot be undone.`,
+      onConfirm: async () => {
+        if (isAdminActionBusy) return;
+        setIsAdminActionBusy(true);
+        try {
+          const res = await callAdminUsersApi(`/api/admin/users/${encodeURIComponent(uId)}`, {
+            method: 'DELETE',
+          });
+          setDeleteConfirm(prev => ({ ...prev, isOpen: false }));
+          if (!res.ok) {
+            showToast('error', res.error || 'Failed to delete user account.');
+            return;
+          }
+          const updated = localUsers.filter(u => u.id !== uId);
+          setLocalUsers(updated);
+          if (selectedUserId === uId) {
+            setSelectedUserId(updated[0]?.id || '');
+          }
+          showToast('success', `Deleted "${target.name}" from Firebase Auth and Firestore.`);
+        } catch (err: any) {
+          setDeleteConfirm(prev => ({ ...prev, isOpen: false }));
+          showToast('error', err?.message || 'Network error while deleting user account.');
+        } finally {
+          setIsAdminActionBusy(false);
         }
-        setDeleteConfirm(prev => ({ ...prev, isOpen: false }));
-        showToast('info', `Staged deletion of "${target.name}".`);
       }
     });
   };
@@ -371,20 +437,34 @@ export default function UsersAccessView({
   };
 
   const handleUpdatePassword = async () => {
-    if (!selectedUser || !newPasswordValue.trim()) return;
-    const hashed = await sha256(newPasswordValue.trim());
-    
-    const updated = localUsers.map(u => {
-      if (u.id === selectedUser.id) {
-        return { ...u, passHash: hashed };
-      }
-      return u;
-    });
+    if (!selectedUser || isAdminActionBusy) return;
+    const cleanPass = newPasswordValue;
+    if (cleanPass.length < 6) {
+      showToast('error', 'New password must be at least 6 characters.');
+      return;
+    }
 
-    setLocalUsers(updated);
-    setNewPasswordValue('');
-    setShowPassReset(false);
-    showToast('success', `Successfully staged passcode change for ${selectedUser.name}. Click "Save Changes" to apply permanently.`);
+    setIsAdminActionBusy(true);
+    try {
+      const res = await callAdminUsersApi(
+        `/api/admin/users/${encodeURIComponent(selectedUser.id)}/reset-password`,
+        {
+          method: 'POST',
+          body: { password: cleanPass },
+        }
+      );
+      if (!res.ok) {
+        showToast('error', res.error || 'Failed to update password in Firebase Auth.');
+        return;
+      }
+      setNewPasswordValue('');
+      setShowPassReset(false);
+      showToast('success', `Password updated in Firebase Auth for ${selectedUser.name}.`);
+    } catch (err: any) {
+      showToast('error', err?.message || 'Network error while updating password.');
+    } finally {
+      setIsAdminActionBusy(false);
+    }
   };
 
   // Search states for Subtabs 2 & 3
@@ -822,7 +902,8 @@ export default function UsersAccessView({
                 <input
                   type="password"
                   required
-                  placeholder="Set account password..."
+                  minLength={6}
+                  placeholder="Min. 6 characters..."
                   value={newUserPass}
                   onChange={(e) => setNewUserPass(e.target.value)}
                   className="w-full px-2.5 py-1.5 bg-base-bg border border-base-border rounded text-xs outline-none focus:border-base-accent"
@@ -832,9 +913,10 @@ export default function UsersAccessView({
               <div className="flex gap-2 justify-end pt-1">
                 <button
                   type="submit"
-                  className="px-4 py-1.5 bg-base-accent hover:bg-base-accent2 text-base-accent-fg font-condensed font-bold uppercase tracking-wider rounded text-[10px] w-full shadow-sm transition-all cursor-pointer"
+                  disabled={isAdminActionBusy}
+                  className="px-4 py-1.5 bg-base-accent hover:bg-base-accent2 text-base-accent-fg font-condensed font-bold uppercase tracking-wider rounded text-[10px] w-full shadow-sm transition-all cursor-pointer disabled:opacity-50"
                 >
-                  Staged Create User
+                  {isAdminActionBusy ? 'Creating...' : 'Create User Account'}
                 </button>
               </div>
             </form>
@@ -1093,17 +1175,19 @@ export default function UsersAccessView({
                         <div className="flex gap-2 max-w-md pt-1.5 animate-fade-in">
                           <input
                             type="password"
-                            placeholder="Input new secure lockpass..."
+                            minLength={6}
+                            placeholder="New password (min. 6 chars)..."
                             value={newPasswordValue}
                             onChange={(e) => setNewPasswordValue(e.target.value)}
                             className="flex-1 px-2.5 py-1 bg-base-bg border border-base-border rounded text-xs outline-none focus:border-base-accent"
                           />
                           <button
                             type="button"
+                            disabled={isAdminActionBusy}
                             onClick={handleUpdatePassword}
-                            className="px-4 py-1 bg-base-accent text-base-accent-fg font-condensed font-bold uppercase text-xs rounded transition-colors hover:bg-base-accent2 cursor-pointer"
+                            className="px-4 py-1 bg-base-accent text-base-accent-fg font-condensed font-bold uppercase text-xs rounded transition-colors hover:bg-base-accent2 cursor-pointer disabled:opacity-50"
                           >
-                            Apply Change
+                            {isAdminActionBusy ? 'Updating...' : 'Apply Change'}
                           </button>
                         </div>
                       )}

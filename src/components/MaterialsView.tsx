@@ -204,6 +204,8 @@ export default function MaterialsView({
 
   // Tab 3 — Consumption Logs state & filters
   const [logSearch, setLogSearch] = useState('');
+  const [logDateFrom, setLogDateFrom] = useState('');
+  const [logDateTo, setLogDateTo] = useState('');
   const [isAddingLog, setIsAddingLog] = useState(false);
   const [logDate, setLogDate] = useState(() => getLocalDateStr());
   const [logMaterialId, setLogMaterialId] = useState('');
@@ -297,10 +299,16 @@ export default function MaterialsView({
     });
   }, [materialRequests, mrStatusFilter, mrProjectFilter, mrSearch, mrDateFrom, mrDateTo]);
 
-  const filteredLogs = useMemo(
-    () => filterConsumptionLogs(consumptionLogs, logSearch),
-    [consumptionLogs, logSearch]
-  );
+  const filteredLogs = useMemo(() => {
+    const base = filterConsumptionLogs(consumptionLogs, logSearch);
+    if (!logDateFrom && !logDateTo) return base;
+    return base.filter((log) => {
+      const logDt = String(log.date || '').slice(0, 10);
+      if (logDateFrom && (!logDt || logDt < logDateFrom)) return false;
+      if (logDateTo && (!logDt || logDt > logDateTo)) return false;
+      return true;
+    });
+  }, [consumptionLogs, logSearch, logDateFrom, logDateTo]);
 
   const handleDownloadTemplate = () => {
     try {
@@ -1837,6 +1845,16 @@ export default function MaterialsView({
           isBusy={isBusy}
           onExportLogs={handleExportLogsCSV}
           onManualLogSubmit={handleManualLogSubmit}
+          logDateFrom={logDateFrom}
+          logDateTo={logDateTo}
+          onApplyDateRange={(from, to) => {
+            setLogDateFrom(from);
+            setLogDateTo(to);
+          }}
+          onClearDateRange={() => {
+            setLogDateFrom('');
+            setLogDateTo('');
+          }}
         />
       )}
 

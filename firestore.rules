@@ -123,30 +123,33 @@ service cloud.firestore {
 
     // Role-based collection matches
     match /projects/{projectId} {
-      allow read: if isAdmin() || isSignedIn();
-      allow create: if isAdmin() || hasPermission('addProject');
-      allow update: if isAdmin() || hasPermission('editProject') || (
+      allow list: if isAdmin() || isSignedIn();
+      allow get: if isValidId(projectId) && (isAdmin() || isSignedIn());
+      allow create: if isValidId(projectId) && (isAdmin() || hasPermission('addProject'));
+      allow update: if isValidId(projectId) && (isAdmin() || hasPermission('editProject') || (
         (hasPermission('updateTask')) &&
         (incoming().diff(existing()).affectedKeys().hasOnly([
           'assemblies', 'notes', 'status', 'completedDate',
           'materialProcessing', 'start', 'due', 'baselineStart', 'baselineFinish',
           'budgetHours', 'updatedAt'
         ]) || incoming() == existing())
-      );
-      allow delete: if isAdmin() || hasPermission('deleteProject');
+      ));
+      allow delete: if isValidId(projectId) && (isAdmin() || hasPermission('deleteProject'));
     }
 
     match /employees/{employeeId} {
-      allow read: if isAdmin() || isSignedIn();
-      allow create: if isAdmin() || hasRole(['manager', 'coordinator', 'project control']);
-      allow update: if isAdmin() || hasRole(['manager', 'coordinator', 'project control']) || (isSignedIn() && incoming() == existing());
-      allow delete: if isAdmin() || hasRole(['manager']);
+      allow list: if isAdmin() || isSignedIn();
+      allow get: if isValidId(employeeId) && (isAdmin() || isSignedIn());
+      allow create: if isValidId(employeeId) && (isAdmin() || hasRole(['manager', 'coordinator', 'project control']));
+      allow update: if isValidId(employeeId) && (isAdmin() || hasRole(['manager', 'coordinator', 'project control']));
+      allow delete: if isValidId(employeeId) && isAdmin();
     }
 
     match /timesheets/{timesheetId} {
-      allow read: if isAdmin() || isSignedIn();
-      allow create, update: if isAdmin() || hasRole(['manager', 'coordinator', 'project control']) || (isSignedIn() && incoming() == existing());
-      allow delete: if isAdmin() || hasRole(['manager', 'coordinator', 'project control']);
+      allow list: if isAdmin() || isSignedIn();
+      allow get: if isValidId(timesheetId) && (isAdmin() || isSignedIn());
+      allow create, update: if isValidId(timesheetId) && (isAdmin() || hasRole(['manager', 'coordinator', 'project control']));
+      allow delete: if isValidId(timesheetId) && isAdmin();
     }
 
     match /activities/{activityId} {
@@ -226,38 +229,43 @@ service cloud.firestore {
         hasRole(['manager', 'coordinator', 'project control', 'quality control', 'safety', 'facility maintanance']) ||
         (isSignedIn() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'resolutionNote', 'resolvedAt', 'resolvedBy', 'updatedAt']))
       );
-      allow delete: if isValidId(reportId) && (isAdmin() || hasRole(['manager']));
+      allow delete: if isValidId(reportId) && isAdmin();
     }
 
     match /inspections/{inspectionId} {
-      allow read: if isAdmin() || isSignedIn();
-      allow create: if isAdmin() || hasRole(['manager', 'coordinator', 'project control']);
-      allow update: if isAdmin() || hasRole(['manager', 'coordinator', 'project control', 'quality control']) || (isSignedIn() && incoming() == existing());
-      allow delete: if isAdmin();
+      allow list: if isAdmin() || isSignedIn();
+      allow get: if isValidId(inspectionId) && (isAdmin() || isSignedIn());
+      allow create: if isValidId(inspectionId) && (isAdmin() || hasRole(['manager', 'coordinator', 'project control']));
+      allow update: if isValidId(inspectionId) && (isAdmin() || hasRole(['manager', 'coordinator', 'project control', 'quality control']));
+      allow delete: if isValidId(inspectionId) && isAdmin();
     }
 
     match /wireLogs/{wireLogId} {
-      allow read: if isAdmin() || isSignedIn();
-      allow create, update: if isAdmin() || hasRole(['manager', 'coordinator', 'project control', 'facility maintanance', 'quality control', 'safety']) || (isSignedIn() && incoming() == existing());
-      allow delete: if isAdmin() || hasRole(['manager', 'coordinator']);
+      allow list: if isAdmin() || isSignedIn();
+      allow get: if isValidId(wireLogId) && (isAdmin() || isSignedIn());
+      allow create, update: if isValidId(wireLogId) && (isAdmin() || hasRole(['manager', 'coordinator', 'project control', 'facility maintanance', 'quality control', 'safety']));
+      allow delete: if isValidId(wireLogId) && isAdmin();
     }
 
     match /materials/{materialId} {
-      allow read: if isAdmin() || isSignedIn();
-      allow create, update: if isAdmin() || hasRole(['manager', 'coordinator', 'project control', 'facility maintanance', 'quality control', 'safety']) || (isSignedIn() && incoming() == existing());
-      allow delete: if isAdmin() || hasRole(['manager', 'coordinator']);
+      allow list: if isAdmin() || isSignedIn();
+      allow get: if isValidId(materialId) && (isAdmin() || isSignedIn());
+      allow create, update: if isValidId(materialId) && (isAdmin() || hasRole(['manager', 'coordinator', 'project control', 'facility maintanance', 'quality control', 'safety']));
+      allow delete: if isValidId(materialId) && isAdmin();
     }
 
     match /materialRequests/{requestId} {
-      allow read: if isAdmin() || isSignedIn();
-      allow create, update: if isAdmin() || hasRole(['manager', 'coordinator', 'project control', 'facility maintanance', 'quality control', 'safety']) || (isSignedIn() && incoming() == existing());
-      allow delete: if isAdmin() || hasRole(['manager', 'coordinator']);
+      allow list: if isAdmin() || isSignedIn();
+      allow get: if isValidId(requestId) && (isAdmin() || isSignedIn());
+      allow create, update: if isValidId(requestId) && (isAdmin() || hasRole(['manager', 'coordinator', 'project control', 'facility maintanance', 'quality control', 'safety']));
+      allow delete: if isValidId(requestId) && isAdmin();
     }
 
     match /consumptionLogs/{logId} {
-      allow read: if isAdmin() || isSignedIn();
-      allow create, update: if isAdmin() || hasRole(['manager', 'coordinator', 'project control', 'facility maintanance', 'quality control', 'safety']) || (isSignedIn() && incoming() == existing());
-      allow delete: if isAdmin() || hasRole(['manager', 'coordinator']);
+      allow list: if isAdmin() || isSignedIn();
+      allow get: if isValidId(logId) && (isAdmin() || isSignedIn());
+      allow create, update: if isValidId(logId) && (isAdmin() || hasRole(['manager', 'coordinator', 'project control', 'facility maintanance', 'quality control', 'safety']));
+      allow delete: if isValidId(logId) && isAdmin();
     }
 
     match /masterData/{entryId} {
@@ -269,7 +277,7 @@ service cloud.firestore {
         hasRole(['manager', 'coordinator', 'project control']) ||
         incoming().diff(existing()).affectedKeys().hasOnly(['usageCount', 'lastUsedAt', 'gaNumber'])
       );
-      allow delete: if isValidId(entryId) && (isAdmin() || hasRole(['manager']));
+      allow delete: if isValidId(entryId) && isAdmin();
     }
 
     match /drawings/{drawingId} {

@@ -3,25 +3,27 @@ import {createRoot} from 'react-dom/client';
 import App from './App.tsx';
 // @ts-ignore
 import './index.css';
-import { checkDefaultCredentials } from './utils/securityWarning';
 
-// Call checkDefaultCredentials to warn in development mode if weak passwords are used
-checkDefaultCredentials();
+const isBenignSandboxNoise = (value: unknown): boolean => {
+  if (!value) return false;
+  const msg =
+    typeof value === 'object'
+      ? String((value as any).message || (value as any).reason || '')
+      : String(value);
+  const s = msg.toLowerCase();
+  return (
+    s === 'script error.' ||
+    s.includes('[vite]') ||
+    (s.includes('websocket') && (s.includes('vite') || s.includes('hmr')))
+  );
+};
 
-// Safe sandbox event interceptors for iframe runtime environments
+// Narrow runtime error interceptors (never suppress real network or application errors)
 if (typeof window !== 'undefined') {
   const originalOnError = window.onerror;
-  window.onerror = function (message, source, lineno, colno, error) {
-    const msgStr = String(message).toLowerCase();
-    if (
-      msgStr.includes('script error') ||
-      msgStr.includes('websocket') ||
-      msgStr.includes('failed to connect') ||
-      msgStr.includes('connection') ||
-      !source
-    ) {
-      console.warn('Swallowed cross-origin/sandbox error:', message, source);
-      return true; // Stop propagation
+  window.onerror = function (message, _source, _lineno, _colno, error) {
+    if (isBenignSandboxNoise(message) || isBenignSandboxNoise(error)) {
+      return true;
     }
     if (originalOnError) {
       return originalOnError.apply(this, arguments as any);
@@ -30,29 +32,14 @@ if (typeof window !== 'undefined') {
   };
 
   window.addEventListener('error', (event) => {
-    const msgStr = String(event.message || '').toLowerCase();
-    if (
-      msgStr.includes('script error') ||
-      msgStr.includes('websocket') ||
-      msgStr.includes('failed to connect') ||
-      msgStr.includes('connection') ||
-      !event.filename
-    ) {
+    if (isBenignSandboxNoise(event.message) || isBenignSandboxNoise(event.error)) {
       event.preventDefault();
-      event.stopPropagation();
     }
   }, true);
 
   window.addEventListener('unhandledrejection', (event) => {
-    const reasonStr = String(event.reason || '').toLowerCase();
-    if (
-      reasonStr.includes('script error') ||
-      reasonStr.includes('websocket') ||
-      reasonStr.includes('failed to connect') ||
-      reasonStr.includes('connection')
-    ) {
+    if (isBenignSandboxNoise(event.reason)) {
       event.preventDefault();
-      event.stopPropagation();
     }
   });
 

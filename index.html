@@ -49,43 +49,39 @@
       })();
     </script>
     <script>
-      // Early cross-origin and sandbox error filter
+      // Narrow filter strictly for harmless HMR WebSocket & opaque cross-origin Script errors
       (function() {
         var trap = function(msg) {
-          if (!msg) return true;
+          if (!msg) return false;
           var msgStr = "";
           if (typeof msg === "object") {
-            msgStr = String(msg.message || msg.reason || msg.description || JSON.stringify(msg) || "");
+            msgStr = String(msg.message || msg.reason || "");
           } else {
             msgStr = String(msg);
           }
           var s = msgStr.toLowerCase();
-          return s.includes("script error") || 
-                 s.includes("websocket") || 
-                 s.includes("failed to connect") || 
-                 s.includes("connection") || 
-                 s.includes("hmr") || 
-                 s.includes("vite");
+          return (
+            s === "script error." ||
+            s.includes("[vite]") ||
+            (s.includes("websocket") && (s.includes("vite") || s.includes("hmr")))
+          );
         };
         var origOnError = window.onerror;
         window.onerror = function(message, source, lineno, colno, error) {
-          if (trap(message) || trap(error) || !source) {
-            console.warn("Trapped sandbox/external script error:", message, "from:", source);
+          if (trap(message) || trap(error)) {
             return true;
           }
           if (origOnError) return origOnError.apply(this, arguments);
           return false;
         };
         window.addEventListener("error", function(e) {
-          if (trap(e.message) || trap(e.error) || !e.filename) {
+          if (trap(e.message) || trap(e.error)) {
             e.preventDefault();
-            e.stopPropagation();
           }
         }, true);
         window.addEventListener("unhandledrejection", function(e) {
           if (trap(e.reason)) {
             e.preventDefault();
-            e.stopPropagation();
           }
         }, true);
       })();

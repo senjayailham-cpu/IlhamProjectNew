@@ -13,6 +13,7 @@ import {
   Project,
   User,
 } from '../../types';
+import { LoadOlderBar } from '../common/LoadOlderBar';
 
 interface ConsumptionLogsTabProps {
   logs: MaterialConsumptionLog[];
@@ -44,6 +45,10 @@ interface ConsumptionLogsTabProps {
   isBusy: boolean;
   onExportLogs: () => void;
   onManualLogSubmit: () => void;
+  logDateFrom?: string;
+  logDateTo?: string;
+  onApplyDateRange?: (from: string, to: string) => void;
+  onClearDateRange?: () => void;
 }
 
 export const ConsumptionLogsTab: React.FC<ConsumptionLogsTabProps> = ({
@@ -76,6 +81,10 @@ export const ConsumptionLogsTab: React.FC<ConsumptionLogsTabProps> = ({
   isBusy,
   onExportLogs,
   onManualLogSubmit,
+  logDateFrom = '',
+  logDateTo = '',
+  onApplyDateRange,
+  onClearDateRange,
 }) => {
   const selectedLogProjectObj = projects.find((p) => p.id === logProjectId);
 
@@ -439,6 +448,14 @@ export const ConsumptionLogsTab: React.FC<ConsumptionLogsTabProps> = ({
           </tbody>
         </table>
       </div>
+
+      <LoadOlderBar
+        collection="consumptionLogs"
+        dateFrom={logDateFrom}
+        dateTo={logDateTo}
+        onApplyDateRange={onApplyDateRange}
+        onClearDateRange={onClearDateRange}
+      />
     </div>
   );
 };

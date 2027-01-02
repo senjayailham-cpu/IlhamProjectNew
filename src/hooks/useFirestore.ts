@@ -29,6 +29,14 @@ export interface StockAdjustmentResult {
   appliedDelta: number;
 }
 
+export interface SetMaterialStockResult {
+  committed: boolean;
+  conflict?: boolean;
+  previousStock?: number;
+  serverStock?: number;
+  nextStock?: number;
+}
+
 let lastSyncWarnTs = 0;
 let lastErrorToastTs = 0;
 
@@ -360,6 +368,107 @@ export function useFirestore() {
     }
   };
 
+  /**
+   * Atomically sets a material's currentStock (and optional metadata updates) using
+   * a Firestore transaction. When `expectedPreviousStock` is provided, rejects with
+   * `{ committed: false, conflict: true, serverStock }` if another user changed the
+   * stock in the meantime, preventing silent overwrites of concurrent MR issues.
+   */
+  const setMaterialStockAtomic = async (
+    materialId: string,
+    nextStock: number,
+    expectedPreviousStock?: number,
+    extraUpdates?: Record<string, any>
+  ): Promise<SetMaterialStockResult> => {
+    const safeInput = Number(nextStock);
+    if (!Number.isFinite(safeInput) || safeInput < 0) {
+      handleWriteFailure(
+        'materials',
+        materialId,
+        new Error('Stock quantity must be a valid number of 0 or greater.')
+      );
+      return { committed: false };
+    }
+
+    const clampedNext = Math.max(0, Number(safeInput.toFixed(4)));
+    const now = new Date().toISOString();
+    const ref = doc(db, 'materials', materialId);
+    const isOnline = typeof window === 'undefined' ? true : window.navigator.onLine;
+
+    if (!isOnline) {
+      const patch = cleanFirestoreData({
+        id: materialId,
+        currentStock: clampedNext,
+        updatedAt: now,
+        ...(extraUpdates || {}),
+      });
+      if (!checkPayloadSize('materials', patch)) return { committed: false };
+      setDoc(ref, patch, { merge: true }).catch(() => {});
+      notifySyncPending('materials');
+      return {
+        committed: true,
+        previousStock: expectedPreviousStock,
+        nextStock: clampedNext,
+      };
+    }
+
+    try {
+      const result = await runTransaction(db, async (tx): Promise<SetMaterialStockResult> => {
+        const snap = await tx.get(ref);
+        if (!snap.exists()) {
+          return { committed: false };
+        }
+        const data = snap.data();
+        const serverStock =
+          typeof data?.currentStock === 'number' && Number.isFinite(data.currentStock)
+            ? data.currentStock
+            : 0;
+
+        if (
+          expectedPreviousStock !== undefined &&
+          Number.isFinite(expectedPreviousStock) &&
+          Math.abs(serverStock - expectedPreviousStock) > 0.0001
+        ) {
+          return {
+            committed: false,
+            conflict: true,
+            previousStock: expectedPreviousStock,
+            serverStock,
+          };
+        }
+
+        const patch = cleanFirestoreData({
+          ...(extraUpdates || {}),
+          currentStock: clampedNext,
+          updatedAt: now,
+        });
+        tx.update(ref, patch);
+        return {
+          committed: true,
+          previousStock: serverStock,
+          serverStock: clampedNext,
+          nextStock: clampedNext,
+        };
+      });
+
+      if (result.conflict && typeof window !== 'undefined') {
+        window.dispatchEvent(
+          new CustomEvent('app-toast', {
+            detail: {
+              message: `Stock changed by another user (now ${result.serverStock}). Refreshing latest value — please re-apply if needed.`,
+              type: 'warning',
+            },
+          })
+        );
+      }
+
+      return result;
+    } catch (err) {
+      handleWriteFailure('materials', materialId, err);
+      return { committed: false };
+    }
+  };
+
   return {
     cleanFirestoreData,
     saveItem,
@@ -368,6 +477,7 @@ export function useFirestore() {
     removeBatch,
     adjustMaterialStocksAtomic,
     updateMaterialStockAtomic,
+    setMaterialStockAtomic,
     updateProjectAtomic,
   };
 }

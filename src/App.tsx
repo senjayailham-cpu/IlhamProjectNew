@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import { User, Project, Employee, TimesheetEntry, ActivityLog, ProblemReport, InspectionRequest, WireLog, MaterialItem, MaterialRequest, MaterialConsumptionLog, MaterialProcessing, ProcessingStageKey, ProcessingStage, MaterialUnit, MaterialCategory, Assembly, DrawingRevision, BomTemplate, BomItem } from './types';
-import { DEFAULT_USERS, DEFAULT_PROJECTS, DEFAULT_EMPLOYEES, DEFAULT_TIMESHEETS, DEFAULT_ACTIVITIES, DEFAULT_PROBLEM_REPORTS, DEFAULT_INSPECTION_REQUESTS, DEFAULT_WIRE_LOGS } from './mockData';
 import { exportProjectsCSV } from './utils/projectUtils';
 import { can as canUtil, PERMISSIONS, getDefaultLandingTabForRole } from './utils/permissions';
 import { uid, cleanFirestoreData, handleFirestoreError, OperationType, sha256, getLocalDateStr, getLocalMonthStr } from './utils/helpers';
@@ -36,7 +35,7 @@ import { GaAutoMatchModal } from './components/GaAutoMatchModal';
 import { QuickMaterialOrderModal } from './components/QuickMaterialOrderModal';
 import { MyProfileModal } from './components/MyProfileModal';
 import { IndustryTemplatePicker } from './components/IndustryTemplatePicker';
-import { ToastContainer } from './components/Toast';
+import { ToastContainer, showToast } from './components/Toast';
 import { ErrorBoundary } from './components/ErrorBoundary';
 
 // Layout Components
@@ -427,6 +426,7 @@ function AppContent() {
     saveBatch,
     adjustMaterialStocksAtomic,
     updateMaterialStockAtomic,
+    setMaterialStockAtomic,
     updateProjectAtomic,
   } = useFirestore();
 
@@ -818,43 +818,7 @@ function AppContent() {
     sessionSyncKeyRef.current = nextKey;
 
     const setupCoreSync = async () => {
-      const isOnline = typeof window !== 'undefined' ? window.navigator.onLine : true;
-
       try {
-        let isSeeded = true;
-        if (isOnline) {
-          const initDocRef = doc(db, 'system_config', 'status');
-          let initDocSnap: any = null;
-          try {
-            initDocSnap = await getDoc(initDocRef);
-          } catch (error) {
-            console.warn('Could not read system_config/status:', error);
-          }
-
-          isSeeded = Boolean(initDocSnap && initDocSnap.exists() && initDocSnap.data()?.seeded);
-          if (!active) return;
-
-          if (!isSeeded && currentUserRole === 'admin') {
-            const defUsers = await DEFAULT_USERS();
-            const seedPromises = [
-              ...DEFAULT_PROJECTS.map(item => setDoc(doc(db, 'projects', item.id), item)),
-              ...DEFAULT_EMPLOYEES.map(item => setDoc(doc(db, 'employees', item.id), item)),
-              ...DEFAULT_TIMESHEETS.map(item => setDoc(doc(db, 'timesheets', item.id), item)),
-              ...DEFAULT_ACTIVITIES.map(item => setDoc(doc(db, 'activities', item.id), item)),
-              ...DEFAULT_PROBLEM_REPORTS.map(item => setDoc(doc(db, 'problemReports', item.id), item)),
-              ...DEFAULT_INSPECTION_REQUESTS.map(item => setDoc(doc(db, 'inspections', item.id), item)),
-              ...DEFAULT_WIRE_LOGS.map(item => setDoc(doc(db, 'wireLogs', item.id), item)),
-              ...defUsers.map(item => setDoc(doc(db, 'users', item.id), item)),
-            ];
-            try {
-              await Promise.all(seedPromises);
-              await setDoc(initDocRef, { seeded: true });
-            } catch (error) {
-              handleFirestoreError(error, OperationType.WRITE, 'bootstrap_seeding');
-            }
-          }
-        }
-
         if (!active) return;
 
         const store = useAppStore.getState();
@@ -1150,6 +1114,7 @@ function AppContent() {
     const target = wireLogs.find(l => l.id === id);
     if (!target) return;
     setWireLogs(prev => prev.filter(l => l.id !== id));
+    removeOlderCachedDoc('wireLogs', id);
     verifyMarkChanged();
     logActivity('assembly_progress', `Deleted wire log entry: ${target.amountKg} kg taken by ${target.welderName}`, target.projectId, target.projectName, target.assemblyName, undefined, undefined, undefined, `Logs historical revision by user: ${currentUser?.name || 'Authorized user'}`);
 
@@ -1170,6 +1135,28 @@ function AppContent() {
 
   const handleUpdateMaterial = async (id: string, updates: Partial<MaterialItem>) => {
     const now = new Date().toISOString();
+    if (updates.currentStock !== undefined) {
+      const prevMat = useAppStore.getState().materials.find(m => m.id === id);
+      const { currentStock, ...restUpdates } = updates;
+      const res = await setMaterialStockAtomic(
+        id,
+        currentStock,
+        prevMat?.currentStock,
+        restUpdates
+      );
+      if (res.committed) {
+        setMaterials(prev =>
+          prev.map(m =>
+            m.id === id
+              ? { ...m, ...restUpdates, currentStock: res.nextStock ?? currentStock, updatedAt: now }
+              : m
+          )
+        );
+        verifyMarkChanged();
+      }
+      return;
+    }
+
     setMaterials(prev => prev.map(m => m.id === id ? { ...m, ...updates, updatedAt: now } : m));
     verifyMarkChanged();
     await saveItem('materials', { id, ...updates, updatedAt: now });
@@ -1185,20 +1172,30 @@ function AppContent() {
     try {
       const counterDocRef = doc(db, 'system_config', 'counters');
       const newMrId = 'mr_' + uid();
+      const newMrRef = doc(db, 'materialRequests', newMrId);
       const yrCode = new Date().getFullYear();
-      const mrNo = await runTransaction(db, async (transaction) => {
+
+      const createdMr = await runTransaction(db, async (transaction) => {
         const snap = await transaction.get(counterDocRef);
         const data = snap.exists() ? snap.data() : {};
         const next = (data.mrCounter || 0) + 1;
+        const mrNo = `MR-${yrCode}-${String(next).padStart(3, '0')}`;
+        const newMr: MaterialRequest = { ...mr, id: newMrId, mrNo };
         transaction.set(counterDocRef, { ...data, mrCounter: next }, { merge: true });
-        return `MR-${yrCode}-${String(next).padStart(3, '0')}`;
+        transaction.set(newMrRef, cleanFirestoreData(newMr));
+        return newMr;
       });
-      const newMr: MaterialRequest = { ...mr, id: newMrId, mrNo };
-      setMaterialRequests(prev => [newMr, ...prev]);
+
+      setMaterialRequests(prev =>
+        prev.some(r => r.id === createdMr.id) ? prev : [createdMr, ...prev]
+      );
       verifyMarkChanged();
-      await saveItem('materialRequests', newMr);
-    } catch (err) {
+    } catch (err: any) {
       console.error('Failed to create MR:', err);
+      showToast(
+        `Failed to create Material Request: ${err?.message || 'Please check connection and permissions.'}`,
+        'error'
+      );
     }
   };
 
@@ -1346,6 +1343,7 @@ function AppContent() {
     const target = consumptionLogs.find(l => l.id === id);
     if (!target) return;
     setConsumptionLogs(prev => prev.filter(l => l.id !== id));
+    removeOlderCachedDoc('consumptionLogs', id);
     verifyMarkChanged();
     logActivity('assembly_progress' as any, `Deleted consumption log entry: ${target.qtyUsed} ${target.unit} of ${target.materialName}`, target.projectId, target.projectName, target.assemblyName, undefined, undefined, undefined, `Logs historical revision by user: ${currentUser?.name || 'Authorized user'}`);
     await removeItem('consumptionLogs', id);

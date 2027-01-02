@@ -15,78 +15,6 @@ import {
   limit
 } from 'firebase/firestore';
 
-const STORAGE_KEY = 'w2proj_user_sessions_v1';
-
-const safeSetStorage = (key: string, val: string) => {
-  try {
-    if (typeof window !== 'undefined') localStorage.setItem(key, val);
-  } catch {}
-};
-
-// Initial sample sessions so the log is never blank on initial load
-const INITIAL_SESSIONS: UserSessionLog[] = [
-  {
-    id: 'sess-init-1',
-    userId: 'admin',
-    userName: 'Ilham Senjaya',
-    userRole: 'admin',
-    loginTs: new Date(Date.now() - 1000 * 60 * 45).toISOString(), // 45 mins ago
-    logoutTs: null,
-    status: 'active',
-    deviceInfo: 'Desktop (Chrome / Windows)',
-    sessionId: 'sess_live_admin_01',
-    durationMinutes: null
-  },
-  {
-    id: 'sess-init-2',
-    userId: 'coordinator',
-    userName: 'Field Coordinator',
-    userRole: 'coordinator',
-    loginTs: new Date(Date.now() - 1000 * 60 * 180).toISOString(), // 3 hours ago
-    logoutTs: new Date(Date.now() - 1000 * 60 * 30).toISOString(), // 30 mins ago
-    status: 'logged_out',
-    deviceInfo: 'Mobile Tablet (Chrome / Android)',
-    sessionId: 'sess_coord_02',
-    durationMinutes: 150
-  },
-  {
-    id: 'sess-init-3',
-    userId: 'qc',
-    userName: 'QC Inspector',
-    userRole: 'quality control',
-    loginTs: new Date(Date.now() - 1000 * 60 * 360).toISOString(), // 6 hours ago
-    logoutTs: new Date(Date.now() - 1000 * 60 * 120).toISOString(), // 2 hours ago
-    status: 'logged_out',
-    deviceInfo: 'Desktop (Edge / Windows)',
-    sessionId: 'sess_qc_03',
-    durationMinutes: 240
-  },
-  {
-    id: 'sess-init-4',
-    userId: 'manager',
-    userName: 'Rizki Project Manager',
-    userRole: 'manager',
-    loginTs: new Date(Date.now() - 1000 * 60 * 60 * 14).toISOString(), // 14 hours ago
-    logoutTs: new Date(Date.now() - 1000 * 60 * 60 * 8).toISOString(),
-    status: 'logged_out',
-    deviceInfo: 'Desktop (Safari / macOS)',
-    sessionId: 'sess_mgr_04',
-    durationMinutes: 360
-  },
-  {
-    id: 'sess-init-5',
-    userId: 'safety_user',
-    userName: 'HSE Safety Officer',
-    userRole: 'safety',
-    loginTs: new Date(Date.now() - 1000 * 60 * 60 * 24).toISOString(), // 1 day ago
-    logoutTs: new Date(Date.now() - 1000 * 60 * 60 * 17).toISOString(),
-    status: 'logged_out',
-    deviceInfo: 'Mobile Device (Chrome / Android)',
-    sessionId: 'sess_hse_05',
-    durationMinutes: 420
-  }
-];
-
 function getDeviceDescription(): string {
   if (typeof window === 'undefined' || !window.navigator) return 'Web Browser';
   const ua = window.navigator.userAgent;
@@ -107,21 +35,7 @@ function getDeviceDescription(): string {
 }
 
 export function useUserSessions() {
-  const [sessions, setSessions] = useState<UserSessionLog[]>(() => {
-    try {
-      const cached = localStorage.getItem(STORAGE_KEY);
-      if (cached) {
-        const parsed = JSON.parse(cached);
-        if (Array.isArray(parsed)) {
-          return parsed.filter((s) => typeof s?.id === 'string' && !s.id.startsWith('sess-init-'));
-        }
-      }
-    } catch (e) {
-      console.warn('Could not read user sessions from cache:', e);
-    }
-    return [];
-  });
-
+  const [sessions, setSessions] = useState<UserSessionLog[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
 
   // Firestore Real-Time Subscription gated cleanly on onAuthStateChanged
@@ -138,6 +52,7 @@ export function useUserSessions() {
     const unsubAuth = onAuthStateChanged(auth, (user) => {
       cleanupSnapshot();
       if (!user) {
+        setSessions([]);
         setIsLoading(false);
         return;
       }
@@ -163,11 +78,10 @@ export function useUserSessions() {
 
             list.sort((a, b) => new Date(b.loginTs).getTime() - new Date(a.loginTs).getTime());
             setSessions(list);
-            safeSetStorage(STORAGE_KEY, JSON.stringify(list));
             setIsLoading(false);
           },
           (error) => {
-            console.warn('userSessions subscription error (offline fallback active):', error);
+            console.warn('userSessions subscription error:', error);
             setIsLoading(false);
           }
         );
@@ -203,17 +117,12 @@ export function useUserSessions() {
       durationMinutes: null
     };
 
-    // Update local state and storage immediately
-    setSessions((prev) => {
-      const updated = [newSession, ...prev.filter(s => s.id !== logId)];
-      safeSetStorage(STORAGE_KEY, JSON.stringify(updated));
-      return updated;
-    });
+    // Optimistic in-memory update; Firestore listener stays authoritative
+    setSessions((prev) => [newSession, ...prev.filter(s => s.id !== logId)]);
 
     sessionStorage.setItem('w2proj_active_log_id', logId);
     sessionStorage.setItem('w2proj_active_login_ts', nowIso);
 
-    // Save to Firestore
     try {
       await setDoc(doc(db, 'userSessions', logId), newSession, { merge: true });
     } catch (err) {
@@ -240,15 +149,14 @@ export function useUserSessions() {
       durationMinutes = Math.max(1, Math.round((nowTime - loginTime) / (1000 * 60)));
     }
 
-    // Update local state
-    setSessions((prev) => {
-      const updated = prev.map((s) => {
+    setSessions((prev) =>
+      prev.map((s) => {
         if (
           (activeLogId && s.id === activeLogId) ||
           (sessionId && s.sessionId === sessionId) ||
           (userId && s.userId === userId && s.status === 'active')
         ) {
-          const calcDuration = s.loginTs 
+          const calcDuration = s.loginTs
             ? Math.max(1, Math.round((new Date(nowIso).getTime() - new Date(s.loginTs).getTime()) / (1000 * 60)))
             : durationMinutes || 1;
           return {
@@ -259,12 +167,9 @@ export function useUserSessions() {
           };
         }
         return s;
-      });
-      safeSetStorage(STORAGE_KEY, JSON.stringify(updated));
-      return updated;
-    });
+      })
+    );
 
-    // Update Firestore
     if (activeLogId) {
       try {
         await updateDoc(doc(db, 'userSessions', activeLogId), {
@@ -283,11 +188,7 @@ export function useUserSessions() {
 
   // Delete a specific session log
   const deleteSessionLog = useCallback(async (id: string) => {
-    setSessions((prev) => {
-      const filtered = prev.filter(s => s.id !== id);
-      safeSetStorage(STORAGE_KEY, JSON.stringify(filtered));
-      return filtered;
-    });
+    setSessions((prev) => prev.filter(s => s.id !== id));
 
     try {
       await deleteDoc(doc(db, 'userSessions', id));
@@ -296,12 +197,9 @@ export function useUserSessions() {
     }
   }, []);
 
-  // Clear all session logs
+  // Clear local view state (Firestore deletion remains admin-controlled per record)
   const clearSessionLogs = useCallback(async () => {
     setSessions([]);
-    try {
-      if (typeof window !== 'undefined') localStorage.removeItem(STORAGE_KEY);
-    } catch {}
   }, []);
 
   // Export to CSV helper
